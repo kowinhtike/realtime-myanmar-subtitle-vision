@@ -2,7 +2,7 @@
 
 **မျက်နှာပြင်ပေါ်က စာတန်း (subtitle) တွေကို မြန်မာအသံနဲ့ အချိန်နဲ့တပြေးညီ ဖတ်ပေးတဲ့ macOS app**
 
-![Tests: 104 passed](https://img.shields.io/badge/tests-104%20passed-brightgreen.svg)
+![Tests: 114 passed](https://img.shields.io/badge/tests-114%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -37,7 +37,7 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI Reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | 104 tests ဘယ်လိုမောင်းမလဲ |
+| [Tests](#-tests) | 114 tests ဘယ်လိုမောင်းမလဲ |
 | [Troubleshooting](#-troubleshooting) | ပြဿနာဖြစ်ရင် ဘာစစ်မလဲ |
 | [Privacy](#-privacy--security) | local-only, LAN သတိထားရမယ့်အချက် |
 | [ကန့်သတ်ချက်များ / Roadmap](#-ကန့်သတ်ချက်များနဲ့-roadmap) | လက်ရှိ မလုပ်ရသေးတာ |
@@ -59,18 +59,19 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
   **BurVision-Lite PP-OCRv6** (PaddleOCR, 268-character Burmese + English dictionary)။ Panel ထဲက ရွေးတယ်။
 - **ထပ်မဖတ်အောင် Text Tank** — OCR စာသားကို stability/dedupe စစ်ပြီး စာကြောင်းတစ်ကြောင်းကို တစ်ခါပဲ
   ဖတ်တယ်။ စာသားတိုတဲ့ subtitle တွေကို `tail-frames` (~6 s) ထိန်းထားပြီး စာကြောင်းပြည့်မှ ဖတ်တယ်။
-- **READ button (screen ပေါ် floating)** — Start နှိပ်ရင် frame ချက်ချင်းပေါ်ပြီး သူ့ဘေးမှာ **READ** ခလုတ်လေး
-  float ဖြစ်ပေါ်နေတယ် — **click** လုပ်ရင် ဖတ်/ရပ် toggle၊ **drag** ဆွဲရင် နေရာရွှေ့ (monitor ဘယ်ခုမဆို၊
-  နေရာကို `toggle.json` မှာ သိမ်း)။ စိမ်း = ဖတ်နေတယ် · ရွှေဝါ = ရပ်ထားတယ်။ Start ချိန်မှာ watcher က
-  **ခေတ္တရပ်ထား**တယ် (OCR မလုပ်ဘူး) — READ ကို နှိပ်မှ rectangle ထဲက စာကို ဖတ်တယ်။ Video ကို ပြန်သွားဖို့ အချိန်ရအောင်။
-  Web page ရဲ့ READ popup / `R` key နဲ့ Tk READ checkbox ကလည်း တူတူ state ကိုပဲ ထိန်းတယ် (phone အတွက်)။
+- **READ button (screen ပေါ် floating)** — Start နှိပ်ရင် frame ချက်ချင်းပေါ်ပြီး သူ့ဘေးမှာ container လေး float
+  ဖြစ်ပေါ်နေတယ် — အပေါ်တန်း **READ** (**click** = ဖတ်/ရပ် toggle၊ စိမ်း = ဖတ်နေတယ် · ရွှေဝါ = ရပ်ထားတယ်)၊ အောက်တန်း
+  **RECT** (rectangle overlay ကို **show/hide** လုပ်တဲ့ switch လေး — ပိတ်ထားရင် လုံးဝ မမြင်ရဘဲ click တွေ video ဆီ
+  ဖြတ်သွားတယ်)။ **Drag** ဆွဲရင် container ကို နေရာရွှေ့ (monitor ဘယ်ခုမဆို၊ နေရာကို `toggle.json` မှာ သိမ်း)။ Start
+  ချိန်မှာ watcher က **ခေတ္တရပ်ထား**တယ် (OCR မလုပ်ဘူး) — READ ကို နှိပ်မှ rectangle ထဲက စာကို ဖတ်တယ်။ Video ကို ပြန်သွားဖို့
+  အချိန်ရအောင်။ Web page ရဲ့ READ popup / `R` key နဲ့ Tk READ checkbox ကလည်း တူတူ READ state ကိုပဲ ထိန်းတယ် (phone အတွက်)။
 - **Web control panel** — production UI (status pill, Now reading, Controls, Text tank, Watcher log)၊
   phone ကနေလည်း ထိန်းချုပ်နိုင်တယ် (`--host 0.0.0.0`)။ Tk panel ("Subtitle Radio") လည်း ရနိုင်တယ် —
   နှစ်ခုလုံး `radio.json` နဲ့ `panel_core.py` ကို share လုပ်တယ်။
 - **ခံနိုင်ရည်** — watcher crash ဖြစ်ရင် auto-restart (3 ကြိမ်အထိ)၊ parent watchdog (orphan process မကျန်)၊
   SIGTERM နဲ့ 0.1 s အတွင်း ပိတ်တယ်၊ settings ပြောင်းရင် watcher ကို sync restart လုပ်တယ်။
 - **100% local** — model တွေ download ပြီးရင် internet မလိုဘဲ အလုပ်လုပ်တယ်။ စာသား/အသံ ဘယ်သူ့ဆီမှ မပို့ဘူး။
-- **104 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
+- **114 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
 
 ---
 
@@ -114,7 +115,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (watcher child ပါ ပိတ်သွားတယ်)။
 - Tk panel သုံးချင်ရင်: `.venv/bin/python -u radio_gui.py --autostart` (web panel နဲ့ တစ်ချိန်တည်း autostart
   မလုပ်ပါနဲ့ — watcher နှစ်ခု ဖြစ်သွားမယ်)။
-- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 104 tests OK။
+- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 114 tests OK။
 
 ---
 
@@ -124,15 +125,17 @@ python3.13 -m venv .venv
 
 - Start နှိပ်ရင် မျက်နှာပြင်ပေါ်မှာ ဘောင်တစ်ခု ပေါ်လာတယ်။ **ရွှေ့ချင်ရင်**: rectangle အတွင်းပိုင်း ဘယ်နေရာမဆို
   နှိပ်ပြီး ဆွဲရွှေ့ပါ (cursor က လက်ပုံပြောင်းသွားတယ်)။ **အရွယ်ပြောင်းချင်ရင်**: ထောင့်/အစွန်း handle တွေကို ဆွဲပါ။
-- Frame က cursor ရွှေ့နေတဲ့အချိန် / ဆွဲနေတဲ့အချိန်မှာ ထင်ရှားနေတယ်၊ 3 စက္ကန့်ငြိမ်ရင် 0.25 ထိ မှိန်သွားပြီး 6 စက္ကန့်ရင်
-  လုံးဝ ပျောက်သွားတယ် — capture က ထို region ကို ဆက်ဖတ်နေတယ်။ ပြန်ပေါ်စေချင်ရင် cursor ကို အဲဒီနေရာပေါ် ရွှေ့ပေးပါ။
-  ပျောက်နေချိန်မှာ rectangle က လုံးဝ transparent ဖြစ်တဲ့အတွက် click တွေက video ဆီ ဖြတ်သွားတယ်။
+- Frame က cursor ရွှေ့နေတဲ့အချိန် / ဆွဲနေတဲ့အချိန်မှာ ထင်ရှားနေတယ်၊ 3 စက္ကန့်ငြိမ်ရင် 0.25 ထိ မှိန်သွားတယ် (မျဉ်းကြောင်း
+  အနည်းငယ်သာ ကျန်တယ်)။ Floating READ container ရဲ့ အောက်တန်းက **RECT** switch က rectangle overlay ကို လုံးဝ
+  ပျောက်စေတယ် (opacity 0 + click-through)၊ ပြန်နှိပ်ရင် ပြန်ပေါ်တယ် — capture က ထို region ကို ဆက်ဖတ်နေတယ်။
+  Video ပေါ် click တွေ လုပ်တဲ့အခါ rectangle က click တွေကို စားနေတာကို ဒီ switch နဲ့ ပိတ်ထားလို့ရတယ်။
 - **Esc** = watcher ကို ရပ်တယ်။ ရွှေ့/ပြောင်းတိုင်း `region.json` မှာ သိမ်းတယ် (နောက်တစ်ခါ ပြန်သုံးတယ်)။
   Monitor များစွာရှိရင် ဘယ် monitor မဆို ရွှေ့လို့ရတယ်၊ app တွေ ပြောင်းလည်း frame က ပေါ်နေတယ်။
-- **READ ခလုတ်လေး (screen ပေါ် floating):** frame ပေါ်လာချိန် သူ့ monitor ရဲ့ ညာဘက်အောက်မှာ **READ** pill ခလုတ်လေး
-  ပေါ်နေတယ် — **click** = READ on/off (စိမ်း = ဖတ်နေတယ် · ရွှေဝါ = ရပ်ထားတယ်)၊ **drag** = နေရာရွှေ့ (cursor က
-  လက်ပုံပြောင်းတယ်၊ monitor ဘယ်ခုမဆို ရွှေ့လို့ရ၊ နေရာကို `toggle.json` မှာ သိမ်းတယ်)။ Frame လိုပဲ အားလုံးအပေါ်
-  float ဖြစ်နေပြီး အမြဲမြင်ရတယ် (မှိန်မသွားဘူး)။
+- **READ container လေး (screen ပေါ် floating):** frame ပေါ်လာချိန် သူ့ monitor ရဲ့ ညာဘက်အောက်မှာ container လေး
+  ပေါ်နေတယ် — အပေါ်တန်း **READ** (**click** = READ on/off၊ စိမ်း = ဖတ်နေတယ် · ရွှေဝါ = ရပ်ထားတယ်)၊ အောက်တန်း
+  **RECT** (**click** = rectangle overlay show/hide၊ စိမ်း = ပြ၊ မီးခိုး = ပျောက်)၊ **drag** = နေရာရွှေ့ (cursor က
+  လက်ပုံပြောင်းတယ်၊ monitor ဘယ်ခုမဆို ရွှေ့လို့ရ၊ နေရာနဲ့ RECT state ကို `toggle.json` မှာ သိမ်းတယ်)။ Frame
+  လိုပဲ အားလုံးအပေါ် float ဖြစ်နေပြီး အမြဲမြင်ရတယ် (မှိန်မသွားဘူး)။
 - ⚠️ Frame ကို **video စာတန်းရှိတဲ့ နေရာ** ပေါ်မှာပဲ ထားပါ။ Web panel page ပေါ် ရောက်နေရင် panel ရဲ့ စာသားတွေကို
   OCR ဖတ်သွားမယ်။
 
@@ -185,9 +188,16 @@ Status pill မှာ မြင်ရနိုင်တဲ့ စကားလု
 - **Start** နှိပ်တိုင်း (web button, Space, `/api/start`, `/api/toggle`, Tk START, `--autostart`) watcher ကို
   `--start-paused` နဲ့ ဖွင့်တယ်။ Frame နဲ့ **READ** ခလုတ်လေး ချက်ချင်းပေါ်တယ်၊ ဒါပေမဲ့ watcher က **ခေတ္တရပ်ထား**တယ် —
   status pill က `PAUSED — READ is off`၊ log ထဲမှာ `[gate] reading paused`။ ဒီအချိန်မှာ စာတန်းမဖတ်ဘူး၊ အသံမထွက်ဘူး။
-- **Screen ပေါ်က READ ခလုတ်** (frame လိုပဲ float ဖြစ်နေတဲ့ pill — monitor ဘယ်ခုမဆို ရွှေ့လို့ရ):
-  - **click** → READ on/off (စိမ်း = `ON AIR — listening`၊ log `[gate] reading on` · ရွှေဝါ = `PAUSED — READ is off`)။
-  - **drag** → နေရာရွှေ့ (cursor က လက်ပုံပြောင်း၊ 3 px ထက်ပိုရွှေ့မှ drag — နေရာကို `toggle.json` မှာ သိမ်းတယ်)။
+- **Screen ပေါ်က READ container** (frame လိုပဲ float ဖြစ်နေတဲ့ အတန်းနှစ်တန်း pill — monitor ဘယ်ခုမဆို ရွှေ့လို့ရ):
+  - **READ ကို click** → READ on/off (စိမ်း = `ON AIR — listening`၊ log `[gate] reading on` · ရွှေဝါ =
+    `PAUSED — READ is off`၊ log `[gate] reading paused`)။ Web popup / `R` key / Tk / API ကနေ ပြောင်းလည်း pill က
+    အလိုလို sync ဖြစ်တယ်။
+  - **RECT ကို click** → rectangle overlay show/hide (စိမ်း = ပြ၊ မီးခိုး = ပျောက်၊ log `[rect] rectangle shown` /
+    `[rect] rectangle hidden`)။ ပိတ်ထားရင် လုံးဝ မမြင်ရဘဲ **click-through** ဖြစ်တယ် (`setIgnoresMouseEvents_`) —
+    video ပေါ် click တွေ မစားတော့ဘူး၊ ဖတ်တာကတော့ ဆက်လုပ်နေတယ်။ State ကို `toggle.json` (`"rect"`) မှာ သိမ်းပြီး
+    နောက်တစ်ခါ စတင်ချိန် ပြန်သုံးတယ်။
+  - **drag** → container ကို နေရာရွှေ့ (cursor က လက်ပုံပြောင်း၊ 3 px ထက်ပိုရွှေ့မှ drag — နေရာကို `toggle.json`
+    မှာ သိမ်းတယ်)။ သိမ်းထားတဲ့နေရာ မျက်နှာပြင်ပေါ် မရှိတော့ရင် frame ရှိတဲ့ monitor ရဲ့ ညာဘက်အောက်ကို ပြန်ရောက်တယ်။
   - Esc နှိပ်ရင် watcher ရပ်တယ် (frame နဲ့ တူတူ)။
 - Web panel: ညာဘက်အောက်က **READ** popup ခလုတ် (သို့) **`R`** key — screen ပေါ်က ခလုတ်နဲ့ တူတူ state (phone ကနေ
   ထိန်းချင်ရင် သုံး)။ Tk panel: **READ** Checkbutton (watcher run နေမှ အလုပ်လုပ်တယ်)။
@@ -345,8 +355,8 @@ vendor/
 | `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, screen-fit, always-on-top) + READ Checkbutton |
 | `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-paused`, stdin `read on`/`read off` gate |
 | `spoken_style.py` | Spoken-style Burmese for TTS — `သည်။` → `ပါတယ်။` / `တယ်။` (random 50/50), `ပါသည်။` → `ပါတယ်။`; all listening-style rules live here |
-| `watcher_frame.py` | Overlay frame + **floating READ button** (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade, READ pill: click = read/pause, drag = move) |
-| `capture.py` | Screen capture (`mss`), `region.json` + `toggle.json` load/save, region selection helper |
+| `watcher_frame.py` | Overlay frame + **floating READ container** (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade, two-row pill: READ click = read/pause, RECT switch = show/hide the rectangle, drag = move) |
+| `capture.py` | Screen capture (`mss`), `region.json` + `toggle.json` load/save (button position + RECT switch state), region selection helper |
 | `region_picker.py` | တစ်ခါတည်း rectangle ရွေးတဲ့ overlay (`watch.py --select` / `capture.py --select`) |
 | `ocr.py` | English OCR — Apple Vision framework (pyobjc) |
 | `ocr_burmese.py` | မြန်မာ + English OCR — BurVision-Lite PP-OCRv6 (PaddleOCR) |
@@ -354,7 +364,7 @@ vendor/
 | `translator.py` | VoxNexus-MT persistent CLI client (`eng_Latn` → `mya_Mymr`), 30 s timeout, restart retry |
 | `tts_nara.py` | Nara Mini v1 ONNX TTS (`shoon`), English/Burmese g2p, number verbalization, playback |
 | `demo.py` | Offline check: `tests/fixtures/subtitle_sample.png` → BurVision OCR → Nara TTS → `demo_speech.wav` |
-| `tests/` | 104 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent သုံးတယ်) |
+| `tests/` | 114 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent သုံးတယ်) |
 | `requirements.txt` | Python dependencies |
 | `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
 | `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub --help` (symlink into `~/.local/bin`) |
@@ -382,13 +392,14 @@ vendor/
 
 `[x, y, w, h]` — screen pixels (Quartz top-left)။ Frame ကို ရွှေ့/resize လုပ်တိုင်း auto-save ဖြစ်တယ်။
 
-### `toggle.json` (floating READ button position)
+### `toggle.json` (floating READ container: position + RECT switch)
 
 ```json
-{"pos": [1407, -62], "updated": "2026-12-24T18:20:11"}
+{"pos": [1318, -250], "rect": true, "updated": "2026-12-24T18:37:28"}
 ```
 
-`[x, y]` — READ ခလုတ်ရဲ့ ဘယ်အပေါ်ထောင့်၊ screen pixels (Quartz top-left)။ ခလုတ်ကို ဆွဲရွှေ့တိုင်း auto-save ဖြစ်တယ်။
+`[x, y]` — floating container ရဲ့ ဘယ်အပေါ်ထောင့်၊ screen pixels (Quartz top-left)။ ဆွဲရွှေ့တိုင်း auto-save ဖြစ်တယ်။
+`"rect"` — RECT switch state (`true` = rectangle ပြတယ်၊ `false` = ပျောက်/click-through)။ မရှိရင် ပြတယ်လို့ မှတ်တယ်။
 ဖိုင်မရှိရင် (သို့) သိမ်းထားတဲ့နေရာ မျက်နှာပြင်ပေါ် မရှိတော့ရင် frame ရှိတဲ့ monitor ရဲ့ ညာဘက်အောက် (အနား 24 px) မှာ ပေါ်တယ်။
 
 ---
@@ -469,11 +480,11 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 104 tests ... OK   (model မလို၊ ~2.5 s)
+# → Ran 114 tests ... OK   (model မလို၊ ~2.9 s)
 ```
 
 - `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines
-- `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic; floating READ button: click toggles (never on drag), drag moves, small jitter stays a click, gate sync, Esc stops, ON/OFF colours + knob position, saved/default position, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
+- `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic, RECT switch ပိတ်ရင် alpha 0 + hover/click မတုံ့ပြန်၊ ပြန်ဖွင့်ရင် bright ပြန်ဖြစ်ပြီး fade; floating READ container: READ click က READ ကိုပဲ toggle (drag မှ toggle မလုပ်), RECT click က rectangle ကိုပဲ toggle (အတန်းနှစ်တန်း မရောက်ရှိ), ဘယ်အတန်းကနေ drag လုပ်လုပ် ရွေ့ပြီး toggle မလုပ်, jitter သေးသေးဆို click, gate sync, Esc ရပ်, ON/OFF + RECT အရောင်/knob နေရာ, saved/default position, RECT state သိမ်း/ပြန်သုံး, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
 - `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`), `[gate]` lines → READ state, `[my]` translated line
 - `test_tts_english.py` — English number verbalization
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
@@ -487,7 +498,8 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 
 | ပြဿနာ | စစ်ရမယ့်အရာ / ဖြေရှင်းနည်း |
 |---|---|
-| Frame မပေါ်ဘူး / မရွှေ့နိုင်ဘူး | Rectangle အတွင်းပိုင်း နှိပ်ပြီး ဆွဲပါ (cursor က လက်ပုံဖြစ်လာတယ်); အရွယ်ပြောင်းရင် handle ဆွဲပါ။ Frame ပျောက်နေရင် cursor ကို အဲဒီနေရာပေါ် ရွှေ့ပြီး ပြန်နှိုးပါ။ Monitor များစွာရှိရင် ဘယ် monitor မဆို ဆွဲရွှေ့လို့ရတယ်။ |
+| Frame မပေါ်ဘူး / မရွှေ့နိုင်ဘူး | Rectangle အတွင်းပိုင်း နှိပ်ပြီး ဆွဲပါ (cursor က လက်ပုံဖြစ်လာတယ်); အရွယ်ပြောင်းရင် handle ဆွဲပါ။ လုံးဝ မမြင်ရဘဲ click တွေ ဖြတ်သွားနေရင် floating READ container အောက်က **RECT** switch ပိတ်ထားတာ — နှိပ်ပြီး ပြန်ဖွင့်ပါ (စိမ်း = ပြ)။ Monitor များစွာရှိရင် ဘယ် monitor မဆို ဆွဲရွှေ့လို့ရတယ်။ |
+| Rectangle က video ပေါ် click တွေကို စားနေတယ် | Floating READ container အောက်က **RECT** switch ကို နှိပ်ပြီး rectangle ကို ဖျောက်ထားပါ (မီးခိုး = ပျောက်) — မမြင်ရဘဲ click-through ဖြစ်သွားမယ်၊ READ ဖတ်တာကတော့ ဆက်လုပ်နေတယ်။ |
 | Start နှိပ်ပြီး ဘာမှမဖတ်ဘူး | Start က watcher ကို `PAUSED — READ is off` နဲ့ စတယ် — screen ပေါ်က **READ** ခလုတ်လေး (frame ရှိတဲ့ monitor ရဲ့ ညာဘက်အောက်၊ ရွှေဝါ = ရပ်၊ စိမ်း = ဖတ်) ကို နှိပ်ပါ၊ ဒါမှမဟုတ် web READ popup (သို့) `R` key ကို ဖွင့်ပါ။ Log ထဲမှာ `[gate] reading on` ရှိမရှိ စစ်ပါ။ |
 | READ ခလုတ်လေး မမြင်ဘူး / မရွှေ့နိုင်ဘူး | Frame လိုပဲ float ဖြစ်နေတဲ့ pill — drag ဆွဲပြီး (cursor က လက်ပုံပြောင်း) monitor ဘယ်ခုမဆို ရွှေ့လို့ရ၊ နေရာကို `toggle.json` မှာ သိမ်းတယ်။ သိမ်းထားတဲ့နေရာ မျက်နှာပြင်ပေါ် မရှိတော့ရင် frame ရှိတဲ့ monitor ရဲ့ ညာဘက်အောက်ကို ပြန်ရောက်တယ်။ |
 | OCR က panel စာသားတွေ ဖတ်နေတယ် | Frame ကို web page/panel ပေါ် မထားပါနဲ့ — video စာတန်းနေရာပေါ် ရွှေ့ပါ။ |
@@ -543,8 +555,10 @@ Log ဖိုင်များ: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` 
 - **မပြင်သင့်တဲ့ design ဆုံးဖြတ်ချက်များ** (bug fix မဟုတ်ရင် မပြောင်းပါနဲ့):
   - Translation ကို Text Tank **နောက်ပိုင်း** (TTS မတင်ခင်) မှာပဲ လုပ်ရမယ် — tank ရှေ့မှာလုပ်ရင် ထပ်ခါထပ်ခါ ဖတ်တတ်တယ်။
   - READ AS control / `--engine auto` ကို ပြန်မထည့်ရ။
-  - Start နှိပ်ရင် watcher ကို **READ OFF** နဲ့ စရမယ် (frame + READ ခလုတ် ချက်ချင်းပေါ်၊ OCR မလုပ်) — screen ပေါ်က READ
-    ခလုတ် (သို့) web popup/R key (သို့) `/api/read` ကို ဖွင့်မှ ဖတ်ရမယ်။ 10 စက္ကန့် countdown ကို ပြန်မထည့်ရ။
+  - Start နှိပ်ရင် watcher ကို **READ OFF** နဲ့ စရမယ် (frame + floating READ container ချက်ချင်းပေါ်၊ OCR မလုပ်) — screen ပေါ်က READ
+    အတန်း (သို့) web popup/R key (သို့) `/api/read` ကို ဖွင့်မှ ဖတ်ရမယ်။ 10 စက္ကန့် countdown ကို ပြန်မထည့်ရ။
+  - Floating container ရဲ့ အောက်တန်း **RECT** switch (rectangle show/hide) ကို မဖျက်ရ။ ပိတ်ထားချိန် alpha 0 + interior
+    fill မဆွဲ + mouse event မခံ (`setIgnoresMouseEvents_`) ဖြစ်ရမယ် — click တွေ video ဆီ ဖြတ်သွားရမယ်။
   - Overlay frame အတွင်းပိုင်းက 6/255 tint ကို ချန်ထားရမယ် — အဲဒါက rectangle ကို mouse လက်ခံပြီး drag ရွှေ့လို့ရစေတာပါ။
     ပျောက်နေချိန် (alpha 0) မှာတော့ fill ကို ချန်ပြီး click တွေ video ဆီ ဖြတ်သွားစေရမယ်။
 

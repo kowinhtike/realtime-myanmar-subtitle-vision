@@ -9,16 +9,16 @@ frame. The 8 handles resize it.
     drag inside the rectangle     move the frame (across any monitors)
     drag a handle                 resize it
     click the floating READ pill  switch reading on/off (green = reading, amber = paused)
+    click RECT on that pill       show/hide the rectangle overlay (hidden = fully invisible, clicks pass through)
     drag the READ pill            move it anywhere on any monitor (position saved in toggle.json)
     Esc                           stop the program
 
-The frame is vivid while the mouse cursor is on it and moving/dragging, fades
-to a faint 0.25 opacity 3 seconds after the cursor stops moving on it (or
-leaves), and disappears completely (opacity 0) 6 seconds after the last
-movement on it — the capture keeps reading the same region; moving the cursor
-over that area again brings the frame back. While hidden (opacity 0) the
-interior is fully transparent again, so clicks pass through until the cursor
-wakes the frame. Dragging or resizing keeps the frame vivid.
+The frame is vivid while the mouse cursor is on it and moving/dragging and
+fades to a faint 0.25 opacity 3 seconds after the cursor stops moving on it
+(or leaves). The RECT switch at the bottom of the floating pill hides the
+rectangle completely (opacity 0, the window ignores mouse events, so clicks go
+straight through to the video) and shows it again — capture keeps reading the
+same region either way. Dragging or resizing keeps the frame vivid.
 
 Coordinates returned by `WatcherFrame.current()` are global screen pixels
 (top-left origin, same convention as mss), so moving the frame to another
@@ -66,9 +66,8 @@ DEFAULT_W = 900
 DEFAULT_H = 160
 ALPHA_BRIGHT = 0.95  # hover / just-moved: clearly visible
 ALPHA_DIM = 0.25  # idle: barely-there outline over the video
-ALPHA_HIDDEN = 0.0  # 6 s after the last movement on the frame: fully invisible
+ALPHA_HIDDEN = 0.0  # RECT switch off: fully invisible (and clicks pass through)
 FADE_AFTER = 3.0  # seconds after the cursor stops moving on the frame -> 0.25
-HIDE_AFTER = 6.0  # seconds after the last movement on the frame -> 0.0 (capture keeps running)
 HOVER_PAD = 8.0  # extra px around the frame that still counts as hovering
 BORDER_W = 2.0  # border line width
 # Almost invisible interior tint: fully transparent pixels let the mouse pass through to
@@ -77,13 +76,18 @@ BORDER_W = 2.0  # border line width
 FILL_ALPHA = 6.0 / 255.0
 
 # Floating READ toggle button (a small pill next to the frame): click = READ on/off, drag = move.
-TOGGLE_W = 116  # window size (px)
-TOGGLE_H = 38
+# Its bottom row holds a small RECT switch that shows/hides the rectangle overlay.
+TOGGLE_W = 116  # window width (px)
+TOGGLE_ROW_H = 38  # top row: LED + READ + switch
+TOGGLE_RECT_H = 24  # bottom row: RECT icon + label + small switch
+TOGGLE_H = TOGGLE_ROW_H + TOGGLE_RECT_H  # whole container height (62 px)
+TOGGLE_RADIUS = 12.0  # container corner radius
 TOGGLE_MARGIN = 24  # default gap from the screen's bottom-right corner
 TOGGLE_DRAG_SLOP = 3.0  # px of pointer movement before a press counts as a drag (not a click)
 TOGGLE_MIN_VISIBLE = 16  # px of the button that must stay on some display while dragging
 TOGGLE_ON_RGB = (0.0, 0.90, 0.60)  # green = reading
 TOGGLE_OFF_RGB = (1.0, 0.70, 0.33)  # amber = paused
+RECT_ON_RGB = (0.0, 1.0, 0.55)  # same green as the frame border = rectangle shown
 
 
 class _FrameWindow(NSWindow):
@@ -225,24 +229,35 @@ class WatchFrameView(NSView):
         self.alpha = ALPHA_DIM  # drawn opacity: dim until the cursor comes to the frame
         self.last_active = 0.0  # monotonic time of the last hover movement / drag
         self.last_pos = None  # previous mouse position (Cocoa screen coords) while hovering
+        self.rect_enabled = True  # RECT switch on the floating pill: False = rectangle hidden
         self._dirty = False  # window moved/resized during this press
         return self
 
+    def set_rect_enabled(self, on):
+        """Show/hide the rectangle overlay (RECT switch on the floating pill)."""
+        on = bool(on)
+        self.rect_enabled = on
+        if on:
+            self.last_active = time.monotonic()
+            self.alpha = ALPHA_BRIGHT  # comes back bright, then fades to the faint outline
+        else:
+            self.mode = None
+            self.alpha = ALPHA_HIDDEN
+        self.setNeedsDisplay_(True)
+
     def note_hover(self, inside, moved, now):
-        """Vivid while moving/dragging on the frame; 0.25 after 3 s still or on leave; 0 after 6 s."""
-        if inside and (moved or self.mode is not None):
+        """Vivid while moving/dragging on the frame; 0.25 after 3 s still or on leave; 0 when hidden."""
+        if not self.rect_enabled:
+            want = ALPHA_HIDDEN  # RECT switch off: stays invisible, clicks pass through
+        elif inside and (moved or self.mode is not None):
             self.last_active = now
-        still = now - self.last_active
-        if self.mode is not None:
-            want = ALPHA_BRIGHT  # dragging / resizing never hides
-        elif still > HIDE_AFTER:
-            want = ALPHA_HIDDEN  # gone from view; capture keeps working on the same region
-        elif not inside:
-            want = ALPHA_DIM  # cursor left: faint outline so the frame can be found again
-        elif still <= FADE_AFTER:
+            want = ALPHA_BRIGHT
+        elif self.mode is not None:
+            want = ALPHA_BRIGHT  # dragging / resizing never dims
+        elif inside and now - self.last_active <= FADE_AFTER:
             want = ALPHA_BRIGHT
         else:
-            want = ALPHA_DIM
+            want = ALPHA_DIM  # idle / cursor left: faint outline so the frame can be found again
         if want != self.alpha:
             self.alpha = want
             self.setNeedsDisplay_(True)
@@ -278,6 +293,8 @@ class WatchFrameView(NSView):
 
     # ---- mouse / keys -----------------------------------------------------
     def mouseDown_(self, event):
+        if not self.rect_enabled:
+            return  # rectangle hidden: the window ignores mouse events anyway
         point = self.convertPoint_fromView_(event.locationInWindow(), None)
         px, py = float(point.x), float(point.y)
         name = self.hit_handle(px, py)
@@ -378,10 +395,12 @@ class WatchFrameView(NSView):
 
 
 class ReadToggleView(NSView):
-    """The floating READ button: click = READ on/off, drag = move it anywhere.
+    """The floating READ button container: top row = READ on/off, bottom row = RECT show/hide.
 
-    Drawn as a pill: LED + "READ" + a small switch. Green = reading, amber = paused.
-    The view never fades — it stays visible so READ can always be switched on/off.
+    Click the READ row to switch reading on/off (green = reading, amber = paused);
+    click the RECT row to show/hide the rectangle overlay (green = shown, grey = hidden);
+    drag anywhere on the container to move it. The view never fades — it stays visible
+    so READ and the rectangle can always be switched.
     """
 
     def initWithFrame_(self, frame):
@@ -389,11 +408,14 @@ class ReadToggleView(NSView):
         if self is None:
             return None
         self.on = False  # READ state (green when True)
+        self.rect_on = True  # rectangle overlay shown (green when True)
         self.read_state = None  # callable() -> bool, polled by sync()
-        self.on_toggle = None  # callback() on a click (press + release without dragging)
-        self.on_change = None  # callback() after the button was dragged to a new place
+        self.on_toggle = None  # callback() on a click on the READ row
+        self.on_rect_toggle = None  # callback() on a click on the RECT row
+        self.on_change = None  # callback() after the container was dragged to a new place
         self.on_escape = None  # callback() on Esc
         self.mode = None  # "press" while the mouse is down on the button
+        self._row = "read"  # row where the press started: "read" (top) | "rect" (bottom)
         self.grab = (0.0, 0.0)  # last mouse position in screen coords (Cocoa)
         self._press = (0.0, 0.0)  # where the press started
         self._dirty = False  # the button was dragged during this press
@@ -404,6 +426,12 @@ class ReadToggleView(NSView):
         on = bool(on)
         if on != self.on:
             self.on = on
+            self.setNeedsDisplay_(True)
+
+    def set_rect_on(self, on):
+        on = bool(on)
+        if on != self.rect_on:
+            self.rect_on = on
             self.setNeedsDisplay_(True)
 
     def sync(self):
@@ -419,6 +447,9 @@ class ReadToggleView(NSView):
         return True  # a click works even while another app (e.g. the video player) is active
 
     def mouseDown_(self, event):
+        point = self.convertPoint_fromView_(event.locationInWindow(), None)
+        # bottom row (y < TOGGLE_RECT_H) = RECT switch; the rest = READ row
+        self._row = "rect" if float(point.y) < float(TOGGLE_RECT_H) else "read"
         screen = self.window().convertPointToScreen_(event.locationInWindow())
         self.grab = (float(screen.x), float(screen.y))
         self._press = self.grab
@@ -431,7 +462,7 @@ class ReadToggleView(NSView):
         screen = self.window().convertPointToScreen_(event.locationInWindow())
         sx, sy = float(screen.x), float(screen.y)
         if not self._dirty:
-            # a click toggles READ; only movement past the slop turns the press into a drag
+            # a click toggles; only movement past the slop turns the press into a drag
             if abs(sx - self._press[0]) < TOGGLE_DRAG_SLOP and abs(sy - self._press[1]) < TOGGLE_DRAG_SLOP:
                 return
             self._dirty = True
@@ -451,6 +482,7 @@ class ReadToggleView(NSView):
 
     def mouseUp_(self, event):
         mode, dirty = self.mode, self._dirty
+        row = self._row
         self.mode = None
         self._dirty = False
         if mode is None:
@@ -462,6 +494,11 @@ class ReadToggleView(NSView):
                 pass
             if self.on_change is not None:
                 self.on_change()
+        elif row == "rect":
+            if self.on_rect_toggle is not None:
+                self.on_rect_toggle()
+            else:
+                self.set_rect_on(not self.rect_on)
         else:
             if self.on_toggle is not None:
                 self.on_toggle()
@@ -478,25 +515,32 @@ class ReadToggleView(NSView):
         w = float(self.bounds().size.width)
         h = float(self.bounds().size.height)
         on = bool(self.on)
+        rect_on = bool(self.rect_on)
         ar, ag, ab = TOGGLE_ON_RGB if on else TOGGLE_OFF_RGB
+        radius = float(TOGGLE_RADIUS)
 
-        # pill background + coloured border
+        # container background + coloured border (accent = READ state)
         NSColor.colorWithCalibratedRed_green_blue_alpha_(0.07, 0.095, 0.135, 0.94).set()
         NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
-            NSMakeRect(0.5, 0.5, w - 1.0, h - 1.0), (h - 1.0) / 2.0, (h - 1.0) / 2.0
+            NSMakeRect(0.5, 0.5, w - 1.0, h - 1.0), radius, radius
         ).fill()
         NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 0.85).set()
         border = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
-            NSMakeRect(0.75, 0.75, w - 1.5, h - 1.5), (h - 1.5) / 2.0, (h - 1.5) / 2.0
+            NSMakeRect(0.75, 0.75, w - 1.5, h - 1.5), radius, radius
         )
         border.setLineWidth_(1.5)
         border.stroke()
 
-        # LED dot
-        NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 1.0).set()
-        NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(13.0, (h - 8.0) / 2.0, 8.0, 8.0)).fill()
+        # hairline between the READ row (top) and the RECT row (bottom)
+        NSColor.colorWithCalibratedWhite_alpha_(1.0, 0.10).set()
+        NSBezierPath.fillRect_(NSMakeRect(10.0, float(TOGGLE_RECT_H) - 0.5, w - 20.0, 1.0))
 
-        # "READ" label
+        # ---- READ row (top): LED + "READ" + switch ----
+        ry = float(TOGGLE_RECT_H)
+        NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 1.0).set()
+        NSBezierPath.bezierPathWithOvalInRect_(
+            NSMakeRect(13.0, ry + (TOGGLE_ROW_H - 8.0) / 2.0, 8.0, 8.0)
+        ).fill()
         try:
             attrs = {
                 NSFontAttributeName: NSFont.boldSystemFontOfSize_(12.0),
@@ -505,13 +549,11 @@ class ReadToggleView(NSView):
             label = NSString.stringWithString_("READ")
             size = label.sizeWithAttributes_(attrs)
             label.drawAtPoint_withAttributes_(
-                NSMakePoint(27.0, (h - float(size.height)) / 2.0), attrs
+                NSMakePoint(27.0, ry + (TOGGLE_ROW_H - float(size.height)) / 2.0), attrs
             )
         except Exception:
             pass
-
-        # switch: track + knob
-        track_x, track_y, track_w, track_h = w - 12.0 - 34.0, (h - 20.0) / 2.0, 34.0, 20.0
+        track_x, track_y, track_w, track_h = w - 12.0 - 34.0, ry + (TOGGLE_ROW_H - 20.0) / 2.0, 34.0, 20.0
         if on:
             NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 0.28).set()
         else:
@@ -521,7 +563,8 @@ class ReadToggleView(NSView):
         ).fill()
         NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 0.7).set()
         track = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
-            NSMakeRect(track_x + 0.6, track_y + 0.6, track_w - 1.2, track_h - 1.2), (track_h - 1.2) / 2.0, (track_h - 1.2) / 2.0
+            NSMakeRect(track_x + 0.6, track_y + 0.6, track_w - 1.2, track_h - 1.2),
+            (track_h - 1.2) / 2.0, (track_h - 1.2) / 2.0
         )
         track.setLineWidth_(1.2)
         track.stroke()
@@ -532,12 +575,64 @@ class ReadToggleView(NSView):
         knob_x = track_x + 2.0 + (14.0 if on else 0.0)
         NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(knob_x, track_y + 2.0, 16.0, 16.0)).fill()
 
+        # ---- RECT row (bottom): rectangle icon + "RECT" + small switch ----
+        rr, rg, rb = RECT_ON_RGB
+        if rect_on:
+            NSColor.colorWithCalibratedRed_green_blue_alpha_(rr, rg, rb, 1.0).set()
+        else:
+            NSColor.colorWithCalibratedWhite_alpha_(0.55, 0.9).set()
+        icon = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            NSMakeRect(12.0, (TOGGLE_RECT_H - 8.0) / 2.0, 12.0, 8.0), 2.0, 2.0
+        )
+        icon.setLineWidth_(1.2)
+        icon.stroke()
+        try:
+            attrs2 = {
+                NSFontAttributeName: NSFont.boldSystemFontOfSize_(9.0),
+                NSForegroundColorAttributeName: (
+                    NSColor.colorWithCalibratedRed_green_blue_alpha_(rr, rg, rb, 1.0)
+                    if rect_on
+                    else NSColor.colorWithCalibratedWhite_alpha_(0.62, 1.0)
+                ),
+            }
+            label2 = NSString.stringWithString_("RECT")
+            size2 = label2.sizeWithAttributes_(attrs2)
+            label2.drawAtPoint_withAttributes_(
+                NSMakePoint(29.0, (TOGGLE_RECT_H - float(size2.height)) / 2.0), attrs2
+            )
+        except Exception:
+            pass
+        rtx, rty, rtw, rth = w - 12.0 - 26.0, (TOGGLE_RECT_H - 14.0) / 2.0, 26.0, 14.0
+        if rect_on:
+            NSColor.colorWithCalibratedRed_green_blue_alpha_(rr, rg, rb, 0.28).set()
+        else:
+            NSColor.colorWithCalibratedWhite_alpha_(0.32, 0.75).set()
+        NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            NSMakeRect(rtx, rty, rtw, rth), rth / 2.0, rth / 2.0
+        ).fill()
+        if rect_on:
+            NSColor.colorWithCalibratedRed_green_blue_alpha_(rr, rg, rb, 0.7).set()
+        else:
+            NSColor.colorWithCalibratedWhite_alpha_(0.45, 0.9).set()
+        rtrack = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            NSMakeRect(rtx + 0.5, rty + 0.5, rtw - 1.0, rth - 1.0), (rth - 1.0) / 2.0, (rth - 1.0) / 2.0
+        )
+        rtrack.setLineWidth_(1.0)
+        rtrack.stroke()
+        if rect_on:
+            NSColor.colorWithCalibratedRed_green_blue_alpha_(rr, rg, rb, 1.0).set()
+        else:
+            NSColor.colorWithCalibratedWhite_alpha_(0.62, 1.0).set()
+        rknob_x = rtx + 1.0 + (10.0 if rect_on else 0.0)
+        NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(rknob_x, rty + 1.0, 12.0, 12.0)).fill()
+
 
 class WatcherFrame:
     """Owns the floating frame window; run() blocks on the AppKit event loop."""
 
     def __init__(self, monitor: dict, main_height: float, initial: tuple[int, int, int, int] | None = None, on_change=None,
-                 toggle_pos: tuple[int, int] | None = None, on_toggle=None, read_state=None, on_toggle_move=None):
+                 toggle_pos: tuple[int, int] | None = None, on_toggle=None, read_state=None, on_toggle_move=None,
+                 rect_visible=None, on_rect_toggle=None):
         self.monitor = monitor
         self.main_height = main_height
         self._lock = threading.Lock()
@@ -555,6 +650,9 @@ class WatcherFrame:
         self._on_toggle_cb = on_toggle
         self._read_state = read_state
         self._on_toggle_move_cb = on_toggle_move
+        # rectangle overlay shown/hidden by the RECT switch (None -> shown)
+        self._rect_visible = True if rect_visible is None else bool(rect_visible)
+        self._on_rect_toggle_cb = on_rect_toggle
         self._toggle_window = None
         self._toggle_view = None
         self._toggle_keeper = None
@@ -632,11 +730,13 @@ class WatcherFrame:
         # ---- floating READ button ----------------------------------------
         toggle_view = ReadToggleView.alloc().initWithFrame_(NSMakeRect(0, 0, TOGGLE_W, TOGGLE_H))
         toggle_view.on_toggle = self._on_toggle_click
+        toggle_view.on_rect_toggle = self._on_rect_click
         toggle_view.on_change = self._on_toggle_moved
         toggle_view.on_escape = self.stop
         toggle_view.read_state = self._read_state
         if self._read_state is not None:
             toggle_view.on = bool(self._read_state())
+        toggle_view.rect_on = self._rect_visible
         tx, ty = self._toggle_origin(win_x, win_y, win_w, win_h)
         toggle_window = _FrameWindow.alloc().initWithContentRect_styleMask_backing_defer_(
             NSMakeRect(tx, ty, TOGGLE_W, TOGGLE_H),
@@ -661,6 +761,13 @@ class WatcherFrame:
         toggle_window.orderFrontRegardless()
         self._toggle_window = toggle_window
         self._toggle_view = toggle_view
+        if not self._rect_visible:
+            # saved as hidden: start with the rectangle invisible and click-through
+            view.set_rect_enabled(False)
+            try:
+                window.setIgnoresMouseEvents_(True)
+            except Exception:
+                pass
 
         # keep both windows on top across Space / fullscreen transitions (toggle above the frame)
         keeper = _KeepOnTop.alloc().initWithWindows_([window, toggle_window])
@@ -710,6 +817,37 @@ class WatcherFrame:
             screen = (float(left), self.main_height - float(top + height), float(width), float(height))
         sx, sy, sw, sh = screen
         return sx + sw - TOGGLE_W - TOGGLE_MARGIN, sy + TOGGLE_MARGIN
+
+    def _apply_rect_visible(self, on):
+        """Show or hide the rectangle overlay (RECT switch). Hidden = invisible + click-through."""
+        self._rect_visible = bool(on)
+        view, window = self._view, self._window
+        if view is not None:
+            try:
+                view.set_rect_enabled(self._rect_visible)
+            except Exception:
+                pass
+        if window is not None:
+            try:
+                window.setIgnoresMouseEvents_(not self._rect_visible)
+            except Exception:
+                pass
+        if self._toggle_view is not None:
+            try:
+                self._toggle_view.set_rect_on(self._rect_visible)
+            except Exception:
+                pass
+
+    def _on_rect_click(self):
+        """RECT switch click: flip rectangle visibility, log it and persist it."""
+        on = not self._rect_visible
+        self._apply_rect_visible(on)
+        print(f"  [rect] rectangle {'shown' if on else 'hidden'}", flush=True)
+        if self._on_rect_toggle_cb is not None:
+            try:
+                self._on_rect_toggle_cb(on)
+            except Exception:
+                pass
 
     def _on_toggle_click(self):
         if self._on_toggle_cb is not None:

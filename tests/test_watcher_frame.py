@@ -127,6 +127,7 @@ class FrameDragTests(unittest.TestCase):
         v.alpha = wf.ALPHA_DIM
         v.last_active = 0.0
         v.last_pos = None
+        v.rect_enabled = True
         v._dirty = False
         v.grab = (0.0, 0.0)
         self.changes.clear()
@@ -182,7 +183,36 @@ class FrameDragTests(unittest.TestCase):
         v.note_hover(True, False, 103.5)
         self.assertEqual(v.alpha, wf.ALPHA_DIM)  # > 3 s still -> 0.25
         v.note_hover(True, False, 106.5)
-        self.assertEqual(v.alpha, wf.ALPHA_HIDDEN)  # > 6 s -> 0.0 (capture continues)
+        self.assertEqual(v.alpha, wf.ALPHA_DIM)  # stays a faint outline while the RECT switch is on
+        v.note_hover(False, False, 120.0)
+        self.assertEqual(v.alpha, wf.ALPHA_DIM)  # cursor left -> still faint outline
+
+    def test_rect_hidden_forces_alpha_zero_and_ignores_hover(self):
+        v = self.view
+        v.note_hover(True, True, 100.0)
+        self.assertEqual(v.alpha, wf.ALPHA_BRIGHT)
+        v.set_rect_enabled(False)
+        self.assertEqual(v.alpha, wf.ALPHA_HIDDEN)
+        self.assertFalse(v.rect_enabled)
+        v.note_hover(True, True, 101.0)  # cursor over the area never wakes a hidden rectangle
+        self.assertEqual(v.alpha, wf.ALPHA_HIDDEN)
+        v.mouseDown_(self.event(NSEventTypeLeftMouseDown, 250, 70))  # clicks do nothing either
+        self.assertIsNone(v.mode)
+        v.mouseUp_(self.event(NSEventTypeLeftMouseUp, 250, 70))
+        self.assertEqual(len(self.changes), 0)
+
+    def test_rect_shown_again_brightens_and_fades(self):
+        import time
+        v = self.view
+        v.set_rect_enabled(False)
+        self.assertEqual(v.alpha, wf.ALPHA_HIDDEN)
+        v.set_rect_enabled(True)
+        self.assertEqual(v.alpha, wf.ALPHA_BRIGHT)
+        now = time.monotonic()
+        v.note_hover(True, False, now + wf.FADE_AFTER + 1.0)
+        self.assertEqual(v.alpha, wf.ALPHA_DIM)
+        v.note_hover(True, True, now + wf.FADE_AFTER + 2.0)
+        self.assertEqual(v.alpha, wf.ALPHA_BRIGHT)
 
     def test_hover_wakes_from_hidden(self):
         v = self.view
@@ -303,17 +333,22 @@ class ReadToggleTests(unittest.TestCase):
         self.window.setFrame_display_(NSMakeRect(ORIGIN[0], ORIGIN[1], self.TW, self.TH), False)
         v = self.view
         v.on = False
+        v.rect_on = True
         v.read_state = None
         v.on_toggle = None
+        v.on_rect_toggle = None
         v.on_change = None
         v.on_escape = None
         v.mode = None
+        v._row = "read"
         v._dirty = False
         v.grab = (0.0, 0.0)
         v._press = (0.0, 0.0)
         self.toggles = []
+        self.rect_toggles = []
         self.changes = []
         v.on_toggle = lambda: self.toggles.append(True)
+        v.on_rect_toggle = lambda: self.rect_toggles.append(True)
         v.on_change = lambda: self.changes.append(self.origin())
         CURSOR["now"] = "arrow"
 
@@ -322,7 +357,13 @@ class ReadToggleTests(unittest.TestCase):
             kind, NSMakePoint(vx, vy), 0, 0.0, self.window.windowNumber(), None, 0, 1, 1.0
         )
 
-    def click(self, vx=60.0, vy=19.0):
+    def click(self, vx=60.0, vy=43.0):
+        """Click on the READ row (view coords, y from the bottom; READ row = y 24..62)."""
+        self.view.mouseDown_(self.event(NSEventTypeLeftMouseDown, vx, vy))
+        self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
+
+    def click_rect(self, vx=60.0, vy=12.0):
+        """Click on the RECT row at the bottom of the container (y 0..24)."""
         self.view.mouseDown_(self.event(NSEventTypeLeftMouseDown, vx, vy))
         self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
 
@@ -354,20 +395,20 @@ class ReadToggleTests(unittest.TestCase):
 
     def test_small_jitter_is_still_a_click(self):
         v = self.view
-        v.mouseDown_(self.event(NSEventTypeLeftMouseDown, 60, 19))
+        v.mouseDown_(self.event(NSEventTypeLeftMouseDown, 60, 43))
         f = self.window.frame()
-        sx0, sy0 = float(f.origin.x) + 60, float(f.origin.y) + 19
+        sx0, sy0 = float(f.origin.x) + 60, float(f.origin.y) + 43
         v.mouseDragged_(NSEvent.mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure_(
             NSEventTypeLeftMouseDragged, NSMakePoint(sx0 + 2 - float(f.origin.x), sy0 + 2 - float(f.origin.y)),
             0, 0.0, self.window.windowNumber(), None, 0, 1, 1.0))
-        v.mouseUp_(self.event(NSEventTypeLeftMouseUp, 62, 21))
+        v.mouseUp_(self.event(NSEventTypeLeftMouseUp, 62, 45))
         self.assertEqual(len(self.toggles), 1)
         self.assertEqual(self.origin(), (100, 300))
         self.assertEqual(len(self.changes), 0)
 
     def test_drag_moves_button_without_toggling(self):
         v = self.view
-        self.drag_by(v, 60, 19, 40, 25, steps=1)
+        self.drag_by(v, 60, 43, 40, 25, steps=1)
         self.assertEqual(self.origin(), (140, 325))
         self.assertEqual(len(self.toggles), 0)  # dragging never toggles READ
         self.assertEqual(len(self.changes), 1)
@@ -381,6 +422,40 @@ class ReadToggleTests(unittest.TestCase):
         self.assertEqual(self.origin(), (100, 300))
         self.assertEqual(len(self.toggles), 0)
         self.assertEqual(len(self.changes), 0)
+
+    # ---- RECT switch (bottom row) -----------------------------------------
+    def test_rect_switch_click_toggles_rectangle_only(self):
+        self.click_rect()
+        self.assertEqual(self.rect_toggles, [True])
+        self.assertEqual(self.toggles, [])  # READ not touched
+        self.assertEqual(self.origin(), (100, 300))
+        self.assertEqual(self.changes, [])
+
+    def test_rect_switch_without_callback_flips_its_own_state(self):
+        v = self.view
+        v.on_rect_toggle = None
+        self.assertTrue(v.rect_on)
+        self.click_rect()
+        self.assertFalse(v.rect_on)
+        self.click_rect()
+        self.assertTrue(v.rect_on)
+        self.assertEqual(self.toggles, [])
+
+    def test_rect_row_drag_moves_without_toggling(self):
+        v = self.view
+        self.drag_by(v, 60, 12, 40, 25, steps=1)  # press on the RECT row and drag
+        self.assertEqual(self.origin(), (140, 325))
+        self.assertEqual(self.rect_toggles, [])
+        self.assertEqual(self.toggles, [])
+        self.assertEqual(len(self.changes), 1)
+
+    def test_read_and_rect_rows_do_not_cross_trigger(self):
+        self.click()  # READ row
+        self.assertEqual(self.toggles, [True])
+        self.assertEqual(self.rect_toggles, [])
+        self.click_rect()  # RECT row
+        self.assertEqual(self.toggles, [True])
+        self.assertEqual(self.rect_toggles, [True])
 
     def test_sync_follows_gate_and_click_flips_it(self):
         import threading
@@ -447,6 +522,10 @@ class ReadToggleTests(unittest.TestCase):
                 pass
 
             @staticmethod
+            def fillRect_(rect):
+                rec["paths"].append(("rect", round(float(rect.size.width), 1), round(float(rect.size.height), 1)))
+
+            @staticmethod
             def bezierPathWithRoundedRect_xRadius_yRadius_(rect, rx, ry):
                 rec["paths"].append(("rounded", round(float(rect.size.width), 1), round(float(rect.size.height), 1)))
                 return _Path()
@@ -466,22 +545,26 @@ class ReadToggleTests(unittest.TestCase):
             width, height = 28.0, 14.0
 
         class _Label:
+            def __init__(self, s="READ"):
+                self.s = s
+
             def sizeWithAttributes_(self, attrs):
                 return _Size()
 
             def drawAtPoint_withAttributes_(self, point, attrs):
-                rec["texts"].append("READ")
+                rec["texts"].append(self.s)
 
         class _NSString:
             @staticmethod
             def stringWithString_(s):
-                return _Label()
+                return _Label(s)
 
         orig = (wf.NSColor, wf.NSBezierPath, wf.NSFont, wf.NSString)
         wf.NSColor, wf.NSBezierPath, wf.NSFont, wf.NSString = _ColorFactory, _Path, _Font, _NSString
         try:
             v = self.view
             v.on = False
+            v.rect_on = True
             rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear()
             v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
             off = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"])}
@@ -490,18 +573,32 @@ class ReadToggleTests(unittest.TestCase):
             rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear()
             v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
             on = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"])}
+
+            v.on = False
+            v.rect_on = False  # RECT switch off -> grey
+            rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear()
+            v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
+            rect_off = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"])}
         finally:
             wf.NSColor, wf.NSBezierPath, wf.NSFont, wf.NSString = orig
         self.assertIn(((1.0, 0.7, 0.33), 0.85), off["colors"])  # amber border = paused
         self.assertIn(((0.0, 0.9, 0.6), 0.85), on["colors"])  # green border = reading
-        self.assertEqual(off["texts"], ["READ"])
-        self.assertEqual(on["texts"], ["READ"])
+        self.assertEqual(off["texts"], ["READ", "RECT"])
+        self.assertEqual(on["texts"], ["READ", "RECT"])
         off_ovals = [p for p in off["paths"] if p[0] == "oval"]
         on_ovals = [p for p in on["paths"] if p[0] == "oval"]
-        self.assertEqual(len(off_ovals), 2)  # LED + switch knob
-        self.assertEqual(len(on_ovals), 2)
-        self.assertEqual(off_ovals[1][1], 72.0)  # knob left when off
-        self.assertEqual(on_ovals[1][1], 86.0)  # knob slid right when on
+        self.assertEqual(len(off_ovals), 3)  # READ LED + READ knob + RECT knob
+        self.assertEqual(len(on_ovals), 3)
+        self.assertEqual(off_ovals[1][1], 72.0)  # READ knob left when off
+        self.assertEqual(on_ovals[1][1], 86.0)  # READ knob slid right when on
+        self.assertEqual(off_ovals[2][1], 89.0)  # RECT knob right when shown
+        self.assertIn(((0.0, 1.0, 0.55), 1.0), on["colors"])  # RECT shown = frame green
+        self.assertIn((("w", 0.62), 1.0), rect_off["colors"])  # RECT hidden = grey knob
+        self.assertNotIn(((0.0, 1.0, 0.55), 1.0), rect_off["colors"])
+        rect_off_ovals = [p for p in rect_off["paths"] if p[0] == "oval"]
+        self.assertEqual(rect_off_ovals[2][1], 79.0)
+        # hairline divider between the two rows is drawn
+        self.assertTrue(any(p[0] == "rect" and p[2] == 1.0 for p in off["paths"]))
 
 
 class ToggleOriginTests(unittest.TestCase):
@@ -526,7 +623,7 @@ class ToggleOriginTests(unittest.TestCase):
         w = self.make(toggle_pos=(100, 50))  # global top-left px
         with unittest.mock.patch.object(wf, "_on_some_screen", return_value=True):
             tx, ty = w._toggle_origin(0.0, 0.0, 10.0, 10.0)
-        self.assertEqual((tx, ty), (100.0, 868.0))  # 956 - (50 + 38)
+        self.assertEqual((tx, ty), (100.0, 844.0))  # 956 - (50 + TOGGLE_H=62)
 
     def test_off_screen_saved_position_falls_back(self):
         import unittest.mock
@@ -559,9 +656,37 @@ class ToggleOriginTests(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             w._on_toggle_moved()
-        self.assertEqual(saved, [(1407, -62)])  # 956 - (980 + 38)
-        self.assertEqual(w._toggle_pos, (1407, -62))
-        self.assertIn("[toggle] READ button moved -> x=1407 y=-62", out.getvalue())
+        self.assertEqual(saved, [(1407, -86)])  # 956 - (980 + 62)
+        self.assertEqual(w._toggle_pos, (1407, -86))
+        self.assertIn("[toggle] READ button moved -> x=1407 y=-86", out.getvalue())
+
+    # ---- RECT switch (rectangle overlay show/hide) -------------------------
+    def test_rect_switch_defaults_to_shown(self):
+        w = self.make()
+        self.assertTrue(w._rect_visible)
+
+    def test_rect_click_hides_and_shows_and_reports(self):
+        import contextlib
+        import io
+        saved = []
+        w = self.make(rect_visible=True, on_rect_toggle=saved.append)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            w._on_rect_click()
+        self.assertFalse(w._rect_visible)
+        self.assertEqual(saved, [False])
+        self.assertIn("[rect] rectangle hidden", out.getvalue())
+        with contextlib.redirect_stdout(out):
+            w._on_rect_click()
+        self.assertTrue(w._rect_visible)
+        self.assertEqual(saved, [False, True])
+        self.assertIn("[rect] rectangle shown", out.getvalue())
+
+    def test_saved_rect_hidden_is_restored(self):
+        w = self.make(rect_visible=False)
+        self.assertFalse(w._rect_visible)
+        w2 = self.make(rect_visible=None)
+        self.assertTrue(w2._rect_visible)  # not saved yet -> shown
 
 
 class TogglePosFileTests(unittest.TestCase):
@@ -575,10 +700,36 @@ class TogglePosFileTests(unittest.TestCase):
             capture.TOGGLE_FILE = Path(tmp) / "toggle.json"
             try:
                 self.assertIsNone(capture.load_toggle_pos())
+                self.assertIsNone(capture.load_rect_visible())
                 capture.save_toggle_pos((1407, -62))
                 self.assertEqual(capture.load_toggle_pos(), (1407, -62))
+                self.assertIsNone(capture.load_rect_visible())
                 capture.TOGGLE_FILE.write_text("{not json")
                 self.assertIsNone(capture.load_toggle_pos())
+                self.assertIsNone(capture.load_rect_visible())
+            finally:
+                capture.TOGGLE_FILE = orig
+
+    def test_rect_visibility_is_saved_alongside_position(self):
+        import tempfile
+        from pathlib import Path
+        import capture
+
+        orig = capture.TOGGLE_FILE
+        with tempfile.TemporaryDirectory() as tmp:
+            capture.TOGGLE_FILE = Path(tmp) / "toggle.json"
+            try:
+                capture.save_rect_visible(False)  # no position yet
+                self.assertFalse(capture.load_rect_visible())
+                self.assertIsNone(capture.load_toggle_pos())
+                capture.save_toggle_pos((1407, -86))
+                self.assertEqual(capture.load_toggle_pos(), (1407, -86))
+                self.assertFalse(capture.load_rect_visible())  # moving keeps the RECT state
+                capture.save_rect_visible(True)
+                self.assertTrue(capture.load_rect_visible())
+                self.assertEqual(capture.load_toggle_pos(), (1407, -86))  # showing keeps the position
+                capture.TOGGLE_FILE.write_text('{"rect": "yes"}')
+                self.assertIsNone(capture.load_rect_visible())  # bad type -> default (shown)
             finally:
                 capture.TOGGLE_FILE = orig
 

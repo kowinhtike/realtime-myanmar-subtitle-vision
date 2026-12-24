@@ -2,7 +2,7 @@
 
 **Realtime screen subtitles read aloud in Burmese — on macOS**
 
-![Tests: 104 passed](https://img.shields.io/badge/tests-104%20passed-brightgreen.svg)
+![Tests: 114 passed](https://img.shields.io/badge/tests-114%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -37,7 +37,7 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | how to run the 104 tests |
+| [Tests](#-tests) | how to run the 114 tests |
 | [Troubleshooting](#-troubleshooting) | symptom → fix table |
 | [Privacy & security](#-privacy--security) | local-only, LAN caveat |
 | [Limitations & roadmap](#-limitations--roadmap) | what is not done yet |
@@ -59,18 +59,20 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
   PP-OCRv6** (PaddleOCR, 268-character Burmese + English dictionary). You pick the engine in the panel.
 - **No repeated speech** — the Text Tank checks OCR stability / duplicates, so each subtitle line is spoken once.
   Short lines are held for `tail-frames` (~6 s) until the sentence is complete.
-- **READ button (floating on screen)** — after you press Start, the frame appears immediately and a small **READ**
-  pill floats next to it — **click** toggles reading on/off, **drag** moves it anywhere on any monitor (its place is
-  saved in `toggle.json`). Green = reading · amber = paused. The watcher starts **paused** (no OCR) until READ is
-  switched on, giving you time to switch back to your video. The web page's READ popup / `R` key and the Tk READ
-  checkbox mirror the same state (handy from a phone).
+- **READ button (floating on screen)** — after you press Start, the frame appears immediately and a small floating
+  container floats next to it: top row **READ** (**click** = reading on/off, green = reading · amber = paused) and
+  bottom row **RECT** (a small switch that **shows/hides the rectangle overlay** — when hidden it is completely
+  invisible and clicks pass straight through to the video). **Drag** the container to move it anywhere on any
+  monitor (its place is saved in `toggle.json`). The watcher starts **paused** (no OCR) until READ is switched on,
+  giving you time to switch back to your video. The web page's READ popup / `R` key and the Tk READ checkbox mirror
+  the same READ state (handy from a phone).
 - **Web control panel** — production UI (status pill, Now reading, Controls, Text tank, Watcher log), and it
   works from your phone (`--host 0.0.0.0`). The Tk panel ("Subtitle Radio") is also available — both share
   `radio.json` and `panel_core.py`.
 - **Resilient** — crash auto-restart (up to 3 tries), parent watchdog (no orphan processes), SIGTERM shutdown in
   ~0.1 s, synchronous restart when settings change.
 - **100% local** — once the models are downloaded, no internet is needed. No text or audio leaves your Mac.
-- **104 automated tests** — stdlib unittest suite that runs without models.
+- **114 automated tests** — stdlib unittest suite that runs without models.
 
 ---
 
@@ -114,7 +116,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (this also stops the watcher child).
 - Tk panel instead: `.venv/bin/python -u radio_gui.py --autostart` (do not autostart both at the same time —
   you would get two watchers).
-- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 104 tests OK.
+- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 114 tests OK.
 
 ---
 
@@ -124,15 +126,17 @@ python3.13 -m venv .venv
 
 - Pressing Start shows a frame on screen. **Move**: press anywhere **inside the rectangle** and drag (the cursor
   turns into a grabbing hand). **Resize**: drag a corner/edge handle.
-- The frame is vivid while the cursor moves on it or while dragging, fades to 0.25 after 3 s idle and disappears
-  completely after 6 s — capture keeps running on the same region. Move the cursor over that area to bring it
-  back; while hidden the rectangle is fully transparent, so clicks pass through to the video.
+- The frame is vivid while the cursor moves on it or while dragging, and fades to a faint 0.25 outline after 3 s
+  idle. The **RECT** switch at the bottom of the floating READ container hides the rectangle completely (opacity 0
+  and click-through) and shows it again — capture keeps running on the same region either way. Hiding it is handy
+  when you are clicking around the video: a visible rectangle swallows clicks over its area.
 - **Esc** stops the watcher. Every move/resize saves `region.json` (reused next time). The frame can live on any
   monitor and stays visible across Spaces.
-- **Floating READ button (on screen):** when the frame appears, a small **READ** pill shows up at the bottom-right
-  of the frame's monitor — **click** = READ on/off (green = reading · amber = paused), **drag** = move it (the cursor
-  turns into a hand; any monitor; the place is saved in `toggle.json`). Like the frame it floats above every app on
-  all Spaces and never fades.
+- **Floating READ container (on screen):** when the frame appears, a small container shows up at the bottom-right
+  of the frame's monitor — top row **READ** (**click** = READ on/off, green = reading · amber = paused), bottom row
+  **RECT** (**click** the switch = show/hide the rectangle overlay, green = shown · grey = hidden), **drag** anywhere
+  on it = move it (the cursor turns into a hand; any monitor; the place and the RECT state are saved in
+  `toggle.json`). Like the frame it floats above every app on all Spaces and never fades.
 - ⚠️ Keep the frame over the **subtitle area**, not over the web panel — otherwise OCR reads the panel's own text.
 
 ### 2. Web panel (`http://127.0.0.1:8765/`)
@@ -183,13 +187,17 @@ Status pill values:
   with `--start-paused`. The frame and the floating **READ** button appear at once, but the watcher stays
   **paused** — status pill `PAUSED — READ is off`, log `[gate] reading paused`. Nothing is captured or spoken
   during this time.
-- **On-screen READ button** (a floating pill like the frame — works on any monitor):
-  - **click** → READ on/off (green = `ON AIR — listening`, log `[gate] reading on` · amber = `PAUSED — READ is
+- **On-screen READ container** (a floating two-row pill like the frame — works on any monitor):
+  - **click READ** → READ on/off (green = `ON AIR — listening`, log `[gate] reading on` · amber = `PAUSED — READ is
     off`, log `[gate] reading paused`). The pill syncs automatically when READ is changed from the web popup,
     `R` key, Tk or the API.
-  - **drag** → move it (the cursor turns into a hand; needs more than 3 px of movement, so a shaky click still
-    toggles) — the position is saved to `toggle.json`. A saved position that is no longer on any screen falls back
-    to the bottom-right of the frame's screen.
+  - **click RECT** → show/hide the rectangle overlay (green = shown, grey = hidden; log `[rect] rectangle shown` /
+    `[rect] rectangle hidden`). Hidden means fully invisible and **click-through** (`setIgnoresMouseEvents_`), so it
+    never blocks clicks on the video while you move around; reading keeps working either way. The state is saved in
+    `toggle.json` (`"rect"`) and restored on the next start.
+  - **drag** → move the container (the cursor turns into a hand; needs more than 3 px of movement, so a shaky click
+    still toggles) — the position is saved to `toggle.json`. A saved position that is no longer on any screen falls
+    back to the bottom-right of the frame's screen.
   - **Esc** stops the watcher (same as the frame).
 - Web panel: the floating **READ** popup at the bottom-right (or press **`R`**) — same state as the on-screen
   button (use it from a phone). Tk panel: tick the **READ** Checkbutton (enabled only while the watcher runs).
@@ -347,8 +355,8 @@ vendor/
 | `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, fitted to screen, always on top) + READ Checkbutton |
 | `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-paused`, stdin `read on`/`read off` gate |
 | `spoken_style.py` | Spoken-style Burmese for TTS — `သည်။` → `ပါတယ်။` / `တယ်။` (random 50/50), `ပါသည်။` → `ပါတယ်။`; all listening-style rules live here |
-| `watcher_frame.py` | Overlay frame + **floating READ button** (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade, READ pill: click = read/pause, drag = move) |
-| `capture.py` | Screen capture (`mss`), `region.json` + `toggle.json` load/save, region selection helper |
+| `watcher_frame.py` | Overlay frame + **floating READ container** (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade, two-row pill: READ click = read/pause, RECT switch = show/hide the rectangle, drag = move) |
+| `capture.py` | Screen capture (`mss`), `region.json` + `toggle.json` load/save (button position + RECT switch state), region selection helper |
 | `region_picker.py` | One-shot rectangle picker overlay (`watch.py --select` / `capture.py --select`) |
 | `ocr.py` | English OCR — Apple Vision framework (pyobjc) |
 | `ocr_burmese.py` | Burmese + English OCR — BurVision-Lite PP-OCRv6 (PaddleOCR) |
@@ -356,7 +364,7 @@ vendor/
 | `translator.py` | VoxNexus-MT persistent CLI client (`eng_Latn` → `mya_Mymr`), 30 s timeout, restart retry |
 | `tts_nara.py` | Nara Mini v1 ONNX TTS (`shoon`), English/Burmese g2p, number verbalization, playback |
 | `demo.py` | Offline check: `tests/fixtures/subtitle_sample.png` → BurVision OCR → Nara TTS → `demo_speech.wav` |
-| `tests/` | 104 stdlib unittest cases (no models — fake watcher/CLI/NSEvent) |
+| `tests/` | 114 stdlib unittest cases (no models — fake watcher/CLI/NSEvent) |
 | `requirements.txt` | Python dependencies |
 | `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
 | `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub --help` (symlink into `~/.local/bin`) |
@@ -384,15 +392,16 @@ vendor/
 
 `[x, y, w, h]` in screen pixels (Quartz top-left). Saved automatically whenever the frame is moved or resized.
 
-### `toggle.json` (floating READ button position)
+### `toggle.json` (floating READ container: position + RECT switch)
 
 ```json
-{"pos": [1407, -62], "updated": "2026-12-24T18:20:11"}
+{"pos": [1318, -250], "rect": true, "updated": "2026-12-24T18:37:28"}
 ```
 
-`[x, y]` — top-left corner of the READ button in screen pixels (Quartz top-left). Saved automatically whenever the
-button is dragged. If the file is missing, or the saved position is no longer on any screen, the button appears at
-the bottom-right of the frame's screen (24 px margin).
+`[x, y]` — top-left corner of the floating container in screen pixels (Quartz top-left); saved whenever it is
+dragged. `"rect"` — the RECT switch state (`true` = rectangle shown, `false` = hidden/click-through); missing means
+shown. If the file is missing, or the saved position is no longer on any screen, the container appears at the
+bottom-right of the frame's screen (24 px margin).
 
 ---
 
@@ -473,11 +482,11 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 104 tests ... OK   (no models needed, ~2.5 s)
+# → Ran 114 tests ... OK   (no models needed, ~2.9 s)
 ```
 
 - `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines
-- `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic; floating READ button: click toggles (never on drag), drag moves, small jitter stays a click, gate sync, Esc stops, ON/OFF colours + knob position, saved/default position, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
+- `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic, RECT switch hiding forces alpha 0 + ignores hover/clicks, showing brings it back bright; floating READ container: READ click toggles (never on drag), RECT click toggles only the rectangle (rows do not cross-trigger), drag from either row moves without toggling, small jitter stays a click, gate sync, Esc stops, ON/OFF + RECT colours and knob positions, saved/default position, RECT state restored and persisted alongside the position, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
 - `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`), `[gate]` lines → READ state, `[my]` translated line
 - `test_tts_english.py` — English number verbalization
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
@@ -491,7 +500,8 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 | Symptom | What to check / fix |
 |---|---|
-| Frame not visible / cannot move | Click inside the rectangle (the cursor turns into a hand) and drag; drag a handle to resize. If the frame has faded away, move the cursor over its area to wake it. The frame can be dragged to any display. |
+| Frame not visible / cannot move | Click inside the rectangle (the cursor turns into a hand) and drag; drag a handle to resize. If it is completely invisible and clicks pass through, the **RECT** switch at the bottom of the floating READ container is off — click it to show the rectangle again (green = shown). The frame can be dragged to any display. |
+| Rectangle blocks clicks on the video | Click the **RECT** switch on the floating READ container to hide the rectangle (grey = hidden) — it becomes invisible and click-through; reading (READ) keeps working. |
 | Start pressed but nothing is read | Start launches the watcher as `PAUSED — READ is off` — click the floating **READ** button on screen (bottom-right of the frame's screen, amber = paused, green = reading), or the web READ popup / `R` key. Check the log for `[gate] reading on`. |
 | READ button not visible / cannot move | It is a floating pill like the frame — drag it (the cursor becomes a hand) to any monitor; its position is saved in `toggle.json`. If the saved position is off-screen it returns to the bottom-right of the frame's screen. |
 | OCR is reading the panel's own text | The frame is over the web page/panel — move it over the video subtitle area. |
@@ -550,9 +560,11 @@ Log files: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` (web server), `/tmp/ra
   - Translation must stay **after** the Text Tank (right before TTS) — translating before the tank causes
     repeated speech.
   - Do not re-add a READ AS control or `--engine auto`.
-  - Start must launch the watcher with **READ OFF** (frame + floating READ button up at once, no OCR) — reading
-    starts only after the on-screen READ button (or web popup / R key / `/api/read`) switches it on. Do not
+  - Start must launch the watcher with **READ OFF** (frame + floating READ container up at once, no OCR) — reading
+    starts only after the on-screen READ row (or web popup / R key / `/api/read`) switches it on. Do not
     re-add the 10-second countdown.
+  - The floating container keeps its bottom **RECT** switch (show/hide the rectangle overlay). Hidden must set
+    alpha 0, skip the interior fill and ignore mouse events (`setIgnoresMouseEvents_`) so clicks pass through.
   - The overlay frame interior must keep the 6/255 tint — it is what lets the rectangle accept the mouse for
     drag-to-move. Skip the fill while hidden (alpha 0) so clicks pass through to the video.
 

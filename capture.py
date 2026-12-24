@@ -22,7 +22,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent
 REGION_FILE = ROOT / "region.json"
-TOGGLE_FILE = ROOT / "toggle.json"  # saved position of the floating READ button (x, y top-left)
+TOGGLE_FILE = ROOT / "toggle.json"  # floating READ button: position (x, y top-left) + rectangle shown/hidden
 DEFAULT_OUT = ROOT / "captures"
 DEFAULT_INTERVAL = 3.0
 
@@ -59,9 +59,24 @@ def load_region() -> tuple[int, int, int, int] | None:
         return None
 
 
+def _read_toggle_file() -> dict:
+    """toggle.json as a dict ({} when missing or unreadable)."""
+    if not TOGGLE_FILE.exists():
+        return {}
+    try:
+        data = json.loads(TOGGLE_FILE.read_text())
+        return data if isinstance(data, dict) else {}
+    except (ValueError, TypeError, OSError):
+        return {}
+
+
 def save_toggle_pos(pos: tuple[int, int]) -> None:
     """Save the floating READ button position (x, y in global top-left screen pixels)."""
-    payload = {"pos": [int(pos[0]), int(pos[1])], "updated": datetime.now().isoformat(timespec="seconds")}
+    data = _read_toggle_file()
+    payload: dict = {"pos": [int(pos[0]), int(pos[1])]}
+    if isinstance(data.get("rect"), bool):
+        payload["rect"] = data["rect"]
+    payload["updated"] = datetime.now().isoformat(timespec="seconds")
     TOGGLE_FILE.write_text(json.dumps(payload, indent=2))
 
 
@@ -74,6 +89,26 @@ def load_toggle_pos() -> tuple[int, int] | None:
         return int(x), int(y)
     except (ValueError, KeyError, TypeError):
         return None
+
+
+def save_rect_visible(on: bool) -> None:
+    """Save the RECT switch state (rectangle overlay shown/hidden) into toggle.json."""
+    data = _read_toggle_file()
+    payload: dict = {}
+    try:
+        x, y = data["pos"]
+        payload["pos"] = [int(x), int(y)]
+    except (KeyError, TypeError, ValueError):
+        pass
+    payload["rect"] = bool(on)
+    payload["updated"] = datetime.now().isoformat(timespec="seconds")
+    TOGGLE_FILE.write_text(json.dumps(payload, indent=2))
+
+
+def load_rect_visible() -> bool | None:
+    """Saved RECT switch state, or None when not saved yet (default: shown)."""
+    value = _read_toggle_file().get("rect")
+    return value if isinstance(value, bool) else None
 
 
 def select_region(sct, display: int = 1) -> tuple[int, int, int, int] | None:

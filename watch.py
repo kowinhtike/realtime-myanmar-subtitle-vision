@@ -501,6 +501,8 @@ def main(argv: list[str] | None = None) -> int:
             on_toggle=_toggle_read,
             read_state=read_gate.is_set,
             on_toggle_move=capture.save_toggle_pos,
+            rect_visible=capture.load_rect_visible(),
+            on_rect_toggle=capture.save_rect_visible,
         )
         worker = threading.Thread(target=run_loop, args=(args, watcher.current, stop_event, read_gate), daemon=True)
         worker.start()
@@ -526,7 +528,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"watcher frame: x={region[0]} y={region[1]} w={region[2]} h={region[3]}")
         print(
             "drag inside the rectangle to move it, drag a handle to resize, "
-            "click the floating READ button to read/pause (drag it to move), Esc or Ctrl+C to stop\n",
+            "click the floating READ button to read/pause, RECT on it to show/hide the rectangle "
+            "(drag it to move), Esc or Ctrl+C to stop\n",
             flush=True,
         )
         watcher.run()
