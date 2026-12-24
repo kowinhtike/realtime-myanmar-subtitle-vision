@@ -26,10 +26,13 @@ python3.13 -m venv .venv
   .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests
   ```
 
-  Expected: `Ran 130 tests ... OK` in a few seconds. A manual GitHub Actions workflow
+  Expected: `Ran 162 tests ... OK` in a few seconds. A manual GitHub Actions workflow
   (`.github/workflows/tests.yml`, Actions tab → *tests* → *Run workflow*) runs the same command on macOS.
-- Running the app itself (OCR, translation, TTS) needs the model files and the built translator engine — see
-  *AI models & engines* in the [README](README.md) / [README.en.md](README.en.md).
+- Running the app itself (OCR, translation, TTS) needs the model files and the built translator engine. One
+  command installs both: `.venv/bin/python scripts/setup.py` (or `mysub setup`) — it downloads the models (asking
+  for a Hugging Face token for the gated VoxNexus-MT), builds the translator engine, checks Screen Recording and
+  runs a self-test; `--check` only reports. See *AI models & engines* in the [README](README.md) /
+  [README.en.md](README.en.md) for the manual steps.
 
 ## Design rules to keep
 

@@ -72,8 +72,8 @@ body:
     attributes:
       label: Logs and panel status
       description: |
-        Panel status line (from `mysub status` or the web panel) and the last ~20 lines of `/tmp/frame.log`
-        and `/tmp/web_gui.log` (or `/tmp/radio.log`). Remove anything private first.
+        Output of `mysub check`, the panel status line (from `mysub status` or the web panel) and the last ~20
+        lines of `/tmp/frame.log` and `/tmp/web_gui.log` (or `/tmp/radio.log`). Remove anything private first.
       render: text
   - type: checkboxes
     id: checks

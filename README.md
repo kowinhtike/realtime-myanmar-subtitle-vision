@@ -2,7 +2,7 @@
 
 **မျက်နှာပြင်ပေါ်က စာတန်း (subtitle) တွေကို မြန်မာအသံနဲ့ အချိန်နဲ့တပြေးညီ ဖတ်ပေးတဲ့ macOS app**
 
-![Tests: 130 passed](https://img.shields.io/badge/tests-130%20passed-brightgreen.svg)
+![Tests: 162 passed](https://img.shields.io/badge/tests-162%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -27,7 +27,7 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 
 | အပိုင်း | ဘာကို ဖတ်ရမလဲ |
 |---|---|
-| [ဘာကြောင့် ထူးခြားလဲ](#-ဘာကြောင့်-ထူးခြားလဲ-highlights) | feature ၈ ချက် |
+| [ဘာကြောင့် ထူးခြားလဲ](#-ဘာကြောင့်-ထူးခြားလဲ-highlights) | ထူးခြားချက်များ |
 | [လိုအပ်ချက်များ](#-လိုအပ်ချက်များ-requirements) | macOS, Python, disk, permission |
 | [တစ်ချက်တည်း Run](#-တစ်ချက်တည်း-run-quick-start) | install → models → run |
 | [အသုံးပြုနည်း](#-အသုံးပြုနည်း-usage) | frame, web panel, OCR engine, READ toggle |
@@ -37,7 +37,7 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI Reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | 130 tests ဘယ်လိုမောင်းမလဲ |
+| [Tests](#-tests) | 162 tests ဘယ်လိုမောင်းမလဲ |
 | [Troubleshooting](#-troubleshooting) | ပြဿနာဖြစ်ရင် ဘာစစ်မလဲ |
 | [Privacy](#-privacy--security) | local-only, LAN သတိထားရမယ့်အချက် |
 | [ကန့်သတ်ချက်များ / Roadmap](#-ကန့်သတ်ချက်များနဲ့-roadmap) | လက်ရှိ မလုပ်ရသေးတာ |
@@ -74,7 +74,10 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 - **ခံနိုင်ရည်** — watcher crash ဖြစ်ရင် auto-restart (3 ကြိမ်အထိ)၊ parent watchdog (orphan process မကျန်)၊
   SIGTERM နဲ့ 0.1 s အတွင်း ပိတ်တယ်၊ settings ပြောင်းရင် watcher ကို sync restart လုပ်တယ်။
 - **100% local** — model တွေ download ပြီးရင် internet မလိုဘဲ အလုပ်လုပ်တယ်။ စာသား/အသံ ဘယ်သူ့ဆီမှ မပို့ဘူး။
-- **130 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
+- **One-click setup** — `.venv/bin/python scripts/setup.py` (သို့) `mysub setup` က model folder ၄ ခုကို Hugging Face ကနေ
+  download (gated VoxNexus-MT အတွက် token မေး)၊ translator engine build၊ Screen Recording permission စစ်၊ ပြီးရင်
+  self-test (`demo.py`, translator, Apple Vision, GGUF checksum) ကို run တယ်။ `mysub check` က status ကို ပဲ ပြတယ်။
+- **162 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
 
 ---
 
@@ -101,14 +104,18 @@ python3.13 -m venv .venv
 .venv/bin/pip install --upgrade pip
 .venv/bin/pip install -r requirements.txt
 
-# 2) models + translator engine (တစ်ခါပဲ — အသေးစိတ် အောက်က "AI models" section မှာ)
-#    models/burvision/ · models/PaddleOCR/ · models/nara-mini-v1/ ·
-#    models/voxnexus-mt/VoxNexus-MT-0.6B-Q4_0.gguf · vendor/voxnexus-mt/bin/voxnexus-mt-cli
+# 2) one-click setup (တစ်ခါပဲ): models + translator engine + permission check + self-test
+.venv/bin/python scripts/setup.py
+#    သို့မဟုတ် mysub link လုပ်ပြီးရင်:   mysub setup        (status ကြည့်ဖို့: mysub check)
+#    manual step တွေ → အောက်က "AI models" section
 
 # 3) run — web panel ပွင့်လာမယ် → http://127.0.0.1:8765/
 .venv/bin/python -u web_gui.py --autostart
 ```
 
+- **ပထမဆုံးအကြိမ်လား?** `mysub setup` (သို့) `.venv/bin/python scripts/setup.py` က model တွေ၊ translator engine ကို
+  install လုပ်ပြီး Screen Recording စစ်ကာ self-test run တယ်။ `mysub check` က status ကိုပဲ ပြတယ်။ ပြန်မောင်းလို့ရတယ် —
+  ရှိပြီးသားတွေကို ကျော်သွားတယ်။
 - **Terminal ကနေ တစ်ချက်တည်း**: `ln -sf "$PWD/mysub" ~/.local/bin/mysub` (တစ်ခါပဲ) → ပြီးရင် ဘယ်နေရာကမဆို
   `mysub` လို့ ရိုက်ရုံနဲ့ server စပြီး browser ပွင့်တယ် (အသေးစိတ် → [Terminal command — `mysub`](#6-terminal-command--mysub))။
 - Finder ကနေ double-click လုပ်ချင်ရင် **`Start Subtitle Radio Web.command`** ကို နှိပ်ပါ (web panel + autostart)။
@@ -118,7 +125,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (watcher child ပါ ပိတ်သွားတယ်)။
 - Tk panel သုံးချင်ရင်: `.venv/bin/python -u radio_gui.py --autostart` (web panel နဲ့ တစ်ချိန်တည်း autostart
   မလုပ်ပါနဲ့ — watcher နှစ်ခု ဖြစ်သွားမယ်)။
-- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 130 tests OK။
+- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 162 tests OK။
 
 ---
 
@@ -243,6 +250,8 @@ mysub                                     # server စ + browser ဖွင့်
 | `mysub --port 8800` | တခြား port နဲ့ စ (`--host 0.0.0.0` စတဲ့ တခြား `web_gui.py` flag တွေလည်း ပေးလို့ရ) |
 | `mysub stop` | Server နဲ့ watcher child ကို ရပ် |
 | `mysub status` | Run နေလား၊ status, settings, region ကို ပြ |
+| `mysub setup` | One-click setup / first-run check — model တွေ download (gated VoxNexus-MT အတွက် Hugging Face token မေး)၊ translator engine build၊ Screen Recording စစ်၊ self-test run။ ပြန်မောင်းလို့ရတယ် — ရှိပြီးသားကို ကျော်တယ် |
+| `mysub check` | Read-only status report (alias `mysub doctor`) — ဘာမှ download/ပြောင်းမလုပ်ဘူး၊ တစ်ခုခုလိုနေရင် exit 1 |
 | `mysub --help` | အသုံးပြုနည်း |
 
 - `mysub` က foreground မှာ run တယ် — terminal မှာ **Ctrl+C** နှိပ်ရင် (သို့) window ပိတ်ရင် server + watcher ပိတ်သွားတယ်။
@@ -296,6 +305,10 @@ WatcherFrame               capture (mss)                    Speaker
 
 Model ဖိုင်တွေ (နဲ့ build လုပ်ထားတဲ့ translator engine) က ကြီးလွန်းတာရော license သီးခြားရှိတာရောကြောင့် git ထဲ
 မထည့်ထားပါ (`.gitignore` ထဲမှာ `models/`, `vendor/`)။ အောက်က လမ်းညွှန်အတိုင်း ကိုယ်တိုင် ဆွဲချ/build လုပ်ပါ။
+
+> **One-click နည်း:** `.venv/bin/python scripts/setup.py` (သို့) `mysub setup` က အောက်က *Setup (တစ်ခါပဲ)* step အားလုံးကို
+> အစားလုပ်ပေးတယ် — download, gated model token မေးတာ, engine build, Screen Recording စစ်တာ, self-test။ `mysub check` က
+> ဘာရှိပြီးသားလဲ ပဲ ပြတယ်။ Manual step တွေကို ဒီအတိုင်း ချန်ထားတယ်။
 
 | Component | Folder | Source | License |
 |---|---|---|---|
@@ -376,13 +389,14 @@ vendor/
 | `translator.py` | VoxNexus-MT persistent CLI client (`eng_Latn` → `mya_Mymr`), 30 s timeout, restart retry |
 | `tts_nara.py` | Nara Mini v1 ONNX TTS (`shoon`), English/Burmese g2p, number verbalization, ရပ်လို့ရတဲ့ playback (`stop_event`) |
 | `demo.py` | Offline check: `tests/fixtures/subtitle_sample.png` → BurVision OCR → Nara TTS → `demo_speech.wav` |
-| `tests/` | 130 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent သုံးတယ်) |
+| `scripts/setup.py` | One-click setup / first-run check (`--check`, `--verify`): Hugging Face download (gated model token မေး), engine build, Screen Recording check, self-test |
+| `tests/` | 162 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent/setup သုံးတယ်) |
 | `requirements.txt` | Python dependencies (macOS Apple Silicon ပေါ် Python 3.13) |
 | `LICENSE` | MIT license — project code အတွက်ပဲ (model တွေက သီးခြား license) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | ပါဝင်နည်း · Contributor Covenant 2.1 · security ပြဿနာကို လျှို့ဝှက်စွာ တင်ပြနည်း |
 | `.github/` | Issue template (bug / feature), PR template နဲ့ manual `tests` workflow (`workflow_dispatch`, macOS, Python 3.13) |
 | `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
-| `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub --help` (symlink into `~/.local/bin`) |
+| `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub setup` · `mysub check` · `mysub --help` (symlink into `~/.local/bin`) |
 | `radio.json` · `region.json` · `toggle.json` | Run-time state — auto-created, gitignored |
 
 ---
@@ -487,7 +501,8 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 | `--count N` | `0` | N frame ပြီးရင် ရပ် (0 = မရပ်ဘူး) |
 
 အခြား: `capture.py --select` / `capture.py --region X,Y,W,H` (rectangle ရွေး/သတ်မှတ်) ·
-`demo.py [--image path] [--no-speak]` (offline OCR → TTS check)။
+`demo.py [--image path] [--no-speak]` (offline OCR → TTS check) ·
+`scripts/setup.py [--check | --verify | --skip-verify] [--engine-tag TAG]` (one-click setup / first-run check)။
 
 ---
 
@@ -495,9 +510,10 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 130 tests ... OK   (model မလို၊ ~5 s)
+# → Ran 162 tests ... OK   (model မလို၊ ~5 s)
 ```
 
+- `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
 - `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines, `clear()` က queue + pending tail + repeat memory ရှင်းပြီး epoch တိုး
 - `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic, RECT switch ပိတ်ရင် alpha 0 + hover/click မတုံ့ပြန်၊ ပြန်ဖွင့်ရင် bright ပြန်ဖြစ်ပြီး fade; floating READ container (အတန်း ၃ တန်း၊ 116×86): READ click က READ ကိုပဲ toggle (drag မှ toggle မလုပ်), RECT click က rectangle ကိုပဲ toggle, Latest Subtitle click က callback ကိုပဲ ခေါ်, ဘယ်အတန်းကနေ drag လုပ်လုပ် ရွေ့ပြီး trigger မဖြစ်, jitter သေးသေးဆို click, gate sync, Esc ရပ်, ON/OFF + RECT + Latest Subtitle အရောင်, knob/LED နေရာ, bin icon, divider ၂ ခု, saved/default position, RECT state သိမ်း/ပြန်သုံး, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
 - `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`), `[gate]` lines → READ state, `[my]` translated line, `[reset]` က transcript ရှင်း

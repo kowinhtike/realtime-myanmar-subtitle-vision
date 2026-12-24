@@ -6,6 +6,8 @@
 #   mysub --port 8800     start on another port (any other flag is passed to web_gui.py)
 #   mysub stop            stop the panel server (and its watcher child)
 #   mysub status          show whether the server is running and what it is doing
+#   mysub setup           one-click setup / first-run check (models, translator engine, permission, self-test)
+#   mysub check           read-only status report (nothing is downloaded or changed)
 #   mysub --help          show this help
 #
 # Works from any directory. Installed as a symlink on PATH:
@@ -28,6 +30,9 @@ mysub — Realtime Myanmar Subtitle Vision (RMSV) launcher
   mysub --port 8800     Start on another port (any other flag is passed to web_gui.py)
   mysub stop            Stop the server and its watcher
   mysub status          Show whether the server is running and its current state
+  mysub setup           One-click setup: download models, build the translator engine, check Screen
+                        Recording permission and run the self-test (safe to re-run; skips what is done)
+  mysub check           Read-only first-run check (alias: mysub doctor) — nothing is downloaded
   mysub --help          Show this help
 
 Panel URL: http://127.0.0.1:8765/   ·   settings: radio.json   ·   logs: /tmp/web_gui.log, /tmp/frame.log
@@ -101,6 +106,12 @@ if [[ ! -x "$PY" ]]; then
   print -r -- "  create it first: python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt" >&2
   exit 1
 fi
+
+# setup / check run the setup tool with the venv python (no server is started)
+case "$cmd" in
+  setup) shift; exec "$PY" "$ROOT/scripts/setup.py" "$@" ;;
+  check|doctor) shift; exec "$PY" "$ROOT/scripts/setup.py" --check "$@" ;;
+esac
 
 # honour --port in the arguments so the "already running" check looks at the right port
 args=("$@")

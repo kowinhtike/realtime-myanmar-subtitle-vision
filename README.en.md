@@ -2,7 +2,7 @@
 
 **Realtime screen subtitles read aloud in Burmese — on macOS**
 
-![Tests: 130 passed](https://img.shields.io/badge/tests-130%20passed-brightgreen.svg)
+![Tests: 162 passed](https://img.shields.io/badge/tests-162%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -27,7 +27,7 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 
 | Section | What you will find |
 |---|---|
-| [Highlights](#-highlights) | Eight things that make it different |
+| [Highlights](#-highlights) | What makes it different |
 | [Requirements](#-requirements) | macOS, Python, disk, permissions |
 | [Quick start](#-quick-start) | install → models → run |
 | [Usage](#-usage) | frame, web panel, OCR engines, READ toggle |
@@ -37,7 +37,7 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | how to run the 130 tests |
+| [Tests](#-tests) | how to run the 162 tests |
 | [Troubleshooting](#-troubleshooting) | symptom → fix table |
 | [Privacy & security](#-privacy--security) | local-only, LAN caveat |
 | [Limitations & roadmap](#-limitations--roadmap) | what is not done yet |
@@ -74,7 +74,11 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 - **Resilient** — crash auto-restart (up to 3 tries), parent watchdog (no orphan processes), SIGTERM shutdown in
   ~0.1 s, synchronous restart when settings change.
 - **100% local** — once the models are downloaded, no internet is needed. No text or audio leaves your Mac.
-- **130 automated tests** — stdlib unittest suite that runs without models.
+- **One-click setup** — `.venv/bin/python scripts/setup.py` (or `mysub setup`) downloads the four model folders
+  from Hugging Face (asking for a token for the gated VoxNexus-MT), builds the translator engine, checks Screen
+  Recording and runs a self-test (`demo.py`, translator, Apple Vision, GGUF checksum). `mysub check` prints a
+  read-only status report at any time.
+- **162 automated tests** — stdlib unittest suite that runs without models.
 
 ---
 
@@ -101,14 +105,18 @@ python3.13 -m venv .venv
 .venv/bin/pip install --upgrade pip
 .venv/bin/pip install -r requirements.txt
 
-# 2) models + translator engine (one-time — see "AI models & engines" below)
-#    models/burvision/ · models/PaddleOCR/ · models/nara-mini-v1/ ·
-#    models/voxnexus-mt/VoxNexus-MT-0.6B-Q4_0.gguf · vendor/voxnexus-mt/bin/voxnexus-mt-cli
+# 2) one-click setup (one-time): models + translator engine + permission check + self-test
+.venv/bin/python scripts/setup.py
+#    or, after linking mysub:   mysub setup        (status only: mysub check)
+#    manual steps → "AI models & engines" below
 
 # 3) run — the web panel opens at http://127.0.0.1:8765/
 .venv/bin/python -u web_gui.py --autostart
 ```
 
+- **First time?** `mysub setup` (or `.venv/bin/python scripts/setup.py`) installs the models and the translator
+  engine, checks Screen Recording and runs a self-test; `mysub check` only reports. Safe to re-run — it skips
+  whatever is already there.
 - **From any terminal**: `ln -sf "$PWD/mysub" ~/.local/bin/mysub` (once) → then just type `mysub` from anywhere to
   start the server and open the browser (details → [Terminal command — `mysub`](#6-terminal-command--mysub)).
 - From Finder, double-click **`Start Subtitle Radio Web.command`** (web panel + autostart).
@@ -118,7 +126,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (this also stops the watcher child).
 - Tk panel instead: `.venv/bin/python -u radio_gui.py --autostart` (do not autostart both at the same time —
   you would get two watchers).
-- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 130 tests OK.
+- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 162 tests OK.
 
 ---
 
@@ -242,6 +250,8 @@ mysub                                     # start the server + open the browser 
 | `mysub --port 8800` | Start on another port (any other `web_gui.py` flag such as `--host 0.0.0.0` is passed through) |
 | `mysub stop` | Stop the server and its watcher child |
 | `mysub status` | Show whether it is running, plus status, settings and region |
+| `mysub setup` | One-click setup / first-run check — downloads the models (asks for a Hugging Face token for the gated VoxNexus-MT), builds the translator engine, checks Screen Recording and runs the self-test. Safe to re-run: it skips what is already there |
+| `mysub check` | Read-only status report (alias `mysub doctor`) — nothing is downloaded or changed; exits 1 if something is missing |
 | `mysub --help` | Usage |
 
 - `mysub` runs in the foreground — **Ctrl+C** in that terminal (or closing the window) stops the server and the
@@ -295,6 +305,10 @@ WatcherFrame               capture (mss)                    Speaker
 
 Models (and the built translator engine) are not committed because of their size and their own licenses —
 `models/` and `vendor/` are in `.gitignore`. Fetch or build them as below.
+
+> **One-click way:** `.venv/bin/python scripts/setup.py` (or `mysub setup`) runs every step of *Setup (one time)*
+> below for you — downloads, the gated-model token prompt, the engine build, the Screen Recording check and the
+> self-test. `mysub check` only reports what is present. The manual steps are kept for reference.
 
 | Component | Folder | Source | License |
 |---|---|---|---|
@@ -375,13 +389,14 @@ vendor/
 | `translator.py` | VoxNexus-MT persistent CLI client (`eng_Latn` → `mya_Mymr`), 30 s timeout, restart retry |
 | `tts_nara.py` | Nara Mini v1 ONNX TTS (`shoon`), English/Burmese g2p, number verbalization, stoppable playback (`stop_event`) |
 | `demo.py` | Offline check: `tests/fixtures/subtitle_sample.png` → BurVision OCR → Nara TTS → `demo_speech.wav` |
-| `tests/` | 130 stdlib unittest cases (no models — fake watcher/CLI/NSEvent) |
+| `scripts/setup.py` | One-click setup / first-run check (`--check`, `--verify`): Hugging Face downloads (token prompt for the gated model), engine build, Screen Recording check, self-test |
+| `tests/` | 162 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
 | `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
 | `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | How to contribute · Contributor Covenant 2.1 · how to report a vulnerability privately |
 | `.github/` | Issue templates (bug / feature), PR template, and a manual `tests` workflow (`workflow_dispatch`, macOS, Python 3.13) |
 | `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
-| `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub --help` (symlink into `~/.local/bin`) |
+| `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub setup` · `mysub check` · `mysub --help` (symlink into `~/.local/bin`) |
 | `radio.json` · `region.json` · `toggle.json` | Run-time state — auto-created, gitignored |
 
 ---
@@ -488,7 +503,8 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 | `--count N` | `0` | Stop after N frames (0 = until stopped) |
 
 Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the rectangle) ·
-`demo.py [--image path] [--no-speak]` (offline OCR → TTS check).
+`demo.py [--image path] [--no-speak]` (offline OCR → TTS check) ·
+`scripts/setup.py [--check | --verify | --skip-verify] [--engine-tag TAG]` (one-click setup / first-run check).
 
 ---
 
@@ -496,9 +512,10 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 130 tests ... OK   (no models needed, ~5 s)
+# → Ran 162 tests ... OK   (no models needed, ~5 s)
 ```
 
+- `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
 - `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines, `clear()` drops queue + held tail + repeat memory and bumps the epoch
 - `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic, RECT switch hiding forces alpha 0 + ignores hover/clicks, showing brings it back bright; floating READ container (3 rows, 116×86): READ click toggles (never on drag), RECT click toggles only the rectangle, Latest Subtitle click calls its callback only, drag from any row moves without triggering, small jitter stays a click, gate sync, Esc stops, ON/OFF + RECT + Latest Subtitle colours, knob/LED positions, bin icon, two dividers, saved/default position, RECT state restored and persisted alongside the position, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
 - `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`), `[gate]` lines → READ state, `[my]` translated line, `[reset]` clears the transcript
