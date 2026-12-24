@@ -46,7 +46,10 @@ import paths  # noqa: E402
 APP_NAME = "RMSV"
 BUNDLE_ID = "com.kowinhtike.rmsv"
 MIN_MACOS = "13.0"
-DEFAULT_BASE_PYTHON = "/Users/winhtike/.workbuddy-ai/binaries/python/versions/3.13.12"
+def default_base_python() -> str:
+    """Standalone CPython 3.13 prefix to bundle: $RMSV_BASE_PYTHON, else the venv's base interpreter."""
+    env = os.environ.get("RMSV_BASE_PYTHON", "").strip()
+    return env or getattr(sys, "base_prefix", sys.prefix)
 
 APP_FILES = (
     "paths.py", "capture.py", "panel_core.py", "web_gui.py", "radio_gui.py", "watch.py",
@@ -221,7 +224,7 @@ def plist_dict(version: str = paths.APP_VERSION) -> dict:
         "LSApplicationCategoryType": "public.app-category.video",
         "NSHighResolutionCapable": True,
         "NSPrincipalClass": "NSApplication",
-        "NSHumanReadableCopyright": "Copyright © 2026 KyanP MM · MIT License · "
+        "NSHumanReadableCopyright": "Copyright © 2026 Ko Win Htike · MIT License · "
                                     "Bundled AI models keep their own licences (see licenses/).",
         "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
     }
@@ -496,7 +499,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build RMSV.app and the RMSV dmg (macOS)")
     parser.add_argument("--app-only", action="store_true", help="build dist/RMSV.app only (no dmg)")
     parser.add_argument("--no-sign", action="store_true", help="skip the ad-hoc codesign step")
-    parser.add_argument("--base-python", default=os.environ.get("RMSV_BASE_PYTHON", DEFAULT_BASE_PYTHON),
+    parser.add_argument("--base-python", default=default_base_python(),
                         help="standalone CPython 3.13 prefix to bundle")
     parser.add_argument("--venv-site", default=str(ROOT / ".venv" / "lib" / "python3.13" / "site-packages"),
                         help="site-packages to copy into the bundle")

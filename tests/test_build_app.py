@@ -187,6 +187,27 @@ class CopyPythonTests(unittest.TestCase):
                 build.copy_python(Path(tmp) / "nope", Path(tmp), Path(tmp) / "out")
 
 
+class DefaultBasePythonTests(unittest.TestCase):
+    def test_env_override_wins(self):
+        old = os.environ.get("RMSV_BASE_PYTHON")
+        os.environ["RMSV_BASE_PYTHON"] = "/opt/py313"
+        try:
+            self.assertEqual(build.default_base_python(), "/opt/py313")
+        finally:
+            if old is None:
+                os.environ.pop("RMSV_BASE_PYTHON", None)
+            else:
+                os.environ["RMSV_BASE_PYTHON"] = old
+
+    def test_default_is_venv_base_prefix(self):
+        old = os.environ.pop("RMSV_BASE_PYTHON", None)
+        try:
+            self.assertEqual(build.default_base_python(), sys.base_prefix)
+        finally:
+            if old is not None:
+                os.environ["RMSV_BASE_PYTHON"] = old
+
+
 class CopyModelsTests(unittest.TestCase):
     def _make_models(self, root: Path) -> None:
         for name, rel in (("burvision", "v6small_w1280.yml"), ("nara-mini-v1", "onnx/shoon/voice.json"),

@@ -2,7 +2,7 @@
 
 **Realtime screen subtitles read aloud in Burmese — on macOS**
 
-![Tests: 250 passed](https://img.shields.io/badge/tests-250%20passed-brightgreen.svg)
+![Tests: 252 passed](https://img.shields.io/badge/tests-252%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -65,7 +65,7 @@ Python, all models and the translator engine are bundled inside the app — no i
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | how to run the 250 tests |
+| [Tests](#-tests) | how to run the 252 tests |
 | [Troubleshooting](#-troubleshooting) | symptom → fix table |
 | [Privacy & security](#-privacy--security) | local-only, LAN caveat |
 | [Limitations & roadmap](#-limitations--roadmap) | what is not done yet |
@@ -108,7 +108,7 @@ Python, all models and the translator engine are bundled inside the app — no i
   from Hugging Face (asking for a token for the gated VoxNexus-MT), builds the translator engine, checks Screen
   Recording and runs a self-test (`demo.py`, translator, Apple Vision, GGUF checksum). `mysub check` prints a
   read-only status report at any time.
-- **250 automated tests** — stdlib unittest suite that runs without models.
+- **252 automated tests** — stdlib unittest suite that runs without models.
 
 ---
 
@@ -162,7 +162,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (this also stops the watcher child).
 - Tk panel instead: `.venv/bin/python -u radio_gui.py --autostart` (do not autostart both at the same time —
   you would get two watchers).
-- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 250 tests OK.
+- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 252 tests OK.
 
 ---
 
@@ -442,7 +442,7 @@ vendor/
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
 | `docs/` | `index.html` landing page (bilingual, GitHub Pages), `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
-| `tests/` | 250 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
+| `tests/` | 252 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
 | `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
 | `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | How to contribute · Contributor Covenant 2.1 · how to report a vulnerability privately |
@@ -476,7 +476,7 @@ vendor/
 ### `toggle.json` (floating READ container: position + RECT switch)
 
 ```json
-{"pos": [1318, -250], "rect": true, "updated": "2026-12-24T18:37:28"}
+{"pos": [1318, -252], "rect": true, "updated": "2026-12-24T18:37:28"}
 ```
 
 `[x, y]` — top-left corner of the floating container in screen pixels (Quartz top-left); saved whenever it is
@@ -570,7 +570,7 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 ```
 
 - **Inside the bundle:** `Contents/Resources/{app,python,models,vendor,licenses}` — relocatable CPython 3.13
-  (`--base-python`, default `/Users/winhtike/.workbuddy-ai/binaries/python/versions/3.13.12`), pruned site-packages from
+  (`--base-python`, default = the venv's base Python, `sys.base_prefix`; override with `RMSV_BASE_PYTHON`), pruned site-packages from
   `.venv`, the 4 models (PaddleOCR docs/tests pruned), `voxnexus-mt-cli`, licences, `icon.icns`.
 - **Size:** app ~1.4 GB (models 593 MB + python ~780 MB) → dmg ~0.5–0.7 GB. A build takes ~5–8 minutes (codesign + dmg compression).
 - **Codesign:** ad-hoc (`codesign --force --deep --sign -`) + `--verify --deep --strict`. There is no Apple Developer ID, so the
@@ -587,7 +587,7 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 250 tests ... OK   (no models needed, ~5 s)
+# → Ran 252 tests ... OK   (no models needed, ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
@@ -711,7 +711,7 @@ RMSV is **free and complete**. If it helps you, you can buy me a coffee — pure
 
 ### Project code
 
-**MIT** — see [LICENSE](LICENSE). Copyright © 2026 KyanP MM — Developer: **Ko Win Htike** (kowinhtike). You may use, modify and redistribute the
+**MIT** — see [LICENSE](LICENSE). Copyright © 2026 **Ko Win Htike** (kowinhtike). You may use, modify and redistribute the
 code freely, provided the copyright notice and permission notice are kept.
 
 > **Scope.** The MIT license covers this repository's code (the Python files, `web/index.html`, the launchers, the
