@@ -329,6 +329,12 @@ class HttpApiTests(_PanelCase):
             self.assertIn(marker, html)
         self.assertIn("Powered by VoxNexus", html)
         self.assertIn("CC BY-NC-SA 4.0", html)
+        # support (optional tip) + developer credit
+        for marker in ("supportBtn", "supportLink", "donate-win.netlify.app", "Ko Win Htike",
+                       "aboutDeveloper", "footDeveloper", "ကော်ဖီတိုက်ရန်", "nothing is unlocked",
+                       "https://github.com/kowinhtike", "tiktok.com/@itbywinhtikeofficial",
+                       "youtube.com/@itbywinhtikeofficial", "facebook.com/share/19mqnRka3D", "t.me/winailab"):
+            self.assertIn(marker, html)
 
     def test_state_has_app_fields_and_permission(self):
         code, st = self._json("/api/state")
@@ -336,6 +342,11 @@ class HttpApiTests(_PanelCase):
         self.assertEqual(st["version"], web_gui.paths.APP_VERSION)
         self.assertFalse(st["desktop"])  # no launcher quit callback in the plain web panel
         self.assertIsInstance(st["bundled"], bool)
+        self.assertEqual(st["support"], web_gui.paths.SUPPORT_URL)
+        self.assertEqual(st["developer"], "Ko Win Htike")
+        self.assertEqual([item["name"] for item in st["social"]],
+                         ["GitHub", "TikTok", "YouTube", "Facebook", "Telegram"])
+        self.assertTrue(all(item["url"].startswith("https://") for item in st["social"]))
         self.assertIn("required", st["permission"])
         self.assertIn("screen", st["permission"])
         self.assertIn("platform", st["permission"])

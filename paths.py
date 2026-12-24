@@ -26,6 +26,17 @@ from pathlib import Path
 
 APP_NAME = "RMSV"
 APP_VERSION = "1.0.0"
+DEVELOPER = "Ko Win Htike"
+# Optional tip jar (purely voluntary — nothing is unlocked, see docs).
+SUPPORT_URL = "https://donate-win.netlify.app/"
+#: Developer profiles shown in About / landing page / README.
+SOCIAL_LINKS = (
+    ("GitHub", "https://github.com/kowinhtike"),
+    ("TikTok", "https://www.tiktok.com/@itbywinhtikeofficial"),
+    ("YouTube", "https://www.youtube.com/@itbywinhtikeofficial"),
+    ("Facebook", "https://www.facebook.com/share/19mqnRka3D/"),
+    ("Telegram", "https://t.me/winailab"),
+)
 
 #: Folder that holds the Python sources (project root in a checkout, Resources/app in the bundle).
 CODE_ROOT = Path(__file__).resolve().parent

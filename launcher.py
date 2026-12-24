@@ -28,6 +28,7 @@ import threading
 import time
 import webbrowser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import paths
 import web_gui
@@ -47,6 +48,58 @@ WINDOW_SIZE = (1180, 840)
 WINDOW_MIN = (920, 640)
 LOCK_NAME = "instance.lock"
 URL_NAME = "instance.url"
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+# ---- links in the app window ------------------------------------------------
+def is_local_url(url: str, hosts=LOCAL_HOSTS) -> bool:
+    """True for http(s) URLs on the local panel server (stay inside the app window)."""
+    try:
+        parts = urlsplit(str(url))
+    except ValueError:
+        return False
+    if parts.scheme not in ("http", "https"):
+        return False
+    return (parts.hostname or "").lower() in hosts
+
+
+def external_url(url: str, hosts=LOCAL_HOSTS) -> str | None:
+    """Return the URL when a link should open in the default browser, else None.
+
+    Local panel URLs (http://127.0.0.1:<port>/...) and in-page schemes stay in
+    the app window; everything else (support page, GitHub, mailto:...) goes to
+    the system browser.
+    """
+    if not url:
+        return None
+    text = str(url).strip()
+    if not text or any(ch.isspace() for ch in text):
+        return None
+    try:
+        parts = urlsplit(text)
+    except ValueError:
+        return None
+    if parts.scheme in ("http", "https"):
+        return None if is_local_url(text, hosts) else text
+    if parts.scheme == "mailto":
+        return text
+    return None
+
+
+def open_external(url: str, opener=None) -> bool:
+    """Open url in the default browser / mail client. Returns True on success."""
+    if opener is None:
+        def opener(target: str) -> bool:
+            if sys.platform == "darwin":
+                from AppKit import NSWorkspace
+                from Foundation import NSURL
+                return bool(NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(target)))
+            return webbrowser.open(target)
+    try:
+        return bool(opener(url))
+    except Exception as exc:
+        print(f"[app] could not open {url}: {exc}", flush=True)
+        return False
 
 
 # ---- single instance --------------------------------------------------------
@@ -208,6 +261,40 @@ def run_browser(launcher: Launcher, open_browser: bool = True) -> int:
 
 
 # ---- macOS window (WKWebView) -----------------------------------------------
+def make_link_delegate(nsobject_cls):
+    """Build the WKUIDelegate / WKNavigationDelegate class used by the app window.
+
+    Local panel URLs stay in the window; any other link (support page, GitHub,
+    social profiles, mailto:) is handed to ``open_external`` (default browser).
+    """
+
+    class LinkDelegate(nsobject_cls):
+        def webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_(
+                self, _webview, _config, action, _features):
+            # target="_blank" / window.open: open in the default browser, never a popup window
+            try:
+                target = external_url(action.request().URL().absoluteString())
+                if target:
+                    open_external(target)
+            except Exception as exc:
+                print(f"[app] link error: {exc}", flush=True)
+            return None
+
+        def webView_decidePolicyForNavigationAction_decisionHandler_(self, _webview, action, handler):
+            try:
+                target = external_url(action.request().URL().absoluteString())
+                if target:
+                    # never let the app window leave the local panel — open it in the browser
+                    open_external(target)
+                    handler(0)  # WKNavigationActionPolicyCancel
+                    return
+            except Exception as exc:
+                print(f"[app] navigation error: {exc}", flush=True)
+            handler(1)  # WKNavigationActionPolicyAllow
+
+    return LinkDelegate
+
+
 def run_gui(launcher: Launcher, icon_path: Path | None = None) -> int:
     """Dock app: NSApplication + NSWindow + WKWebView showing the local web panel."""
     try:
@@ -340,6 +427,11 @@ def run_gui(launcher: Launcher, icon_path: Path | None = None) -> int:
     build_menu(app, controller)
     state["webview"] = webview
     state["window"] = window
+
+    link_delegate = make_link_delegate(NSObject).alloc().init()
+    state["link_delegate"] = link_delegate  # WKWebView keeps delegates weakly
+    webview.setUIDelegate_(link_delegate)
+    webview.setNavigationDelegate_(link_delegate)
 
     def _quit_from_panel():
         AppHelper.callAfter(app.terminate_, None)

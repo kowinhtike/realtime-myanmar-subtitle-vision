@@ -167,5 +167,16 @@ class ModuleWiringTests(unittest.TestCase):
             self.assertTrue(target.is_file())
 
 
+class AppMetadataTests(unittest.TestCase):
+    def test_app_metadata_constants(self):
+        self.assertEqual(paths.APP_NAME, "RMSV")
+        self.assertEqual(paths.DEVELOPER, "Ko Win Htike")
+        self.assertTrue(paths.SUPPORT_URL.startswith("https://"))
+        self.assertTrue(paths.SUPPORT_URL.endswith("/"))
+        self.assertEqual([name for name, _url in paths.SOCIAL_LINKS],
+                         ["GitHub", "TikTok", "YouTube", "Facebook", "Telegram"])
+        self.assertTrue(all(url.startswith("https://") for _name, url in paths.SOCIAL_LINKS))
+
+
 if __name__ == "__main__":
     unittest.main()

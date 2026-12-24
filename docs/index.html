@@ -103,6 +103,12 @@
   footer { border-top: 1px solid var(--border-soft); padding: 26px 0 40px; color: var(--muted); font-size: 13px; }
   footer .row { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; justify-content: space-between; }
   footer a { color: var(--text-2); }
+  .social { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .social a {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: 13px; font-weight: 600;
+  }
+  .social a:hover { color: var(--text); border-color: var(--accent); text-decoration: none; }
 </style>
 </head>
 <body class="lang-my">
@@ -112,6 +118,7 @@
     <nav class="nav-links">
       <a href="#how" class="hide-sm"><span class="my">ဘယ်လိုလုပ်လဲ</span><span class="en">How it works</span></a>
       <a href="#download" class="hide-sm"><span class="my">ဒေါင်းလုဒ်</span><span class="en">Download</span></a>
+      <a href="#support" class="hide-sm">☕ <span class="my">ကော်ဖီတိုက်ရန်</span><span class="en">Support</span></a>
       <a href="#licences" class="hide-sm"><span class="my">လိုင်စင်</span><span class="en">Licences</span></a>
       <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision" target="_blank" rel="noopener">GitHub</a>
       <span class="lang-btn" role="group" aria-label="Language">
@@ -222,6 +229,25 @@
     </div>
   </section>
 
+  <section id="support">
+    <div class="wrap">
+      <h2><span class="my">☕ ကော်ဖီတိုက်ရန်</span><span class="en">☕ Buy me a coffee</span></h2>
+      <p class="sub"><span class="my">RMSV က အခမဲ့ပါ။ ကြိုက်ရင် <b>စေတနာအလျောက်</b> ကော်ဖီတစ်ခွက် တိုက်နိုင်ပါတယ် — KBZPay / Aya Pay / WavePay / MMQR နဲ့လည်း ရပါတယ်။ Feature ဘာမှ မဖွင့်ပေးဘူး၊ bundled AI models တွေရဲ့ commercial licence ကိုလည်း မပေးပါ။</span><span class="en">RMSV is free. If it helps you, you can buy me a coffee — <b>purely voluntary</b> (KBZPay / Aya Pay / WavePay / MMQR). Nothing is unlocked and no commercial licence to the bundled AI models is granted.</span></p>
+      <div class="cta" style="margin-top:0">
+        <a class="btn btn-primary" href="https://donate-win.netlify.app/" target="_blank" rel="noopener">☕ <span class="my">ကော်ဖီတိုက်ရန်</span><span class="en">Buy me a coffee</span></a>
+        <a class="btn btn-ghost" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision" target="_blank" rel="noopener">⭐ GitHub</a>
+      </div>
+      <p class="sub" style="margin:22px 0 0"><span class="my">Developer — <b>Ko Win Htike</b></span><span class="en">Developer — <b>Ko Win Htike</b></span></p>
+      <div class="social">
+        <a href="https://github.com/kowinhtike" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://www.tiktok.com/@itbywinhtikeofficial" target="_blank" rel="noopener">TikTok</a>
+        <a href="https://www.youtube.com/@itbywinhtikeofficial" target="_blank" rel="noopener">YouTube</a>
+        <a href="https://www.facebook.com/share/19mqnRka3D/" target="_blank" rel="noopener">Facebook</a>
+        <a href="https://t.me/winailab" target="_blank" rel="noopener">Telegram</a>
+      </div>
+    </div>
+  </section>
+
   <section id="licences">
     <div class="wrap">
       <h2><span class="my">လိုင်စင်များ</span><span class="en">Licences</span></h2>
@@ -249,8 +275,9 @@
 
 <footer>
   <div class="wrap row">
-    <span>RMSV — Realtime Myanmar Subtitle Vision · MIT · © 2026 KyanP MM</span>
+    <span>RMSV — Realtime Myanmar Subtitle Vision · Developer <b>Ko Win Htike</b> · MIT · © 2026 KyanP MM</span>
     <span>
+      <a href="https://donate-win.netlify.app/" target="_blank" rel="noopener">☕ <span class="my">ကော်ဖီတိုက်ရန်</span><span class="en">Support</span></a> ·
       <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision" target="_blank" rel="noopener">GitHub</a> ·
       <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/blob/main/README.md" target="_blank" rel="noopener">README</a> ·
       <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/blob/main/docs/PLATFORMS.md" target="_blank" rel="noopener">Platforms</a> ·

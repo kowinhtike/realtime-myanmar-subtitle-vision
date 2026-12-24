@@ -189,6 +189,27 @@
   .about-sec a:hover { text-decoration: underline; }
   .about-note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
   .about-note code { font-size: 11px; color: var(--text-2); }
+  .about-support {
+    margin-top: 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface-2); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+    justify-content: space-between;
+  }
+  .about-support .about-h { margin-bottom: 4px; }
+  .about-support-txt { min-width: 0; flex: 1 1 260px; }
+  .about-support-p { font-size: 12px; color: var(--text-2); margin: 0; line-height: 1.55; }
+  .btn-support {
+    display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 10px;
+    background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 12.5px;
+    text-decoration: none; white-space: nowrap; border: 1px solid transparent;
+  }
+  .btn-support:hover { background: var(--accent-strong); }
+  .about-dev { margin-top: 14px; }
+  .social-row { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+  .social-row a {
+    display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 11.5px;
+    color: var(--text-2); text-decoration: none; border: 1px solid var(--border); background: var(--surface-2);
+  }
+  .social-row a:hover { color: var(--text); border-color: var(--accent); text-decoration: none; }
   .about-foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-soft); font-size: 11.5px; color: var(--muted); }
 
   .layout {
@@ -348,6 +369,9 @@
   }
   .foot-item { display: inline-flex; align-items: center; gap: 6px; }
   .foot-item svg { width: 13px; height: 13px; }
+  .foot-item b { color: var(--text-2); font-weight: 600; }
+  .foot-link { color: var(--text-2); text-decoration: none; border-bottom: 1px dotted var(--border); }
+  .foot-link:hover { color: var(--accent); border-bottom-color: var(--accent); }
   .footer code {
     font-size: 11px; color: var(--text-2); background: var(--surface-2);
     border: 1px solid var(--border-soft); padding: 2px 6px; border-radius: 6px;
@@ -618,6 +642,8 @@
     <span class="foot-item">Space = start / stop · R = READ on / off · C = Latest Subtitle</span>
     <span class="foot-item">Settings saved to <code>radio.json</code></span>
     <span class="foot-item">RMSV <code id="version">—</code> · 100% on-device</span>
+    <span class="foot-item">Developer <b id="footDeveloper">Ko Win Htike</b></span>
+    <span class="foot-item"><a id="supportLink" class="foot-link" href="https://donate-win.netlify.app/" target="_blank" rel="noopener" title="Optional tip — nothing is unlocked">☕ ကော်ဖီတိုက်ရန်</a></span>
   </footer>
 </div>
 
@@ -644,6 +670,23 @@
         <li><b>Python 3.13</b> (PSF) and packages: NumPy (BSD), ONNX Runtime (MIT), OpenCV (Apache-2.0), Pillow (MIT-CMU), SciPy / scikit-image (BSD), misaki, phonemizer, espeak-ng, PyObjC (MIT) and others</li>
       </ul>
       <p class="about-note">Full licence texts are in the <code>LICENSES</code> folder next to RMSV.app (and inside the app bundle). BurVision is non-commercial: RMSV is free — commercial use of the bundled OCR model needs the model author's permission.</p>
+    </div>
+    <div class="about-support">
+      <div class="about-support-txt">
+        <div class="about-h">Support · ကော်ဖီတိုက်ရန်</div>
+        <p class="about-support-p">စေတနာအလျောက်သာပါ — RMSV က အခမဲ့နဲ့ ပြည့်စုံနေဆဲပါ။ Feature ဘာမှ မဖွင့်ပေးဘူး၊ bundled AI models တွေရဲ့ commercial licence ကိုလည်း မပေးပါ။ (Optional tip — nothing is unlocked.)</p>
+      </div>
+      <a id="supportBtn" class="btn-support" href="https://donate-win.netlify.app/" target="_blank" rel="noopener">☕ Buy me a coffee</a>
+    </div>
+    <div class="about-dev">
+      <div class="about-h">Developer · <span id="aboutDeveloper">Ko Win Htike</span></div>
+      <div class="social-row">
+        <a data-social="GitHub" href="https://github.com/kowinhtike" target="_blank" rel="noopener">GitHub</a>
+        <a data-social="TikTok" href="https://www.tiktok.com/@itbywinhtikeofficial" target="_blank" rel="noopener">TikTok</a>
+        <a data-social="YouTube" href="https://www.youtube.com/@itbywinhtikeofficial" target="_blank" rel="noopener">YouTube</a>
+        <a data-social="Facebook" href="https://www.facebook.com/share/19mqnRka3D/" target="_blank" rel="noopener">Facebook</a>
+        <a data-social="Telegram" href="https://t.me/winailab" target="_blank" rel="noopener">Telegram</a>
+      </div>
     </div>
     <div class="about-foot">Version <span id="aboutVersion2">—</span> · <span id="aboutPlatform">macOS</span> · Runs offline</div>
   </div>
@@ -775,6 +818,21 @@
     $("aboutVersion2").textContent = ver;
     const names = { macos: "macOS", windows: "Windows", linux: "Linux" };
     $("aboutPlatform").textContent = names[perm.platform] || perm.platform || "—";
+    const support = st.support || "https://donate-win.netlify.app/";
+    for (const id of ["supportBtn", "supportLink"]) {
+      const a = $(id);
+      if (a) a.href = support;
+    }
+    const dev = st.developer || "Ko Win Htike";
+    if ($("aboutDeveloper")) $("aboutDeveloper").textContent = dev;
+    if ($("footDeveloper")) $("footDeveloper").textContent = dev;
+    if (Array.isArray(st.social)) {
+      for (const item of st.social) {
+        if (!item || !item.name || !item.url) continue;
+        const a = document.querySelector('.social-row a[data-social="' + item.name + '"]');
+        if (a) a.href = item.url;
+      }
+    }
   }
   async function permissionAction(action, btn) {
     if (busy) return;

@@ -88,6 +88,43 @@ class LockTests(unittest.TestCase):
             self.assertTrue((target / launcher.LOCK_NAME).is_file())
 
 
+class ExternalLinkTests(unittest.TestCase):
+    """Links in the app window: local panel URLs stay inside, everything else opens in the browser."""
+
+    def test_local_urls_stay_in_the_app_window(self):
+        for url in ("http://127.0.0.1:8765/", "http://127.0.0.1:8766/api/state", "http://localhost:8765/",
+                    "https://127.0.0.1:8765/x", "http://[::1]:8765/"):
+            self.assertTrue(launcher.is_local_url(url), url)
+            self.assertIsNone(launcher.external_url(url), url)
+
+    def test_external_links_go_to_the_browser(self):
+        for url in ("https://donate-win.netlify.app/",
+                    "https://github.com/kowinhtike/realtime-myanmar-subtitle-vision",
+                    "http://example.com/page?x=1", "mailto:iamwinhtike@gmail.com"):
+            self.assertFalse(launcher.is_local_url(url), url)
+            self.assertEqual(launcher.external_url(url), url)
+
+    def test_in_page_and_unknown_urls_are_not_external(self):
+        for url in ("about:blank", "data:text/html,hi", "file:///etc/passwd", "", "javascript:void(0)"):
+            self.assertIsNone(launcher.external_url(url), url)
+        self.assertIsNone(launcher.external_url("https://not a url"))
+
+    def test_custom_local_hosts(self):
+        self.assertFalse(launcher.is_local_url("http://127.0.0.1:8765/", hosts=("panel.local",)))
+        self.assertEqual(launcher.external_url("http://panel.local:8765/", hosts=("panel.local",)), None)
+
+    def test_open_external_uses_the_opener_and_handles_errors(self):
+        self.assertTrue(launcher.open_external("https://donate-win.netlify.app/", opener=lambda u: True))
+        calls = []
+        self.assertTrue(launcher.open_external("https://example.com/", opener=lambda u: calls.append(u) or True))
+        self.assertEqual(calls, ["https://example.com/"])
+
+        def boom(_url):
+            raise RuntimeError("no browser")
+
+        self.assertFalse(launcher.open_external("https://example.com/", opener=boom))
+
+
 class LauncherServerTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
