@@ -178,7 +178,7 @@ Same logic as the web panel: status pill, START/STOP, speech speed, OCR rate, OC
 
 ---
 
-## ⚙️ How it works
+## ⚙ How it works
 
 ```
 ┌─ web_gui.py ──────────────────────────┐     ┌─ radio_gui.py (Tk) ──────┐
@@ -358,7 +358,7 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 
 ---
 
-## ⌨️ CLI reference
+## ⌨ CLI reference
 
 ### `web_gui.py`
 

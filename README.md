@@ -183,7 +183,7 @@ Web panel နဲ့ တူတူ logic — status pill, START/STOP, speech speed
 
 ---
 
-## ⚙️ ဘယ်လိုအလုပ်လုပ်လဲ (How it works)
+## ⚙ ဘယ်လိုအလုပ်လုပ်လဲ (How it works)
 
 ```
 ┌─ web_gui.py ──────────────────────────┐     ┌─ radio_gui.py (Tk) ──────┐
@@ -362,7 +362,7 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 
 ---
 
-## ⌨️ CLI Reference
+## ⌨ CLI Reference
 
 ### `web_gui.py`
 
