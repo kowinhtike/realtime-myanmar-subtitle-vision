@@ -7,6 +7,7 @@
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
 ![UI: Web + Tk](https://img.shields.io/badge/UI-Web%20%2B%20Tk-orange.svg)
+[![Website: live landing page](https://img.shields.io/badge/website-live%20landing%20page-00c878.svg)](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/)
 
 **မြန်မာဘာသာ:** [README.md](README.md)
 
@@ -26,6 +27,8 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 ## 📦 macOS App (.dmg): for non-developers
 
 Python, all models and the translator engine are bundled inside the app — no installs, no internet needed at runtime.
+
+🌐 **Website (Burmese/English — screenshots, guide, FAQ):** [**https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/**](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/)
 
 1. [**Download `RMSV-1.0.0.dmg` from GitHub Releases**](https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest)
 2. Double-click `RMSV-1.0.0.dmg`, then drag **RMSV.app** into the **Applications** folder in the window that opens.

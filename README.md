@@ -7,6 +7,7 @@
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
 ![UI: Web + Tk](https://img.shields.io/badge/UI-Web%20%2B%20Tk-orange.svg)
+[![Website: live landing page](https://img.shields.io/badge/website-live%20landing%20page-00c878.svg)](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/)
 
 **English:** [README.en.md](README.en.md)
 
@@ -26,6 +27,8 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 ## 📦 macOS App (.dmg): non-dev သုံးသူများအတွက်
 
 Python, model များ၊ translator engine အားလုံး app ထဲမှာ ပါပြီးသား — install လုပ်စရာ မလို၊ internet မလိုဘဲ အလုပ်လုပ်တယ်။
+
+🌐 **Website (မြန်မာ/English — ပုံများ၊ အသုံးပြုနည်း၊ FAQ):** [**https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/**](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/)
 
 1. [**GitHub Releases ကနေ `RMSV-1.0.0.dmg` ကို download လုပ်ပါ**](https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest)
 2. `RMSV-1.0.0.dmg` ကို double-click ပါ → ပွင့်လာတဲ့ window ထဲက **RMSV.app** ကို **Applications** folder ထဲ drag ဆွဲထည့်ပါ။
