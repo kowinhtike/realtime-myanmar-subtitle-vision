@@ -1,0 +1,1 @@
+Bundles libespeak-ng and espeak-ng-data from espeak-ng (GPL-3.0-or-later). Corresponding source: https://github.com/espeak-ng/espeak-ng

@@ -40,6 +40,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import backends  # noqa: E402
 
 # ---- what has to be where --------------------------------------------------
 HF_BURVISION = "htoomyattun/BurVision-Lite-PPOCRv6-v0.1"
@@ -109,27 +113,16 @@ def engine_ready(root: Path) -> bool:
 
 
 def screen_recording_status(preflight=None) -> bool | None:
-    """True = allowed, False = not allowed, None = cannot tell (not macOS / no Quartz)."""
-    if preflight is None:
-        try:
-            from Quartz import CGPreflightScreenCaptureAccess
-        except Exception:
-            return None
-        preflight = CGPreflightScreenCaptureAccess
-    try:
-        result = preflight()
-    except Exception:
-        return None
-    return None if result is None else bool(result)
+    """True = allowed, False = not allowed, None = cannot tell (not macOS / no Quartz).
+
+    Delegates to the platform permission backend (Quartz on macOS; not needed on Windows).
+    """
+    return backends.permissions().screen_recording_status(preflight)
 
 
 def request_screen_recording() -> bool:
     """Ask macOS to show the Screen Recording prompt (the user still has to allow it in Settings)."""
-    try:
-        from Quartz import CGRequestScreenCaptureAccess
-        return bool(CGRequestScreenCaptureAccess())
-    except Exception:
-        return False
+    return backends.permissions().request_screen_recording()
 
 
 def in_venv() -> bool:

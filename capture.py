@@ -20,11 +20,19 @@ from pathlib import Path
 import mss
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parent
-REGION_FILE = ROOT / "region.json"
-TOGGLE_FILE = ROOT / "toggle.json"  # floating READ button: position (x, y top-left) + rectangle shown/hidden
-DEFAULT_OUT = ROOT / "captures"
+import paths
+
+ROOT = paths.code_root()
+REGION_FILE = paths.region_path()
+TOGGLE_FILE = paths.toggle_path()  # floating container: position (x, y top-left) + rectangle shown/hidden
+DEFAULT_OUT = paths.data_dir() / "captures"
 DEFAULT_INTERVAL = 3.0
+
+
+def _write_json(path: Path, payload: dict) -> None:
+    """Write a small JSON file, creating the data folder first (Application Support in the bundle)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
 def new_session():
@@ -45,7 +53,7 @@ def parse_region(text: str) -> tuple[int, int, int, int]:
 
 def save_region(region: tuple[int, int, int, int]) -> None:
     payload = {"region": list(region), "updated": datetime.now().isoformat(timespec="seconds")}
-    REGION_FILE.write_text(json.dumps(payload, indent=2))
+    _write_json(REGION_FILE, payload)
 
 
 def load_region() -> tuple[int, int, int, int] | None:
@@ -77,7 +85,7 @@ def save_toggle_pos(pos: tuple[int, int]) -> None:
     if isinstance(data.get("rect"), bool):
         payload["rect"] = data["rect"]
     payload["updated"] = datetime.now().isoformat(timespec="seconds")
-    TOGGLE_FILE.write_text(json.dumps(payload, indent=2))
+    _write_json(TOGGLE_FILE, payload)
 
 
 def load_toggle_pos() -> tuple[int, int] | None:
@@ -102,7 +110,7 @@ def save_rect_visible(on: bool) -> None:
         pass
     payload["rect"] = bool(on)
     payload["updated"] = datetime.now().isoformat(timespec="seconds")
-    TOGGLE_FILE.write_text(json.dumps(payload, indent=2))
+    _write_json(TOGGLE_FILE, payload)
 
 
 def load_rect_visible() -> bool | None:

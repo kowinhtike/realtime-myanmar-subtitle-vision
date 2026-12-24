@@ -31,9 +31,13 @@ import time
 from collections import deque
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-DEFAULT_MODEL = ROOT / "models" / "voxnexus-mt" / "VoxNexus-MT-0.6B-Q4_0.gguf"
-DEFAULT_BIN = ROOT / "vendor" / "voxnexus-mt" / "bin" / "voxnexus-mt-cli"
+import paths
+
+ROOT = paths.code_root()
+DEFAULT_MODEL = paths.models_dir() / "voxnexus-mt" / "VoxNexus-MT-0.6B-Q4_0.gguf"
+DEFAULT_BIN = paths.vendor_dir() / "voxnexus-mt" / "bin" / (
+    "voxnexus-mt-cli.exe" if sys.platform.startswith("win") else "voxnexus-mt-cli"
+)
 SOURCE_LANG = "eng_Latn"
 TARGET_LANG = "mya_Mymr"
 

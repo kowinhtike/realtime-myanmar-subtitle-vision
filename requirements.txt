@@ -8,6 +8,8 @@ pyobjc-framework-Cocoa>=10.0
 pyobjc-framework-Vision>=10.0
 pyobjc-framework-Quartz>=10.0
 pyobjc-framework-AVFoundation>=10.0
+# in-app window of the desktop app (launcher.py): WKWebView
+pyobjc-framework-WebKit>=10.0
 paddlepaddle==3.2.0
 opencv-python-headless
 pyyaml

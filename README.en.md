@@ -2,7 +2,7 @@
 
 **Realtime screen subtitles read aloud in Burmese — on macOS**
 
-![Tests: 162 passed](https://img.shields.io/badge/tests-174%20passed-brightgreen.svg)
+![Tests: 244 passed](https://img.shields.io/badge/tests-244%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -23,10 +23,36 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 
 ---
 
+## 📦 macOS App (.dmg): for non-developers
+
+Python, all models and the translator engine are bundled inside the app — no installs, no internet needed at runtime.
+
+1. [**Download `RMSV-1.0.0.dmg` from GitHub Releases**](https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest)
+2. Double-click `RMSV-1.0.0.dmg`, then drag **RMSV.app** into the **Applications** folder in the window that opens.
+3. Double-click **RMSV** in Applications.
+4. If macOS says the developer cannot be verified (the app is ad-hoc signed, not notarized — this is expected, not a virus):
+   - **macOS 15 (Sequoia) and later:** System Settings → **Privacy & Security** → scroll down → **Open Anyway** → enter your password → **Open**
+   - **macOS 12–14:** right-click (control-click) RMSV in Applications → **Open** → **Open**
+5. The RMSV window (a native window showing the web panel) opens. In the setup banner press **Allow Screen Recording** →
+   switch **RMSV** ON in **System Settings → Privacy & Security → Screen Recording** → press **Re-check** in the panel
+   (if needed, quit and reopen RMSV).
+6. Press **START**: a rectangle and a floating pill appear on screen; click **READ** on the pill to start reading.
+   Pick the OCR engine with **မြန်မာ | English** on the pill's top row.
+7. Quit with **Cmd+Q** or the **Quit app** button in the top-right of the panel.
+
+- Settings/data: `~/Library/Application Support/RMSV/` (`radio.json`, `region.json`, `toggle.json`) · log: `/tmp/frame.log`
+- Licences: the **About** button in the app, the `LICENSES/` folder in the dmg, or `RMSV.app/Contents/Resources/licenses/`
+- Build it yourself → [Build the macOS app](#-build-the-macos-app) · Landing page: [`docs/index.html`](docs/index.html) (GitHub Pages) ·
+  Windows porting: [`docs/PLATFORMS.md`](docs/PLATFORMS.md)
+
+---
+
 ## Table of contents
 
 | Section | What you will find |
 |---|---|
+| [macOS App (.dmg)](#-macos-app-dmg-for-non-developers) | download + install (no developer tools needed) |
+| [Build the macOS app](#-build-the-macos-app) | build `.app` + `.dmg` with `scripts/build_app.py` |
 | [Highlights](#-highlights) | What makes it different |
 | [Requirements](#-requirements) | macOS, Python, disk, permissions |
 | [Quick start](#-quick-start) | install → models → run |
@@ -37,7 +63,7 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | how to run the 174 tests |
+| [Tests](#-tests) | how to run the 244 tests |
 | [Troubleshooting](#-troubleshooting) | symptom → fix table |
 | [Privacy & security](#-privacy--security) | local-only, LAN caveat |
 | [Limitations & roadmap](#-limitations--roadmap) | what is not done yet |
@@ -80,11 +106,14 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
   from Hugging Face (asking for a token for the gated VoxNexus-MT), builds the translator engine, checks Screen
   Recording and runs a self-test (`demo.py`, translator, Apple Vision, GGUF checksum). `mysub check` prints a
   read-only status report at any time.
-- **174 automated tests** — stdlib unittest suite that runs without models.
+- **244 automated tests** — stdlib unittest suite that runs without models.
 
 ---
 
 ## 📋 Requirements
+
+> **For the `.dmg` app:** you do not need Python, disk space for models or any build tools — just macOS 13+ (Apple Silicon)
+> and the **Screen Recording** permission. Everything below is for running/building from source.
 
 | Item | Requirement |
 |---|---|
@@ -114,6 +143,9 @@ python3.13 -m venv .venv
 
 # 3) run — the web panel opens at http://127.0.0.1:8765/
 .venv/bin/python -u web_gui.py --autostart
+
+# 4) (optional) build the macOS app + dmg → dist/RMSV.app + dist/RMSV-1.0.0.dmg
+.venv/bin/python scripts/build_app.py
 ```
 
 - **First time?** `mysub setup` (or `.venv/bin/python scripts/setup.py`) installs the models and the translator
@@ -128,7 +160,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (this also stops the watcher child).
 - Tk panel instead: `.venv/bin/python -u radio_gui.py --autostart` (do not autostart both at the same time —
   you would get two watchers).
-- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 174 tests OK.
+- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 244 tests OK.
 
 ---
 
@@ -384,6 +416,9 @@ vendor/
 
 | File | Responsibility |
 |---|---|
+| `launcher.py` | macOS app entry point — single-instance lock, `WebPanel` + free port, Dock app window (`NSWindow` + `WKWebView`) loading the local panel, About/Reload menus, `--browser` fallback, `/api/quit` callback |
+| `paths.py` | Path resolution — dev checkout vs bundled `RMSV.app` (`RMSV_BUNDLED=1`), `data_dir()` (`~/Library/Application Support/RMSV` when bundled), `models_dir()`, `vendor_dir()`, `web_dir()`, `log_dir()` |
+| `backends/` | Platform adapters (`overlay_*`, `ocr_english_*`, `audio_*`, `permissions_*`, `process.py`) + `platform_name()` / `available(kind)`; macOS implemented, Windows stubs, Linux not yet — see [`docs/PLATFORMS.md`](docs/PLATFORMS.md) |
 | `web_gui.py` | Web panel server (stdlib `ThreadingHTTPServer`, JSON API, watcher process controller, crash auto-restart, log) |
 | `web/index.html` | Single-file production UI (embedded CSS/JS, no CDN) |
 | `panel_core.py` | Logic shared by both panels — `DEFAULTS`, `READ_PAUSED_STATUS`, `load_settings`/`save_settings`, `build_args`, `PanelState` |
@@ -400,7 +435,12 @@ vendor/
 | `tts_nara.py` | Nara Mini v1 ONNX TTS (`shoon`), English/Burmese g2p, number verbalization, stoppable playback (`stop_event`) |
 | `demo.py` | Offline check: `tests/fixtures/subtitle_sample.png` → BurVision OCR → Nara TTS → `demo_speech.wav` |
 | `scripts/setup.py` | One-click setup / first-run check (`--check`, `--verify`): Hugging Face downloads (token prompt for the gated model), engine build, Screen Recording check, self-test |
-| `tests/` | 174 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
+| `scripts/build_app.py` | Builds `dist/RMSV.app` (relocatable CPython + pruned site-packages + models + engine + licences, ad-hoc codesigned) and `dist/RMSV-<version>.dmg`; rebuilds stage into a fresh folder and move the old build to `build/old-<stamp>/` |
+| `scripts/collect_licenses.py` | Regenerates `LICENSES/python-packages/` from the installed venv (licence files + `THIRD-PARTY.md`) |
+| `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
+| `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
+| `docs/` | `index.html` landing page (bilingual, GitHub Pages), `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
+| `tests/` | 244 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
 | `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
 | `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | How to contribute · Contributor Covenant 2.1 · how to report a vulnerability privately |
@@ -518,11 +558,34 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 ---
 
+## 🔧 Build the macOS app
+
+```bash
+# models + engine must be set up first (mysub setup / scripts/setup.py)
+.venv/bin/python scripts/build_app.py              # → dist/RMSV.app + dist/RMSV-1.0.0.dmg
+.venv/bin/python scripts/build_app.py --app-only   # app only (no dmg)
+.venv/bin/python scripts/build_app.py --no-sign    # skip the ad-hoc codesign step
+```
+
+- **Inside the bundle:** `Contents/Resources/{app,python,models,vendor,licenses}` — relocatable CPython 3.13
+  (`--base-python`, default `/Users/winhtike/.workbuddy-ai/binaries/python/versions/3.13.12`), pruned site-packages from
+  `.venv`, the 4 models (PaddleOCR docs/tests pruned), `voxnexus-mt-cli`, licences, `icon.icns`.
+- **Size:** app ~1.4 GB (models 593 MB + python ~780 MB) → dmg ~0.5–0.7 GB. A build takes ~5–8 minutes (codesign + dmg compression).
+- **Codesign:** ad-hoc (`codesign --force --deep --sign -`) + `--verify --deep --strict`. There is no Apple Developer ID, so the
+  app is not notarized — on first launch use Open Anyway / right-click → Open (see the app section above).
+- **Rebuild:** builds into a fresh staging folder and swaps it into `dist/` only on success; the previous build is renamed into
+  `build/old-<stamp>/` (never auto-deleted — remove `build/` yourself when you no longer need it).
+- **Regenerate licences:** `.venv/bin/python scripts/collect_licenses.py` (after adding a package)
+- **Try the app:** `open dist/RMSV.app` — its data lives in `~/Library/Application Support/RMSV/` (separate from the dev
+  checkout); log: `/tmp/frame.log`.
+
+---
+
 ## 🧪 Tests
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 174 tests ... OK   (no models needed, ~5 s)
+# → Ran 244 tests ... OK   (no models needed, ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
@@ -533,6 +596,10 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
 - `test_speaker.py` — tank keeps English, translate once per line, volatile output causes no repeats, fallback, disable after 3 failures, spoken style applied before TTS, `_stdin_control` gate (`read off`/`read on`/`reset`, last command wins, EOF keeps state), `_set_read` shared with the on-screen button, `_grace_wait`, `Speaker.clear()` stops the playing line + drops waiting WAVs, a line being synthesized when cleared is never spoken, `ResetControl` pending-before-ready + wake, new lines still work after a clear
 - `test_spoken_style.py` — `သည်။` → random `ပါတယ်။` / `တယ်။`, `ပါသည်။` never doubled, multi-sentence lines, other endings untouched
+- `test_paths.py` — dev vs bundled resolution, env overrides (`RMSV_DATA_DIR`, `RMSV_RESOURCE_ROOT`, `RMSV_LOG_DIR`), `app_data_dir` for darwin/win/linux, `data_file`/`settings_path`/`region_path`/`toggle_path`, `ensure_data_dir`
+- `test_backends.py` — `platform_name`, `available()`, `BackendUnavailable`, macOS adapters (overlay/ocr/audio/permissions), `parent_gone`, Windows stubs, unknown platform
+- `test_launcher.py` — single-instance lock, `instance.url`, port probing + fallback, `shutdown()` idempotence, `/api/quit` callback, headless subprocess single-instance + SIGTERM exit
+- `test_build_app.py` — `Info.plist` keys, launcher shell script, `icon.icns` sizes, site-packages/base-python/PaddleOCR pruning, model + vendor copies, app file copy, READ ME FIRST text, `remove_tree`, size/hash helpers
 - `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), READ toggle (start paused, `/api/read` on/off, restarts keep READ state), `/api/reset` (409 when stopped, clears the transcript when running), floating container OCR line → save + restart with the other engine (READ state kept, no restart loop), HTTP API 200/400/403/404/409, READ AS fixed, `[gate]`/`[ocr]` status lines, `PanelState` resets
 
 ---
@@ -578,21 +645,22 @@ Log files: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` (web server), `/tmp/ra
 
 **Current limitations**
 
-- Tested on macOS Apple Silicon only (no Windows/Linux yet).
+- Tested on macOS Apple Silicon only (the Windows/Linux foundation is in place — `backends/`, `docs/PLATFORMS.md` checklist).
 - English OCR text is always spoken **in Burmese** — READ AS is fixed to Burmese and has no GUI control.
 - You pick the OCR engine manually; there is no auto-detection (deliberately not added).
 - Only the `shoon` voice is exposed (Nara Mini v1 ships four voices; the UI does not offer a choice yet).
 - BurVision-Lite is **CC-BY-NC-SA-4.0 (non-commercial)**; VoxNexus-MT uses a community license — commercial use
   must follow those terms (see License below).
-- No subtitle history/export, auto-update or `.app` packaging yet.
+- No subtitle history/export, auto-update (Sparkle) or Apple notarization (needs a Developer ID) yet.
 
 **Possible next steps**
 
-- [ ] Align the UI/launcher branding with the project name (the panel brand is currently "Subtitle Radio")
+- [x] Align the UI/launcher branding with the project name RMSV (panel brand, About dialog, icon, onboarding)
 - [ ] Voice picker (Nara Mini v1 has 4 voices) / speed presets
 - [ ] More languages / translation directions
 - [ ] Save/export transcripts (SRT/TXT)
-- [ ] `py2app`/`.dmg` packaging, launchd auto-start
+- [x] `.app` + `.dmg` packaging (`scripts/build_app.py`), WKWebView app window, bundled licences
+- [ ] Windows build (`docs/PLATFORMS.md` checklist) / launchd auto-start
 - [ ] Screenshots / GIFs in the README
 
 ---
@@ -636,6 +704,11 @@ code freely, provided the copyright notice and permission notice are kept.
 > built separately and stay under their own licenses below. In particular **BurVision-Lite is CC-BY-NC-SA-4.0
 > (non-commercial)**, so a copy of RMSV that runs with the Burmese OCR model is for non-commercial use; and
 > products using VoxNexus-MT must display **"Powered by VoxNexus"**.
+
+**Licences shipped in the bundle:** app and dmg include [`LICENSES/`](LICENSES/README.md)
+(`RMSV.app/Contents/Resources/licenses/`) — models (`LICENSES/models/`), Python, the espeak-ng notice, and the licence
+files of all 73 bundled Python packages (`LICENSES/python-packages/` + `THIRD-PARTY.md`). The app's **About** dialog
+summarises them as well.
 
 ### Third-party models & engines (separate licenses)
 

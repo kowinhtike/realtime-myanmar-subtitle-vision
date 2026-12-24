@@ -2,7 +2,7 @@
 
 **မျက်နှာပြင်ပေါ်က စာတန်း (subtitle) တွေကို မြန်မာအသံနဲ့ အချိန်နဲ့တပြေးညီ ဖတ်ပေးတဲ့ macOS app**
 
-![Tests: 162 passed](https://img.shields.io/badge/tests-174%20passed-brightgreen.svg)
+![Tests: 244 passed](https://img.shields.io/badge/tests-244%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -23,10 +23,37 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 
 ---
 
+## 📦 macOS App (.dmg): non-dev သုံးသူများအတွက်
+
+Python, model များ၊ translator engine အားလုံး app ထဲမှာ ပါပြီးသား — install လုပ်စရာ မလို၊ internet မလိုဘဲ အလုပ်လုပ်တယ်။
+
+1. [**GitHub Releases ကနေ `RMSV-1.0.0.dmg` ကို download လုပ်ပါ**](https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest)
+2. `RMSV-1.0.0.dmg` ကို double-click ပါ → ပွင့်လာတဲ့ window ထဲက **RMSV.app** ကို **Applications** folder ထဲ drag ဆွဲထည့်ပါ။
+3. Applications ထဲက **RMSV** ကို double-click ပါ။
+4. "developer cannot be verified" ဆိုတဲ့ စာသား ပေါ်လာရင် (app ကို Apple notarize မလုပ်ထားဘဲ ad-hoc signed ပဲ ဖြစ်လို့ —
+   ဒါက ပုံမှန်ပါ၊ virus မဟုတ်ပါ):
+   - **macOS 15 (Sequoia) နဲ့ အထက်:** System Settings → **Privacy & Security** → အောက်ကို scroll → **Open Anyway** → စကားဝှက် ထည့် → **Open**
+   - **macOS 12–14:** Applications ထဲက RMSV ကို **right-click (control-click) → Open → Open**
+5. RMSV window (web panel ပါတဲ့ app window) ပွင့်လာမယ်။ Setup banner က **Allow Screen Recording** ကို နှိပ်ပါ →
+   **System Settings → Privacy & Security → Screen Recording** မှာ **RMSV** ကို ON ပါ → panel ထဲက **Re-check** ကို နှိပ်ပါ
+   (မဖြစ်ရင် RMSV ကို ပိတ်ပြီး ပြန်ဖွင့်ပါ)။
+6. **START** ကို နှိပ်ပါ → screen ပေါ်မှာ rectangle + floating pill ပေါ်လာမယ် → pill ထဲက **READ** ကို နှိပ်မှ စာတန်း ဖတ်စမယ်။
+   Pill ရဲ့ ထိပ်ဆုံးအတန်း **မြန်မာ | English** နဲ့ OCR engine ရွေးနိုင်တယ်။
+7. ပိတ်ချင်ရင် **Cmd+Q** (သို့) panel ရဲ့ ညာဘက်အပေါ် **Quit app** ခလုတ်။
+
+- Settings/data: `~/Library/Application Support/RMSV/` (`radio.json`, `region.json`, `toggle.json`) · log: `/tmp/frame.log`
+- Licences: app ထဲက **About** ခလုတ် (သို့) dmg ထဲက `LICENSES/` folder (သို့) `RMSV.app/Contents/Resources/licenses/`
+- App ကို ကိုယ်တိုင် build လုပ်ချင်ရင် → [App ကို build လုပ်နည်း](#-app-ကို-build-လုပ်နည်း-build-the-macos-app) ·
+  Landing page: [`docs/index.html`](docs/index.html) (GitHub Pages) · Windows porting: [`docs/PLATFORMS.md`](docs/PLATFORMS.md)
+
+---
+
 ## 📖 မာတိကာ
 
 | အပိုင်း | ဘာကို ဖတ်ရမလဲ |
 |---|---|
+| [macOS App (.dmg)](#-macos-app-dmg-non-dev-သုံးသူများအတွက်) | download + install (developer မဟုတ်သူများအတွက်) |
+| [App ကို build လုပ်နည်း](#-app-ကို-build-လုပ်နည်း-build-the-macos-app) | `scripts/build_app.py` နဲ့ `.app` + `.dmg` ထုတ်နည်း |
 | [ဘာကြောင့် ထူးခြားလဲ](#-ဘာကြောင့်-ထူးခြားလဲ-highlights) | ထူးခြားချက်များ |
 | [လိုအပ်ချက်များ](#-လိုအပ်ချက်များ-requirements) | macOS, Python, disk, permission |
 | [တစ်ချက်တည်း Run](#-တစ်ချက်တည်း-run-quick-start) | install → models → run |
@@ -37,7 +64,7 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI Reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | 174 tests ဘယ်လိုမောင်းမလဲ |
+| [Tests](#-tests) | 244 tests ဘယ်လိုမောင်းမလဲ |
 | [Troubleshooting](#-troubleshooting) | ပြဿနာဖြစ်ရင် ဘာစစ်မလဲ |
 | [Privacy](#-privacy--security) | local-only, LAN သတိထားရမယ့်အချက် |
 | [ကန့်သတ်ချက်များ / Roadmap](#-ကန့်သတ်ချက်များနဲ့-roadmap) | လက်ရှိ မလုပ်ရသေးတာ |
@@ -80,11 +107,14 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 - **One-click setup** — `.venv/bin/python scripts/setup.py` (သို့) `mysub setup` က model folder ၄ ခုကို Hugging Face ကနေ
   download (gated VoxNexus-MT အတွက် token မေး)၊ translator engine build၊ Screen Recording permission စစ်၊ ပြီးရင်
   self-test (`demo.py`, translator, Apple Vision, GGUF checksum) ကို run တယ်။ `mysub check` က status ကို ပဲ ပြတယ်။
-- **174 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
+- **244 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
 
 ---
 
 ## 📋 လိုအပ်ချက်များ (Requirements)
+
+> **`.dmg` app သုံးသူများအတွက်:** အောက်က Python / disk / build tools ဘာမှ မလိုပါ — macOS 13+ (Apple Silicon) နဲ့
+> **Screen Recording** permission ပဲ လိုတယ်။ အောက်ကတွေက source ကနေ run/build လုပ်သူများအတွက်ပါ။
 
 | အရာ | လိုအပ်ချက် |
 |---|---|
@@ -114,6 +144,9 @@ python3.13 -m venv .venv
 
 # 3) run — web panel ပွင့်လာမယ် → http://127.0.0.1:8765/
 .venv/bin/python -u web_gui.py --autostart
+
+# 4) (optional) macOS app + dmg ထုတ်ချင်ရင် → dist/RMSV.app + dist/RMSV-1.0.0.dmg
+.venv/bin/python scripts/build_app.py
 ```
 
 - **ပထမဆုံးအကြိမ်လား?** `mysub setup` (သို့) `.venv/bin/python scripts/setup.py` က model တွေ၊ translator engine ကို
@@ -128,7 +161,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (watcher child ပါ ပိတ်သွားတယ်)။
 - Tk panel သုံးချင်ရင်: `.venv/bin/python -u radio_gui.py --autostart` (web panel နဲ့ တစ်ချိန်တည်း autostart
   မလုပ်ပါနဲ့ — watcher နှစ်ခု ဖြစ်သွားမယ်)။
-- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 174 tests OK။
+- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 244 tests OK။
 
 ---
 
@@ -384,6 +417,9 @@ vendor/
 
 | ဖိုင် | တာဝန် |
 |---|---|
+| `launcher.py` | macOS app entry point — single-instance lock, `WebPanel` + free port, Dock app window (`NSWindow` + `WKWebView`) loading the local panel, About/Reload menus, `--browser` fallback, `/api/quit` callback |
+| `paths.py` | Path resolution — dev checkout vs bundled `RMSV.app` (`RMSV_BUNDLED=1`), `data_dir()` (`~/Library/Application Support/RMSV` when bundled), `models_dir()`, `vendor_dir()`, `web_dir()`, `log_dir()` |
+| `backends/` | Platform adapters (`overlay_*`, `ocr_english_*`, `audio_*`, `permissions_*`, `process.py`) + `platform_name()` / `available(kind)`; macOS implemented, Windows stubs, Linux not yet — see [`docs/PLATFORMS.md`](docs/PLATFORMS.md) |
 | `web_gui.py` | Web panel server (stdlib `ThreadingHTTPServer`, JSON API, watcher process controller, crash auto-restart, log) |
 | `web/index.html` | Single-file production UI (embedded CSS/JS, CDN မလို) |
 | `panel_core.py` | Web/Tk နှစ်ခုလုံး share လုပ်တဲ့ logic — `DEFAULTS`, `READ_PAUSED_STATUS`, `load_settings`/`save_settings`, `build_args`, `PanelState` |
@@ -400,7 +436,12 @@ vendor/
 | `tts_nara.py` | Nara Mini v1 ONNX TTS (`shoon`), English/Burmese g2p, number verbalization, ရပ်လို့ရတဲ့ playback (`stop_event`) |
 | `demo.py` | Offline check: `tests/fixtures/subtitle_sample.png` → BurVision OCR → Nara TTS → `demo_speech.wav` |
 | `scripts/setup.py` | One-click setup / first-run check (`--check`, `--verify`): Hugging Face download (gated model token မေး), engine build, Screen Recording check, self-test |
-| `tests/` | 174 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent/setup သုံးတယ်) |
+| `scripts/build_app.py` | Builds `dist/RMSV.app` (relocatable CPython + pruned site-packages + models + engine + licences, ad-hoc codesigned) and `dist/RMSV-<version>.dmg`; rebuilds stage into a fresh folder and move the old build to `build/old-<stamp>/` |
+| `scripts/collect_licenses.py` | Regenerates `LICENSES/python-packages/` from the installed venv (licence files + `THIRD-PARTY.md`) |
+| `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
+| `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
+| `docs/` | `index.html` landing page (bilingual, GitHub Pages), `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
+| `tests/` | 244 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent/setup သုံးတယ်) |
 | `requirements.txt` | Python dependencies (macOS Apple Silicon ပေါ် Python 3.13) |
 | `LICENSE` | MIT license — project code အတွက်ပဲ (model တွေက သီးခြား license) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | ပါဝင်နည်း · Contributor Covenant 2.1 · security ပြဿနာကို လျှို့ဝှက်စွာ တင်ပြနည်း |
@@ -516,11 +557,34 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 
 ---
 
+## 🔧 App ကို build လုပ်နည်း (Build the macOS app)
+
+```bash
+# models + engine အရင် setup လုပ်ထားရမယ် (mysub setup / scripts/setup.py)
+.venv/bin/python scripts/build_app.py              # → dist/RMSV.app + dist/RMSV-1.0.0.dmg
+.venv/bin/python scripts/build_app.py --app-only   # app ပဲ (dmg မလုပ်)
+.venv/bin/python scripts/build_app.py --no-sign    # ad-hoc codesign မလုပ်
+```
+
+- **Bundle ထဲမှာ ပါတာ:** `Contents/Resources/{app,python,models,vendor,licenses}` — relocatable CPython 3.13
+  (`--base-python`, default `/Users/winhtike/.workbuddy-ai/binaries/python/versions/3.13.12`), `.venv` ထဲက pruned
+  site-packages, models ၄ ခု (PaddleOCR docs/tests ဖယ်), `voxnexus-mt-cli`, licences, `icon.icns`။
+- **Size:** app ~1.4 GB (models 593 MB + python ~780 MB) → dmg ~0.5–0.7 GB။ Build က ~5–8 မိနစ် (codesign + dmg compress ပါ)။
+- **Codesign:** ad-hoc (`codesign --force --deep --sign -`) + `--verify --deep --strict`။ Apple Developer ID မရှိလို့
+  notarize မလုပ်ထားဘူး — ပထမဆုံးဖွင့်ရင် Open Anyway / right-click → Open (အပေါ်က app section)။
+- **Rebuild:** staging folder အသစ်ထဲ build ပြီး အောင်မြင်မှ `dist/` နဲ့ လဲတယ်; ဟောင်းတာကို `build/old-<stamp>/` ထဲ
+  ရွှေ့ထားတယ် (auto မဖျက်ဘူး — လိုမရှိရင် `build/` ကို ကိုယ်တိုင်ဖျက်နိုင်တယ်)။
+- **Licences အသစ် generate:** `.venv/bin/python scripts/collect_licenses.py` (package အသစ်ထည့်ပြီးရင်)
+- **App ကို စမ်း run:** `open dist/RMSV.app` — data က `~/Library/Application Support/RMSV/` မှာ သိမ်းတယ် (dev checkout နဲ့
+  မရောဘူး); log: `/tmp/frame.log`။
+
+---
+
 ## 🧪 Tests
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 174 tests ... OK   (model မလို၊ ~5 s)
+# → Ran 244 tests ... OK   (model မလို၊ ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
@@ -531,6 +595,10 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
 - `test_speaker.py` — tank keeps English, translate once per line, volatile output no repeats, fallback, 3-failure disable, spoken style applied before TTS, `_stdin_control` gate (`read off`/`read on`/`reset`, last command wins, EOF keeps state), `_grace_wait`, `Speaker.clear()` က ဖတ်နေတဲ့အသံ ရပ် + စောင့်နေတဲ့ WAV ဖျက်, ရှင်းချိန် synthesize လုပ်နေတဲ့ စာကြောင်း ဘယ်တော့မှ မဖတ်, `ResetControl` ready မဖြစ်ခင် နှိပ်ထားရင် pending + wake, ရှင်းပြီးနောက် စာကြောင်းအသစ် ပုံမှန်အလုပ်
 - `test_spoken_style.py` — `သည်။` → random `ပါတယ်။` / `တယ်။`, `ပါသည်။` never doubled, multi-sentence lines, other endings untouched
+- `test_paths.py` — dev vs bundled resolution, env overrides (`RMSV_DATA_DIR`, `RMSV_RESOURCE_ROOT`, `RMSV_LOG_DIR`), `app_data_dir` for darwin/win/linux, `data_file`/`settings_path`/`region_path`/`toggle_path`, `ensure_data_dir`
+- `test_backends.py` — `platform_name`, `available()`, `BackendUnavailable`, macOS adapters (overlay/ocr/audio/permissions), `parent_gone`, Windows stubs, unknown platform
+- `test_launcher.py` — single-instance lock, `instance.url`, port probing + fallback, `shutdown()` idempotence, `/api/quit` callback, headless subprocess single-instance + SIGTERM exit
+- `test_build_app.py` — `Info.plist` keys, launcher shell script, `icon.icns` sizes, site-packages/base-python/PaddleOCR pruning, model + vendor copies, app file copy, READ ME FIRST text, `remove_tree`, size/hash helpers
 - `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), READ toggle (start paused, `/api/read` on/off, restarts keep READ state), `/api/reset` (ရပ်ထားရင် 409၊ run နေရင် transcript ရှင်း), floating container OCR line → save + restart with the other engine (READ state kept, no restart loop), HTTP API 200/400/403/404/409, READ AS fixed, `[gate]`/`[ocr]` status lines, `PanelState` resets
 
 ---
@@ -573,21 +641,22 @@ Log ဖိုင်များ: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` 
 
 **လက်ရှိ ကန့်သတ်ချက်**
 
-- macOS Apple Silicon ပေါ်မှာပဲ စမ်းထားတယ် (Windows/Linux မရသေး)။
+- macOS Apple Silicon ပေါ်မှာပဲ စမ်းထားတယ် (Windows/Linux အတွက် foundation ချထားပြီး — `backends/`, `docs/PLATFORMS.md` checklist)။
 - English OCR စာသားကို **မြန်မာအသံ** နဲ့ပဲ ဖတ်တယ် — READ AS ကို မြန်မာ ပုံသေထားတယ်၊ GUI မှာ control မရှိ။
 - OCR engine ကို ကိုယ်တိုင်ရွေးရတယ် — auto-detect မရှိဘူး (တမင် မထည့်ထားပါ)။
 - Voice က `shoon` ပဲ (Nara Mini v1 မှာ voice ၄ မျိုးရှိပေမယ့် UI မှာ မရွေးရသေး)။
 - BurVision-Lite က **CC-BY-NC-SA-4.0 (non-commercial)**; VoxNexus-MT က community license — commercial သုံးချင်ရင်
   သက်ဆိုင်ရာ license သတ်မှတ်ချက်တွေ လိုက်နာရမယ် (အောက်က License section)။
-- Subtitle history/export, auto-update, `.app` packaging တို့ မပါသေး။
+- Subtitle history/export, auto-update (Sparkle), Apple notarization (Developer ID လို) တို့ မပါသေး။
 
 **ဖြစ်နိုင်တဲ့ နောက်ထပ် အဆင့်များ**
 
-- [ ] UI/launcher ကို project အမည် (RMSV) နဲ့ အပြည့်အဝ ညှိခြင်း (လက်ရှိ panel brand က "Subtitle Radio")
+- [x] UI/launcher ကို project အမည် (RMSV) နဲ့ အပြည့်အဝ ညှိခြင်း (panel brand, About, icon, onboarding)
 - [ ] Voice ရွေးစရာ (Nara Mini v1 voice ၄ မျိုး) / speed preset များ
 - [ ] အခြား ဘာသာစကား / ဘာသာပြန် direction များ
 - [ ] Subtitle transcript သိမ်း/export (SRT/TXT)
-- [ ] `py2app`/`.dmg` packaging, launchd auto-start
+- [x] `.app` + `.dmg` packaging (`scripts/build_app.py`), WKWebView app window, licences bundle
+- [ ] Windows build (`docs/PLATFORMS.md` checklist) / launchd auto-start
 - [ ] Screenshot/GIF များ README ထဲ ထည့်ခြင်း
 
 ---
@@ -628,6 +697,10 @@ Log ဖိုင်များ: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` 
 > download/build လုပ်ရပြီး အောက်က သူတို့ရဲ့ license အတိုင်း ရှိနေပါတယ်။ အထူးသဖြင့် **BurVision-Lite က CC-BY-NC-SA-4.0
 > (non-commercial)** ဖြစ်တာကြောင့် မြန်မာ OCR model နဲ့ run တဲ့ RMSV ကို စီးပွားရေးအတွက် မသုံးရပါ၊ VoxNexus-MT သုံးတဲ့ product တွေမှာ
 > **"Powered by VoxNexus"** ကို ဖော်ပြရပါမယ်။
+
+**Bundle ထဲမှာ ပါတဲ့ licences:** app/dmg နဲ့ အတူ [`LICENSES/`](LICENSES/README.md) (`RMSV.app/Contents/Resources/licenses/`)
+ကို ထည့်ပေးထားတယ် — models (`LICENSES/models/`), Python, espeak-ng notice, နဲ့ bundled Python packages ၇၃ ခုရဲ့
+licence ဖိုင်များ (`LICENSES/python-packages/` + `THIRD-PARTY.md`)။ App ထဲက **About** မှာလည်း အတိုချုပ် ပြထားတယ်။
 
 ### Third-party models & engines (သီးခြား license တွေ)
 

@@ -48,11 +48,12 @@ _fix_tk_env()
 import tkinter as tk  # noqa: E402
 
 import panel_core  # noqa: E402
+import paths  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent
+ROOT = paths.code_root()
 WATCH = panel_core.WATCH
-SETTINGS = ROOT / "radio.json"
-LOG_PATH = Path("/tmp/frame.log")  # copy of the watcher output for debugging
+SETTINGS = paths.settings_path()
+LOG_PATH = paths.frame_log_path()  # copy of the watcher output for debugging
 
 BG = "#11151b"
 PANEL = "#1a212b"
@@ -496,6 +497,7 @@ class RadioApp:
         self.hint_var.set(self.state.hint)
         self._set_status(self.state.status_text, *panel_core.TONES[self.state.status_tone])
         try:
+            LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
             self._log_file = open(LOG_PATH, "w", encoding="utf-8")
         except Exception:
             self._log_file = None

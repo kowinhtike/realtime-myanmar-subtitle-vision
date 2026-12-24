@@ -17,7 +17,9 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+import paths
+
+ROOT = paths.code_root()
 WATCH = ROOT / "watch.py"
 
 DEFAULTS = {"speed": 1.4, "fps": 3, "idle": True, "ocr": "burmese", "translate": True}
@@ -55,7 +57,9 @@ def load_settings(settings_path: Path | str) -> dict:
 
 def save_settings(settings: dict, settings_path: Path | str) -> bool:
     try:
-        Path(settings_path).write_text(
+        target = Path(settings_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
             json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         return True

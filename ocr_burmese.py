@@ -24,9 +24,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parent
-MODEL_DIR = ROOT / "models" / "burvision"
-PADDLEOCR_DIR = ROOT / "models" / "PaddleOCR"
+import paths
+
+ROOT = paths.code_root()
+MODEL_DIR = paths.models_dir() / "burvision"
+PADDLEOCR_DIR = paths.models_dir() / "PaddleOCR"
 IMG_H, IMG_W = 48, 1280
 
 

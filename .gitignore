@@ -15,6 +15,10 @@ toggle.json
 models/
 vendor/
 
+# macOS app build output (scripts/build_app.py)
+build/
+dist/
+
 # Agent workspace / internal handover notes
 .workbuddy-ai/
 PROJECT_STATUS.md

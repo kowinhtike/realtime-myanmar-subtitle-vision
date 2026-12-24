@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -313,7 +314,7 @@ class HttpApiTests(_PanelCase):
         self.assertEqual(code, 200)
         self.assertIn("text/html", ctype)
         html = raw.decode("utf-8")
-        self.assertIn("Subtitle Radio", html)
+        self.assertIn("RMSV", html)
         self.assertIn("api/state", html)
         self.assertIn("readPop", html)  # floating READ toggle
         self.assertIn("api/read", html)
@@ -322,6 +323,58 @@ class HttpApiTests(_PanelCase):
         self.assertIn("Latest Subtitle", html)
         self.assertNotIn("Read as", html)  # READ AS is fixed to Burmese and hidden from the UI
         self.assertNotIn("trSeg", html)
+        # desktop-app additions: onboarding, About/Licences modal, Quit app, version
+        for marker in ("setupBanner", "permBtn", "permCheckBtn", "aboutBtn", "aboutModal",
+                       "quitBtn", "api/quit", "api/permission", "aboutVersion", "/icon.png"):
+            self.assertIn(marker, html)
+        self.assertIn("Powered by VoxNexus", html)
+        self.assertIn("CC BY-NC-SA 4.0", html)
+
+    def test_state_has_app_fields_and_permission(self):
+        code, st = self._json("/api/state")
+        self.assertEqual(code, 200)
+        self.assertEqual(st["version"], web_gui.paths.APP_VERSION)
+        self.assertFalse(st["desktop"])  # no launcher quit callback in the plain web panel
+        self.assertIsInstance(st["bundled"], bool)
+        self.assertIn("required", st["permission"])
+        self.assertIn("screen", st["permission"])
+        self.assertIn("platform", st["permission"])
+
+    def test_icon_route_serves_the_app_icon(self):
+        code, ctype, raw = self._request("/icon.png")
+        self.assertEqual(code, 200)
+        self.assertEqual(ctype, "image/png")
+        self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"))
+        code, ctype, raw = self._request("/favicon.ico")
+        self.assertEqual(code, 200)
+        self.assertEqual(ctype, "image/png")
+
+    def test_permission_endpoint_check_allow_and_bad_action(self):
+        fake = type("FakePerm", (), {
+            "permission_required": lambda self: True,
+            "screen_recording_status": lambda self: False,
+            "calls": [],
+        })()
+        fake.request_screen_recording = lambda: fake.calls.append("request") or True
+        fake.open_screen_recording_settings = lambda: fake.calls.append("open") or True
+        with unittest.mock.patch.object(web_gui.backends, "permissions", return_value=fake):
+            code, body = self._json("/api/permission", "POST", {"action": "check"})
+            self.assertEqual(code, 200)
+            self.assertIs(body["permission"]["screen"], False)
+            self.assertTrue(body["permission"]["required"])
+            self.assertEqual(fake.calls, [])
+
+            code, body = self._json("/api/permission", "POST", {"action": "allow"})
+            self.assertEqual(code, 200)
+            self.assertEqual(fake.calls, ["request", "open"])
+
+            code, body = self._json("/api/permission", "POST", {"action": "open_settings"})
+            self.assertEqual(code, 200)
+            self.assertEqual(fake.calls, ["request", "open", "open"])
+
+            code, body = self._json("/api/permission", "POST", {"action": "dance"})
+            self.assertEqual(code, 400)
+            self.assertIn("error", body)
 
     def test_state_start_toggle_stop(self):
         code, st = self._json("/api/state")

@@ -11,6 +11,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+if sys.platform != "darwin":  # the floating frame uses AppKit (macOS only, see docs/PLATFORMS.md)
+    raise unittest.SkipTest("watcher_frame needs AppKit (macOS)")
+
 from AppKit import (  # noqa: E402
     NSApplication,
     NSBackingStoreBuffered,

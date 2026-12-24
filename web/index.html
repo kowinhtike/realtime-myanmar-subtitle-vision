@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
 <meta name="color-scheme" content="dark">
-<title>Subtitle Radio</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300e08a'/%3E%3Crect x='6' y='13' width='4' height='6' rx='2' fill='%2304150e'/%3E%3Crect x='12' y='8' width='4' height='16' rx='2' fill='%2304150e'/%3E%3Crect x='18' y='5' width='4' height='22' rx='2' fill='%2304150e'/%3E%3Crect x='24' y='11' width='4' height='10' rx='2' fill='%2304150e'/%3E%3C/svg%3E">
+<title>RMSV</title>
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
 <style>
   :root {
     --bg: #0b0f14;
@@ -71,7 +72,9 @@
     background: linear-gradient(135deg, #19f2a2, #00a868);
     display: grid; place-items: center;
     box-shadow: 0 6px 18px rgba(0, 224, 138, 0.20);
+    overflow: hidden;
   }
+  .logo img { width: 100%; height: 100%; display: block; }
   .brand-text { min-width: 0; }
   h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
   .brand-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; margin-top: 1px; }
@@ -130,6 +133,63 @@
     color: #ffc1c7; font-size: 12.5px; font-weight: 600;
   }
   .banner svg { width: 15px; height: 15px; flex: none; }
+
+  /* ---------- onboarding (desktop app) ---------- */
+  .setup-card {
+    margin: 14px 0 0; padding: 14px 16px; border-radius: 14px;
+    background: var(--surface); border: 1px solid rgba(255, 180, 84, 0.35);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .setup-step { display: flex; align-items: flex-start; gap: 12px; }
+  .step-num {
+    width: 24px; height: 24px; border-radius: 50%; flex: none;
+    display: grid; place-items: center; font-size: 12px; font-weight: 800;
+    background: rgba(255, 180, 84, 0.16); color: var(--warn); border: 1px solid rgba(255, 180, 84, 0.4);
+  }
+  .step-title { font-size: 13.5px; font-weight: 700; color: var(--text); }
+  .step-desc { font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+  .step-desc b { color: var(--text); }
+  .step-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+  .btn-sm { height: 32px; padding: 0 13px; font-size: 12.5px; border-radius: 8px; }
+  .btn-soft { background: linear-gradient(180deg, #ffc56a, #f0a43c); color: #231502; }
+  .btn-soft:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn-ghost.danger:hover { background: rgba(255, 93, 108, 0.14); color: #ffc1c7; border-color: rgba(255, 93, 108, 0.45); }
+  .top-btn { height: 30px; padding: 0 11px; font-size: 12px; border-radius: 8px; }
+  .setup-ok { color: var(--accent); font-size: 12px; font-weight: 600; }
+
+  /* ---------- about modal ---------- */
+  .modal {
+    position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;
+    padding: 20px; background: rgba(4, 7, 11, 0.72);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+  .modal-card {
+    position: relative; width: min(620px, 100%); max-height: calc(100dvh - 40px); overflow: auto;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+    padding: 24px 24px 18px; box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6);
+  }
+  .modal-x {
+    position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 8px;
+    border: 1px solid var(--border); background: transparent; color: var(--text-2);
+    font-size: 18px; line-height: 1; cursor: pointer;
+  }
+  .modal-x:hover { background: var(--surface-3); color: var(--text); }
+  .about-head { display: flex; align-items: center; gap: 14px; padding-right: 30px; }
+  .about-icon { width: 64px; height: 64px; border-radius: 16px; flex: none; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); }
+  .about-title { font-size: 19px; font-weight: 800; letter-spacing: 0.01em; }
+  .about-title span { font-size: 12.5px; font-weight: 600; color: var(--accent); margin-left: 6px; }
+  .about-sub { font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+  .about-p { font-size: 13px; color: var(--text-2); margin: 16px 0 0; }
+  .about-sec { margin-top: 16px; }
+  .about-h { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .about-sec ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+  .about-sec li { font-size: 12.5px; color: var(--text-2); }
+  .about-sec li b { color: var(--text); font-weight: 700; }
+  .about-sec a { color: var(--accent); text-decoration: none; }
+  .about-sec a:hover { text-decoration: underline; }
+  .about-note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+  .about-note code { font-size: 11px; color: var(--text-2); }
+  .about-foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-soft); font-size: 11.5px; color: var(--muted); }
 
   .layout {
     padding: 20px 0 10px;
@@ -395,16 +455,11 @@
   <div class="topbar-inner">
     <div class="brand">
       <div class="logo" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 22 22" fill="none">
-          <rect x="2" y="9" width="3" height="4" rx="1.5" fill="#03150d"/>
-          <rect x="7" y="5" width="3" height="12" rx="1.5" fill="#03150d"/>
-          <rect x="12" y="2" width="3" height="18" rx="1.5" fill="#03150d"/>
-          <rect x="17" y="7" width="3" height="8" rx="1.5" fill="#03150d"/>
-        </svg>
+        <img src="/icon.png" alt="">
       </div>
       <div class="brand-text">
-        <h1>Subtitle Radio</h1>
-        <div class="brand-sub">Live subtitle reader</div>
+        <h1>RMSV</h1>
+        <div class="brand-sub">Realtime Myanmar Subtitle Vision</div>
       </div>
     </div>
     <div class="topbar-actions">
@@ -419,6 +474,8 @@
         <span class="long" id="toggleLabelLong">Start listening</span>
         <span class="short" id="toggleLabelShort">Start</span>
       </button>
+      <button id="aboutBtn" class="btn-ghost top-btn" type="button" title="About RMSV and licences">About</button>
+      <button id="quitBtn" class="btn-ghost top-btn danger" type="button" title="Quit RMSV" hidden>Quit app</button>
     </div>
   </div>
 </header>
@@ -427,6 +484,27 @@
   <div id="offline" class="banner" role="alert" hidden>
     <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.2 14.6 13.6H1.4L8 2.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.4v3.2M8 11.7v.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
     <span>Connection to the panel server lost — retrying every half second…</span>
+  </div>
+
+  <div id="setupBanner" class="setup-card" hidden>
+    <div class="setup-step" id="setupStep1">
+      <span class="step-num">1</span>
+      <div>
+        <div class="step-title">Allow Screen Recording</div>
+        <div class="step-desc">RMSV reads the subtitle rectangle on your screen — macOS needs Screen Recording permission first. Press <b>Allow Screen Recording</b>, switch <b>RMSV</b> ON in System Settings → Privacy &amp; Security → Screen Recording, then press <b>Re-check</b> (restart RMSV if macOS asks).</div>
+        <div class="step-actions">
+          <button id="permBtn" class="btn btn-soft btn-sm" type="button">Allow Screen Recording</button>
+          <button id="permCheckBtn" class="btn-ghost" type="button">Re-check</button>
+        </div>
+      </div>
+    </div>
+    <div class="setup-step" id="setupStep2">
+      <span class="step-num">2</span>
+      <div>
+        <div class="step-title">Start, then switch READ on</div>
+        <div class="step-desc">Press <b>Start listening</b>: a rectangle appears on screen — drag it over the video subtitles. Then click <b>READ</b> on the floating pill (or press <b>R</b>) to start reading. Use <b>မြန်မာ / English</b> on the pill to switch the OCR engine.</div>
+      </div>
+    </div>
   </div>
 
   <main class="layout">
@@ -539,7 +617,36 @@
     </span>
     <span class="foot-item">Space = start / stop · R = READ on / off · C = Latest Subtitle</span>
     <span class="foot-item">Settings saved to <code>radio.json</code></span>
+    <span class="foot-item">RMSV <code id="version">—</code> · 100% on-device</span>
   </footer>
+</div>
+
+<div id="aboutModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" hidden>
+  <div class="modal-card">
+    <button id="aboutClose" class="modal-x" type="button" aria-label="Close">×</button>
+    <div class="about-head">
+      <img src="/icon.png" class="about-icon" alt="">
+      <div>
+        <div class="about-title" id="aboutTitle">RMSV <span id="aboutVersion"></span></div>
+        <div class="about-sub">Realtime Myanmar Subtitle Vision — screen subtitles, read aloud in Burmese.</div>
+      </div>
+    </div>
+    <p class="about-p">100% on-device: screen capture → OCR → text tank → translation (English → Burmese) → spoken Burmese style → Nara Mini v1 voice. No account, no cloud, no telemetry.</p>
+    <div class="about-sec">
+      <div class="about-h">Credits &amp; licences</div>
+      <ul>
+        <li><b>RMSV</b> — MIT License © 2026 KyanP MM · <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision" target="_blank" rel="noopener">github.com/kowinhtike/realtime-myanmar-subtitle-vision</a></li>
+        <li><b>BurVision-Lite PP-OCRv6</b> (Burmese OCR) — CC BY-NC-SA 4.0 (non-commercial) · htoomyattun</li>
+        <li><b>PaddleOCR / PaddlePaddle</b> — Apache-2.0</li>
+        <li><b>VoxNexus-MT-0.6B</b> (English → Burmese) — VoxNexus Community License 1.0 incl. Gemma Terms of Use · Powered by VoxNexus</li>
+        <li><b>Nara Mini v1</b> (shoon voice, TTS) — Apache-2.0 · YeeNyunn</li>
+        <li><b>Apple Vision, AVFoundation, WebKit</b> — macOS system frameworks</li>
+        <li><b>Python 3.13</b> (PSF) and packages: NumPy (BSD), ONNX Runtime (MIT), OpenCV (Apache-2.0), Pillow (MIT-CMU), SciPy / scikit-image (BSD), misaki, phonemizer, espeak-ng, PyObjC (MIT) and others</li>
+      </ul>
+      <p class="about-note">Full licence texts are in the <code>LICENSES</code> folder next to RMSV.app (and inside the app bundle). BurVision is non-commercial: RMSV is free — commercial use of the bundled OCR model needs the model author's permission.</p>
+    </div>
+    <div class="about-foot">Version <span id="aboutVersion2">—</span> · <span id="aboutPlatform">macOS</span> · Runs offline</div>
+  </div>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toastText"></span></div>
@@ -585,6 +692,8 @@
   let upBase = 0;
   let upAt = 0;
   let toastTimer = null;
+  let startedOnce = false;
+  try { startedOnce = localStorage.getItem("rmsv.startedOnce") === "1"; } catch (e) { startedOnce = false; }
 
   function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -643,6 +752,89 @@
   function refreshToggle() {
     const btn = $("toggleBtn");
     btn.disabled = busy || !state || offline;
+  }
+
+  /* ---- desktop app: onboarding, About, Quit ---- */
+  function applySetup(st) {
+    const perm = st.permission || {};
+    const desktop = !!st.desktop;
+    const needPerm = desktop && !!perm.required && perm.screen === false;
+    if (st.running && !startedOnce) {
+      startedOnce = true;
+      try { localStorage.setItem("rmsv.startedOnce", "1"); } catch (e) { /* ignore */ }
+    }
+    const showStep2 = desktop && !needPerm && !startedOnce && !st.running;
+    $("setupBanner").hidden = !(needPerm || showStep2);
+    $("setupStep1").hidden = !needPerm;
+    $("setupStep2").hidden = !(needPerm || showStep2);
+    const quitBtn = $("quitBtn");
+    quitBtn.hidden = !desktop;
+    const ver = st.version || "—";
+    $("version").textContent = "v" + ver;
+    $("aboutVersion").textContent = "v" + ver;
+    $("aboutVersion2").textContent = ver;
+    const names = { macos: "macOS", windows: "Windows", linux: "Linux" };
+    $("aboutPlatform").textContent = names[perm.platform] || perm.platform || "—";
+  }
+  async function permissionAction(action, btn) {
+    if (busy) return;
+    busy = true;
+    refreshToggle();
+    if (btn) btn.disabled = true;
+    try {
+      const r = await fetch("api/permission", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: action }),
+        cache: "no-store",
+      });
+      const data = await r.json().catch(() => null);
+      if (!r.ok) {
+        toast((data && data.error) || ("Request failed (" + r.status + ")"), "error");
+        return;
+      }
+      const perm = (data && data.permission) || {};
+      if (state) {
+        state.permission = perm;
+        applySetup(state);
+      }
+      if (action === "allow") {
+        toast("System Settings opened — switch RMSV ON, then press Re-check");
+      } else if (action === "check" || action === "recheck") {
+        if (perm.screen === true) toast("Screen Recording is allowed ✓");
+        else toast("Still not allowed — enable RMSV in Screen Recording", "error");
+      }
+    } catch (e) {
+      toast("Cannot reach the panel server", "error");
+    } finally {
+      busy = false;
+      if (btn) btn.disabled = false;
+      refreshToggle();
+    }
+  }
+  function openAbout() {
+    $("aboutModal").hidden = false;
+    $("aboutClose").focus();
+  }
+  function closeAbout() {
+    $("aboutModal").hidden = true;
+  }
+  async function quitApp() {
+    const btn = $("quitBtn");
+    btn.disabled = true;
+    try {
+      const r = await fetch("api/quit", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      if (!r.ok) {
+        const data = await r.json().catch(() => null);
+        toast((data && data.error) || "Quit is only available in the desktop app", "error");
+        btn.disabled = false;
+        return;
+      }
+      toast("Closing RMSV…");
+    } catch (e) {
+      toast("Cannot reach the panel server", "error");
+      btn.disabled = false;
+    }
   }
 
   /* ---- state -> DOM ---- */
@@ -715,7 +907,8 @@
       lastLogRev = st.log_rev;
       renderLog(st.log || []);
     }
-    document.title = (st.running ? "● " : "") + "Subtitle Radio";
+    applySetup(st);
+    document.title = (st.running ? "● " : "") + "RMSV";
   }
   function setText(id, value) {
     const node = $(id);
@@ -921,6 +1114,12 @@
 
   /* ---- events ---- */
   $("toggleBtn").addEventListener("click", toggle);
+  $("aboutBtn").addEventListener("click", openAbout);
+  $("aboutClose").addEventListener("click", closeAbout);
+  $("aboutModal").addEventListener("click", (e) => { if (e.target === $("aboutModal")) closeAbout(); });
+  $("quitBtn").addEventListener("click", quitApp);
+  $("permBtn").addEventListener("click", (e) => permissionAction("allow", e.currentTarget));
+  $("permCheckBtn").addEventListener("click", (e) => permissionAction("recheck", e.currentTarget));
   $("readPop").addEventListener("click", toggleRead);
   $("resetPop").addEventListener("click", resetOldText);
   $("idleChk").addEventListener("change", (e) => post("api/settings", { idle: e.target.checked }));
@@ -933,6 +1132,10 @@
     updateJump();
   });
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("aboutModal").hidden) {
+      closeAbout();
+      return;
+    }
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target;
     if (t && t.closest && t.closest("input, textarea, select, button, a, [contenteditable='true']")) return;

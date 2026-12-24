@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RMSV — Realtime Myanmar Subtitle Vision</title>
+<meta name="description" content="RMSV reads subtitles on your screen and speaks them aloud in Burmese — 100% on-device for macOS.">
+<meta property="og:title" content="RMSV — Realtime Myanmar Subtitle Vision">
+<meta property="og:description" content="Screen subtitles → OCR → English→Burmese translation → natural Burmese voice. Free, on-device, macOS.">
+<meta property="og:image" content="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+  :root {
+    --bg: #0b0f14; --surface: #111822; --surface-2: #151d29; --border: #22303f; --border-soft: #1a2532;
+    --text: #e9eff6; --text-2: #a7b6c8; --muted: #71839a; --accent: #00e08a; --accent-2: #19f2a2;
+    --accent-ink: #03150d; --warn: #ffb454; --gold: #e7c36a;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", Arial,
+            "Myanmar Sangam MN", "Noto Sans Myanmar", "Padauk", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(1100px 600px at 8% -10%, rgba(0, 224, 138, 0.10), transparent 60%),
+      radial-gradient(900px 560px at 100% 0%, rgba(231, 195, 106, 0.07), transparent 55%),
+      var(--bg);
+    color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: 0.9em; background: var(--surface-2); border: 1px solid var(--border-soft); padding: 1px 6px; border-radius: 6px; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+  body.lang-en .my { display: none !important; }
+  body.lang-my .en { display: none !important; }
+
+  header { position: sticky; top: 0; z-index: 20; background: rgba(11, 15, 20, 0.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border-soft); }
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 62px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.01em; }
+  .brand img { width: 34px; height: 34px; border-radius: 9px; }
+  .nav-links { display: flex; align-items: center; gap: 18px; font-size: 13.5px; font-weight: 600; color: var(--text-2); }
+  .nav-links a { color: var(--text-2); }
+  .nav-links a:hover { color: var(--text); text-decoration: none; }
+  .lang-btn { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .lang-btn button { background: transparent; border: 0; color: var(--text-2); font: inherit; font-size: 12px; font-weight: 700; padding: 5px 11px; cursor: pointer; }
+  .lang-btn button.on { background: var(--accent); color: var(--accent-ink); }
+  @media (max-width: 720px) { .nav-links .hide-sm { display: none; } }
+
+  .hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 40px; align-items: center; padding: 64px 0 44px; }
+  .hero h1 { margin: 0; font-size: 44px; line-height: 1.15; letter-spacing: -0.01em; }
+  .hero h1 span { color: var(--accent); }
+  .hero p.lead { margin: 16px 0 0; font-size: 17px; color: var(--text-2); max-width: 560px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border-soft); }
+  .chip.green { color: var(--accent); background: rgba(0, 224, 138, 0.08); border-color: rgba(0, 224, 138, 0.25); }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 22px; border-radius: 12px; font-size: 14.5px; font-weight: 800; border: 1px solid transparent; cursor: pointer; transition: filter 0.12s, background 0.12s; }
+  .btn-primary { background: linear-gradient(180deg, #17f0a2, #00c878); color: var(--accent-ink); box-shadow: 0 8px 24px rgba(0, 224, 138, 0.22); }
+  .btn-primary:hover { filter: brightness(1.06); text-decoration: none; }
+  .btn-ghost { border-color: var(--border); color: var(--text); background: var(--surface); }
+  .btn-ghost:hover { background: var(--surface-2); text-decoration: none; }
+  .hero-art { display: flex; justify-content: center; }
+  .hero-art img { width: min(340px, 80vw); height: auto; border-radius: 26%; filter: drop-shadow(0 28px 60px rgba(0, 0, 0, 0.6)); }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; padding: 40px 0 28px; gap: 26px; } .hero h1 { font-size: 34px; } .hero-art { order: -1; } .hero-art img { width: 190px; } }
+
+  section { padding: 40px 0; }
+  h2 { font-size: 24px; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 22px; font-size: 14.5px; }
+
+  .shot { border-radius: 18px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5); background: var(--surface); }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot-placeholder { padding: 46px 24px; text-align: center; color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 16px; padding: 18px 18px 16px; }
+  .card .ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(0, 224, 138, 0.10); color: var(--accent); font-weight: 800; font-size: 15px; margin-bottom: 10px; }
+  .card h3 { margin: 0 0 4px; font-size: 15.5px; }
+  .card p { margin: 0; font-size: 13.5px; color: var(--text-2); }
+
+  .pipeline { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+  @media (max-width: 900px) { .pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .step { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 14px; padding: 14px 12px; text-align: center; }
+  .step .n { font-family: var(--mono); font-size: 11px; color: var(--accent); }
+  .step .t { font-weight: 800; font-size: 13.5px; margin-top: 4px; }
+  .step .d { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
+
+  .steps { counter-reset: s; display: flex; flex-direction: column; gap: 12px; }
+  .srow { display: flex; gap: 14px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 14px; padding: 14px 16px; }
+  .srow .num { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: rgba(0, 224, 138, 0.12); color: var(--accent); border: 1px solid rgba(0, 224, 138, 0.3); }
+  .srow b { display: block; margin-bottom: 2px; }
+  .srow span { font-size: 13.5px; color: var(--text-2); }
+  .note { margin-top: 14px; padding: 12px 16px; border-radius: 12px; background: rgba(255, 180, 84, 0.08); border: 1px solid rgba(255, 180, 84, 0.3); color: #ffd39a; font-size: 13px; }
+
+  table.lic { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.lic th, table.lic td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  table.lic th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.07em; }
+  table.lic td { color: var(--text-2); }
+  table.lic td b { color: var(--text); }
+  .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 14px; }
+
+  footer { border-top: 1px solid var(--border-soft); padding: 26px 0 40px; color: var(--muted); font-size: 13px; }
+  footer .row { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; justify-content: space-between; }
+  footer a { color: var(--text-2); }
+</style>
+</head>
+<body class="lang-my">
+<header>
+  <div class="wrap nav">
+    <div class="brand"><img src="icon.png" alt="RMSV icon"> RMSV</div>
+    <nav class="nav-links">
+      <a href="#how" class="hide-sm"><span class="my">ဘယ်လိုလုပ်လဲ</span><span class="en">How it works</span></a>
+      <a href="#download" class="hide-sm"><span class="my">ဒေါင်းလုဒ်</span><span class="en">Download</span></a>
+      <a href="#licences" class="hide-sm"><span class="my">လိုင်စင်</span><span class="en">Licences</span></a>
+      <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision" target="_blank" rel="noopener">GitHub</a>
+      <span class="lang-btn" role="group" aria-label="Language">
+        <button id="langMy" class="on" type="button">မြန်မာ</button>
+        <button id="langEn" type="button">EN</button>
+      </span>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <h1>
+        <span class="my">Screen ပေါ်က စာတန်းထိုးတွေကို<br><span>မြန်မာလို အသံထွက် ဖတ်ပေးတဲ့ app</span></span>
+        <span class="en">Subtitles on your screen,<br><span>read aloud in Burmese</span></span>
+      </h1>
+      <p class="lead">
+        <span class="my">RMSV (Realtime Myanmar Subtitle Vision) က screen ပေါ်က မြန်မာ/အင်္ဂလိပ် စာတန်းထိုးတွေကို တိုက်ရိုက်ဖတ်ပြီး၊ အင်္ဂလိပ်စာသားဆိုရင် မြန်မာလို ဘာသာပြန်ပြီး၊ သဘာဝကျတဲ့ မြန်မာအသံနဲ့ ချက်ချင်း ဖတ်ပေးပါတယ်။ အားလုံး ကိုယ့် Mac ပေါ်မှာပဲ လုပ်ဆောင်တယ် — account မလို၊ internet မလို၊ data မယူ။</span>
+        <span class="en">RMSV (Realtime Myanmar Subtitle Vision) watches a rectangle of your screen, reads Burmese or English subtitles with OCR, translates English lines into Burmese and speaks them right away with a natural Burmese voice. Everything runs on your Mac — no account, no cloud, no telemetry.</span>
+      </p>
+      <div class="chips">
+        <span class="chip green">macOS 13+ · Apple Silicon</span>
+        <span class="chip"><span class="my">100% on-device</span><span class="en">100% on-device</span></span>
+        <span class="chip"><span class="my">အခမဲ့ · MIT</span><span class="en">Free · MIT</span></span>
+        <span class="chip">EN → MY · VoxNexus-MT</span>
+        <span class="chip">Nara Mini v1 · shoon</span>
+      </div>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest" target="_blank" rel="noopener">
+          <span class="my">⬇ macOS အတွက် ဒေါင်းလုဒ် (dmg)</span><span class="en">⬇ Download for macOS (dmg)</span>
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+    <div class="hero-art">
+      <img src="icon.png" alt="RMSV app icon">
+    </div>
+  </div>
+
+  <section id="how">
+    <div class="wrap">
+      <h2><span class="my">ဘယ်လိုလုပ်ဆောင်လဲ</span><span class="en">How it works</span></h2>
+      <p class="sub"><span class="my">Capture မှ အသံထွက်အထိ — အဆင့် ၆ ဆင့်၊ အားလုံး ကိုယ့်စက်ပေါ်မှာ။</span><span class="en">Six stages, all local to your Mac.</span></p>
+      <div class="pipeline">
+        <div class="step"><div class="n">01</div><div class="t"><span class="my">ဖမ်းယူ</span><span class="en">Capture</span></div><div class="d"><span class="my">စာတန်းထိုး rectangle ကို စက္ကန့်ပိုင်းအတွင်း ဖမ်းယူ</span><span class="en">Grabs the subtitle rectangle every 1/4 s</span></div></div>
+        <div class="step"><div class="n">02</div><div class="t">OCR</div><div class="d"><span class="my">မြန်မာ → BurVision · English → Apple Vision</span><span class="en">Burmese → BurVision · English → Apple Vision</span></div></div>
+        <div class="step"><div class="n">03</div><div class="t">Text Tank</div><div class="d"><span class="my">စာသားတည်ငြိမ်မှုကို စစ်ပြီး တန်းစီ</span><span class="en">Stabilises and queues subtitle lines</span></div></div>
+        <div class="step"><div class="n">04</div><div class="t"><span class="my">ဘာသာပြန်</span><span class="en">Translate</span></div><div class="d">VoxNexus-MT-0.6B · EN → MY</div></div>
+        <div class="step"><div class="n">05</div><div class="t"><span class="my">ပြောဟန်</span><span class="en">Spoken style</span></div><div class="d"><span class="my">ပါသည်။ → ပါတယ်။ (သဘာဝပြောစကား)</span><span class="en">ပါသည်။ → ပါတယ်။ natural speech</span></div></div>
+        <div class="step"><div class="n">06</div><div class="t"><span class="my">အသံ</span><span class="en">Voice</span></div><div class="d"><span class="my">Nara Mini v1 · “shoon” အသံ</span><span class="en">Nara Mini v1 · “shoon” voice</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="grid">
+        <div class="card">
+          <div class="ico">▭</div>
+          <h3><span class="my">တိုက်ရိုက်ဖမ်းယူတဲ့ rectangle</span><span class="en">Draggable watcher rectangle</span></h3>
+          <p><span class="my">စာတန်းထိုးနေရာပေါ် rectangle ဆွဲချထားလိုက်ရုံ — ရွှေ့/အရွယ်ပြောင်းလို့ရ၊ position ကို သိမ်းထားတယ်။</span><span class="en">Drag the rectangle over the subtitles, resize it with the handles — its position is remembered.</span></p>
+        </div>
+        <div class="card">
+          <div class="ico">မြ</div>
+          <h3><span class="my">Floating pill — ၄ ခလုတ်</span><span class="en">Floating pill — 4 rows</span></h3>
+          <p><span class="my">မြန်မာ | English (OCR engine) · READ (on/off) · RECT (show/hide) · Latest Subtitle (old text ရှင်းလင်း).</span><span class="en">မြန်မာ | English OCR switch · READ on/off · RECT show/hide · Latest Subtitle to clear old text.</span></p>
+        </div>
+        <div class="card">
+          <div class="ico">EN</div>
+          <h3><span class="my">English → မြန်မာ ဘာသာပြန်</span><span class="en">English → Burmese translation</span></h3>
+          <p><span class="my">English စာတန်းထိုးတွေကို ဖတ်ပြီး VoxNexus-MT နဲ့ မြန်မာလို ပြန်ဆိုပြီးမှ အသံထွက်တယ်။</span><span class="en">English subtitles are read with Apple Vision, translated once per line with VoxNexus-MT, then spoken in Burmese.</span></p>
+        </div>
+        <div class="card">
+          <div class="ico">♪</div>
+          <h3><span class="my">သဘာဝ မြန်မာအသံ</span><span class="en">Natural Burmese voice</span></h3>
+          <p><span class="my">Nara Mini v1 “shoon” အသံ၊ အမြန်နှုန်း ချိန်ညှင်နိုင်၊ Latest Subtitle နဲ့ အသံကို ချက်ချင်းရပ်။</span><span class="en">Nara Mini v1 “shoon” voice, adjustable speed, instant stop with Latest Subtitle.</span></p>
+        </div>
+        <div class="card">
+          <div class="ico">◉</div>
+          <h3><span class="my">App window ထဲက control panel</span><span class="en">Control panel inside the app</span></h3>
+          <p><span class="my">RMSV window ထဲမှာ NOW READING, TEXT TANK, speed, OCR rate, engine, live log — browser မလို။</span><span class="en">NOW READING, text tank, speed, OCR rate, engine and live log — right inside the RMSV window, no browser needed.</span></p>
+        </div>
+        <div class="card">
+          <div class="ico">🔒</div>
+          <h3><span class="my">Privacy</span><span class="en">Privacy</span></h3>
+          <p><span class="my">Screen ပုံရိပ်တွေ ဘယ်မှမပို့ဘူး။ အားလုံး local — model တွေပါ app ထဲမှာ။</span><span class="en">Frames never leave your Mac. Models are bundled in the app; nothing is uploaded.</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <h2><span class="my">ဒေါင်းလုဒ်နဲ့ တပ်ဆင်နည်း</span><span class="en">Download &amp; install</span></h2>
+      <p class="sub"><span class="my">macOS 13 (Ventura) နဲ့ အထက် · Apple Silicon (M1–M4) · app အရွယ် ~1.3 GB · အခမဲ့</span><span class="en">macOS 13 (Ventura) or later · Apple Silicon (M1–M4) · ~1.3 GB app · free</span></p>
+      <div class="steps">
+        <div class="srow"><span class="num">1</span><div><b><span class="my">dmg ကို ဒေါင်းလုဒ်လုပ်ပါ</span><span class="en">Download the dmg</span></b><span><span class="my"><a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> ကနေ <code>RMSV-1.0.0.dmg</code> ကို ယူပါ။</span><span class="en">Get <code>RMSV-1.0.0.dmg</code> from <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>.</span></span></div></div>
+        <div class="srow"><span class="num">2</span><div><b><span class="my">Applications ထဲကို ဆွဲထည့်ပါ</span><span class="en">Drag RMSV.app into Applications</span></b><span><span class="my">dmg ကို double-click ဖွင့်ပြီး RMSV.app ကို Applications folder ထဲ drag ဆွဲထည့်ပါ။</span><span class="en">Open the dmg and drag RMSV.app onto the Applications folder shortcut.</span></span></div></div>
+        <div class="srow"><span class="num">3</span><div><b><span class="my">ပထမအကြိမ် ဖွင့်ခြင်း</span><span class="en">First launch</span></b><span><span class="my">Apple Developer ID မပါဘဲ ad-hoc sign ထားတာမို့ macOS က သတိပေးနိုင်ပါတယ် — macOS 15+: System Settings → Privacy &amp; Security → <b>Open Anyway</b> · macOS 12–14: RMSV ကို right-click → <b>Open</b>။</span><span class="en">The app is ad-hoc signed (no paid Apple Developer ID), so macOS warns on first open — macOS 15+: System Settings → Privacy &amp; Security → <b>Open Anyway</b> · macOS 12–14: right-click RMSV → <b>Open</b>.</span></span></div></div>
+        <div class="srow"><span class="num">4</span><div><b><span class="my">Screen Recording ခွင့်ပြုပါ</span><span class="en">Allow Screen Recording</span></b><span><span class="my">RMSV window ထဲက <b>Allow Screen Recording</b> ကို နှိပ်ပြီး System Settings → Privacy &amp; Security → Screen Recording မှာ RMSV ကို ON ပါ။ ပြီးရင် <b>Re-check</b> နှိပ်ပါ။</span><span class="en">Press <b>Allow Screen Recording</b> in the RMSV window and switch RMSV ON in System Settings → Privacy &amp; Security → Screen Recording, then press <b>Re-check</b>.</span></span></div></div>
+        <div class="srow"><span class="num">5</span><div><b><span class="my">စတင်အသုံးပြုပါ</span><span class="en">Start listening</span></b><span><span class="my"><b>Start listening</b> နှိပ်ပါ → rectangle ပေါ်လာမယ် → floating pill က <b>READ</b> ကို နှိပ်ပါ (သို့ R)။ ပြီးရင် Cmd+Q သို့မဟုတ် panel ထဲက <b>Quit app</b>။</span><span class="en">Press <b>Start listening</b>, place the rectangle over the subtitles and click <b>READ</b> on the floating pill (or press R). Quit with Cmd+Q or <b>Quit app</b> in the panel.</span></span></div></div>
+      </div>
+      <div class="note">
+        <span class="my">မှတ်ချက် — Gatekeeper သတိပေးချက်ကို ဖျက်လို့မရပါ (Apple Developer Program မပါလို့)။ <code>READ ME FIRST.txt</code> ကို dmg ထဲမှာ မြန်မာ + English နဲ့ ထည့်ပေးထားပါတယ်။ app က ကိုယ့် data တွေကို <code>~/Library/Application Support/RMSV/</code> မှာ သိမ်းပါတယ်။</span>
+        <span class="en">Note — the Gatekeeper warning cannot be removed without a paid Apple Developer ID; <code>READ ME FIRST.txt</code> in the dmg has the same steps in Burmese + English. Settings and rectangle are saved in <code>~/Library/Application Support/RMSV/</code>.</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="licences">
+    <div class="wrap">
+      <h2><span class="my">လိုင်စင်များ</span><span class="en">Licences</span></h2>
+      <p class="sub"><span class="my">RMSV ကိုယ်တိုင် MIT — ဒါပေမဲ့ ပါဝင်တဲ့ AI model တွေက သူတို့လိုင်စင်အတိုင်း ရှိပါတယ်။</span><span class="en">RMSV itself is MIT-licensed; the bundled AI models keep their own licences.</span></p>
+      <div class="table-wrap">
+        <table class="lic">
+          <thead><tr><th><span class="my">အစိတ်အပိုင်း</span><span class="en">Component</span></th><th><span class="my">အသုံးပြုမှု</span><span class="en">Used for</span></th><th><span class="my">လိုင်စင်</span><span class="en">Licence</span></th></tr></thead>
+          <tbody>
+            <tr><td><b>RMSV</b></td><td><span class="my">app ကိုယ်တိုင်</span><span class="en">the app</span></td><td>MIT © 2026 KyanP MM</td></tr>
+            <tr><td><b>BurVision-Lite PP-OCRv6</b></td><td><span class="my">မြန်မာ OCR</span><span class="en">Burmese OCR</span></td><td>CC BY-NC-SA 4.0 — <b><span class="my">ကုန်သွယ်ရေး မဟုတ်သော</span><span class="en">non-commercial</span></b> · htoomyattun</td></tr>
+            <tr><td><b>PaddleOCR / PaddlePaddle</b></td><td><span class="my">OCR model code</span><span class="en">OCR model code</span></td><td>Apache-2.0</td></tr>
+            <tr><td><b>VoxNexus-MT-0.6B</b></td><td><span class="my">English → မြန်မာ ဘာသာပြန်</span><span class="en">English → Burmese translation</span></td><td>VoxNexus MT Community License 1.0 + Gemma Terms · <b>Powered by VoxNexus</b></td></tr>
+            <tr><td><b>Nara Mini v1</b> (shoon)</td><td><span class="my">မြန်မာ TTS အသံ</span><span class="en">Burmese TTS voice</span></td><td>Apache-2.0 · YeeNyunn</td></tr>
+            <tr><td><b>Python 3.13</b> + <span class="my">packages</span><span class="en">packages</span></td><td><span class="my">app runtime</span><span class="en">app runtime</span></td><td>PSF · BSD · MIT · Apache-2.0 · GPL/LGPL/MPL (<code>LICENSES/</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sub" style="margin-top:14px">
+        <span class="my">လိုင်စင်အပြည့်အစုံကို dmg ထဲက <code>LICENSES</code> folder နဲ့ repo ထဲက <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/tree/main/LICENSES" target="_blank" rel="noopener">LICENSES/</a> မှာ ကြည့်နိုင်ပါတယ်။</span>
+        <span class="en">Full licence texts are in the <code>LICENSES</code> folder of the dmg and in <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/tree/main/LICENSES" target="_blank" rel="noopener">LICENSES/</a> on GitHub.</span>
+      </p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap row">
+    <span>RMSV — Realtime Myanmar Subtitle Vision · MIT · © 2026 KyanP MM</span>
+    <span>
+      <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision" target="_blank" rel="noopener">GitHub</a> ·
+      <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/blob/main/README.md" target="_blank" rel="noopener">README</a> ·
+      <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/blob/main/docs/PLATFORMS.md" target="_blank" rel="noopener">Platforms</a> ·
+      <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/issues" target="_blank" rel="noopener">Issues</a>
+    </span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var body = document.body;
+  var my = document.getElementById("langMy"), en = document.getElementById("langEn");
+  function setLang(lang) {
+    body.classList.toggle("lang-my", lang !== "en");
+    body.classList.toggle("lang-en", lang === "en");
+    document.documentElement.lang = lang === "en" ? "en" : "my";
+    my.classList.toggle("on", lang !== "en");
+    en.classList.toggle("on", lang === "en");
+    try { localStorage.setItem("rmsv.landing.lang", lang); } catch (e) {}
+  }
+  my.addEventListener("click", function () { setLang("my"); });
+  en.addEventListener("click", function () { setLang("en"); });
+  try {
+    var saved = localStorage.getItem("rmsv.landing.lang");
+    if (saved === "en") setLang("en");
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

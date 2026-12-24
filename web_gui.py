@@ -32,18 +32,45 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
+import backends
 import panel_core
+import paths
 
-ROOT = Path(__file__).resolve().parent
+ROOT = paths.code_root()
 WATCH = ROOT / "watch.py"
-SETTINGS = ROOT / "radio.json"
-REGION = ROOT / "region.json"
-INDEX = ROOT / "web" / "index.html"
-LOG_PATH = Path("/tmp/frame.log")  # copy of the watcher output for debugging
+SETTINGS = paths.settings_path()
+REGION = paths.region_path()
+INDEX = paths.web_dir() / "index.html"
+LOG_PATH = paths.frame_log_path()  # copy of the watcher output for debugging
 
 SPEEDS = (1.2, 1.3, 1.4, 1.5, 1.6)
 FPS_CHOICES = (2, 3, 4)
 LOG_KEEP = 300
+
+
+_perm_cache: tuple[float, dict] | None = None
+
+
+def permission_info(max_age: float = 0.5) -> dict:
+    """Screen Recording status for the onboarding banner (platform backend).
+
+    Cached for `max_age` seconds because /api/state is polled twice a second.
+    """
+    global _perm_cache
+    now = time.monotonic()
+    if _perm_cache is not None and now - _perm_cache[0] < max_age:
+        return dict(_perm_cache[1])
+    try:
+        perm = backends.permissions()
+        info = {
+            "required": bool(perm.permission_required()),
+            "screen": perm.screen_recording_status(),
+            "platform": backends.platform_name(),
+        }
+    except Exception:
+        info = {"required": False, "screen": None, "platform": backends.platform_name()}
+    _perm_cache = (now, info)
+    return dict(info)
 
 
 def region_text() -> str:
@@ -90,6 +117,8 @@ class WebPanel:
         self._log: deque[str] = deque(maxlen=LOG_KEEP)
         self._log_rev = 0
         self._restart_timer: threading.Timer | None = None
+        # desktop app launcher: called by POST /api/quit ("Quit app" button); None in browser mode
+        self.quit_callback = None
         if autostart:
             self.start()
 
@@ -112,6 +141,7 @@ class WebPanel:
             self._log.clear()
             self._log_rev += 1
             try:
+                self.log_path.parent.mkdir(parents=True, exist_ok=True)
                 self._log_file = open(self.log_path, "w", encoding="utf-8")
             except Exception:
                 self._log_file = None
@@ -394,6 +424,10 @@ class WebPanel:
                 "region": region_text(),
                 "uptime": round(time.monotonic() - self._started_at, 1) if self.proc is not None else 0.0,
                 "server_time": time.time(),
+                "version": paths.APP_VERSION,
+                "desktop": callable(getattr(self, "quit_callback", None)),
+                "bundled": paths.is_bundled(),
+                "permission": permission_info(),
             }
 
 
@@ -445,8 +479,14 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, body, "text/html; charset=utf-8")
         elif path == "/api/state":
             self._json(self.panel.snapshot())
-        elif path == "/favicon.ico":
-            self._send(204, b"", "image/x-icon")
+        elif path in ("/favicon.ico", "/icon.png"):
+            icon = paths.code_root() / "assets" / "icon_256.png"
+            try:
+                body = icon.read_bytes()
+            except OSError:
+                self._send(204, b"", "image/png")
+                return
+            self._send(200, body, "image/png")
         else:
             self._json({"error": "not found"}, 404)
 
@@ -499,6 +539,32 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": str(exc), **self.panel.snapshot()}, 400)
                 return
             self._json(self.panel.snapshot())
+        elif path == "/api/permission":
+            # onboarding: check / ask macOS for Screen Recording / open System Settings
+            action = str(data.get("action", "check"))
+            try:
+                perm = backends.permissions()
+                if action == "allow":
+                    perm.request_screen_recording()
+                    perm.open_screen_recording_settings()
+                elif action == "open_settings":
+                    perm.open_screen_recording_settings()
+                elif action not in ("check", "recheck"):
+                    self._json({"error": "action must be check, allow or open_settings",
+                                "permission": permission_info(0.0)}, 400)
+                    return
+            except Exception as exc:
+                self._json({"error": str(exc), "permission": permission_info(0.0)}, 500)
+                return
+            self._json({"ok": True, "action": action, "permission": permission_info(0.0)})
+        elif path == "/api/quit":
+            cb = getattr(self.panel, "quit_callback", None)
+            if not callable(cb):
+                self._json({"error": "quit is only available in the desktop app",
+                            **self.panel.snapshot()}, 409)
+                return
+            self._json({"ok": True})
+            threading.Timer(0.15, cb).start()
         else:
             self._json({"error": "not found"}, 404)
 
@@ -545,7 +611,7 @@ def main(argv: list[str] | None = None) -> int:
         ip = lan_ip()
         if ip:
             print(f"[web] phone / other device on the same Wi-Fi: http://{ip}:{port}/", flush=True)
-    print(f"[web] settings: {panel.settings}  |  watcher log: {LOG_PATH}", flush=True)
+    print(f"[web] settings: {panel.settings}  |  watcher log: {panel.log_path}", flush=True)
 
     def _shutdown(_signum=None, _frame=None):
         threading.Thread(target=_stop, daemon=True).start()

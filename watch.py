@@ -28,7 +28,6 @@ import os
 import queue
 import re
 import signal
-import subprocess
 import sys
 import threading
 import time
@@ -36,8 +35,8 @@ from datetime import datetime
 
 from PIL import Image
 
+import backends
 import capture
-import ocr
 from spoken_style import spoken_style  # listening style for Burmese TTS (သည်။ -> ပါတယ်။ / တယ်။)
 
 
@@ -66,18 +65,19 @@ def fit_region_to_monitors(region, monitors, margin: int = 48):
     return nx, ny, w, h
 
 
-def monitor_under_mouse(sct) -> tuple[int, dict]:
+def monitor_under_mouse(sct, mouse_location=None) -> tuple[int, dict]:
     """Return (mss_index, monitor) of the display under the mouse cursor (fallback: main display)."""
     monitors = sct.monitors[1:]  # index 0 is the union of all displays
     main_height = sct.monitors[1]["height"]
     try:
-        from AppKit import NSEvent
-
-        loc = NSEvent.mouseLocation()
-        mx, my = float(loc.x), main_height - float(loc.y)  # Cocoa bottom-left -> mss top-left
-        for idx, cand in enumerate(monitors, start=1):
-            if cand["left"] <= mx < cand["left"] + cand["width"] and cand["top"] <= my < cand["top"] + cand["height"]:
-                return idx, cand
+        if mouse_location is None:
+            mouse_location = backends.overlay().mouse_location
+        loc = mouse_location()  # Cocoa bottom-left global coordinates (None when unknown)
+        if loc is not None:
+            mx, my = float(loc[0]), main_height - float(loc[1])  # Cocoa bottom-left -> mss top-left
+            for idx, cand in enumerate(monitors, start=1):
+                if cand["left"] <= mx < cand["left"] + cand["width"] and cand["top"] <= my < cand["top"] + cand["height"]:
+                    return idx, cand
     except Exception:
         pass
     return 1, monitors[0]
@@ -92,16 +92,8 @@ def _accepts_stop_event(fn) -> bool:
 
 
 def _afplay(path, stop: threading.Event) -> None:
-    """Default playback (afplay), stoppable through `stop` (the "Latest Subtitle" button)."""
-    proc = subprocess.Popen(["afplay", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    while proc.poll() is None and not stop.is_set():
-        time.sleep(0.02)
-    if proc.poll() is None:
-        proc.terminate()
-        try:
-            proc.wait(timeout=1)
-        except Exception:
-            proc.kill()
+    """Default playback (macOS: afplay), stoppable through `stop` (the "Latest Subtitle" button)."""
+    backends.audio().afplay(path, stop)
 
 
 class Speaker:
@@ -376,10 +368,13 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
     started_at = time.monotonic()  # the legacy grace period (--start-delay) is measured from here
     with capture.new_session() as sct:
         burmese_engine = None
+        english_engine = None
         if args.engine == "burmese":
             import ocr_burmese
 
             burmese_engine = ocr_burmese.BurVisionOCR()
+        else:
+            english_engine = backends.ocr_english()  # Apple Vision on macOS (see docs/PLATFORMS.md)
 
         translator = None
         translate_error = ""
@@ -445,13 +440,13 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
         last_new = time.monotonic()  # last time a new (different) subtitle text was seen
         slow = False  # idle mode: no new text for a while -> OCR less often to save CPU
         while not stop_event.is_set() and (args.count == 0 or frames < args.count):
-            if os.getppid() == 1:  # parent (control panel) is gone: never linger as an orphan
+            if backends.parent_gone():  # parent (control panel) is gone: never linger as an orphan
                 stop_event.set()
                 break
             if read_gate is not None and not read_gate.is_set():
                 # READ toggle is off: wait here without capturing/OCRing until it is switched on
                 while not stop_event.is_set() and not read_gate.is_set():
-                    if os.getppid() == 1:
+                    if backends.parent_gone():
                         stop_event.set()
                         break
                     read_gate.wait(0.1)
@@ -472,8 +467,8 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
                 if lines:
                     score_note = "  | scores " + " ".join(f"{l.score:.2f}" for l in lines)
             else:
-                lines = ocr.recognize(img, languages=args.lang, fast=args.fast, min_confidence=args.min_conf)
-                text = ocr.lines_to_text(lines)
+                lines = english_engine.recognize(img, languages=args.lang, fast=args.fast, min_confidence=args.min_conf)
+                text = english_engine.lines_to_text(lines)
             key = normalize(text)
             frames += 1
             is_new = bool(key) and key != last_key
@@ -611,8 +606,9 @@ def main(argv: list[str] | None = None) -> int:
             _set_read(read_gate, not read_gate.is_set())
 
     if args.frame:
-        import watcher_frame
-        from AppKit import NSApplication  # noqa: F401  (ensures AppKit is linked before the loop starts)
+        overlay = backends.overlay()
+        overlay.prepare()  # macOS: link AppKit before the loop starts
+        WatcherFrame = overlay.frame_class()
 
         with capture.new_session() as sct:
             monitors = sct.monitors[1:]  # index 0 is the union of all displays
@@ -632,7 +628,7 @@ def main(argv: list[str] | None = None) -> int:
                 if fitted is not None:
                     capture.save_region(fitted)
 
-        watcher = watcher_frame.WatcherFrame(
+        watcher = WatcherFrame(
             monitor,
             main_height,
             initial=initial,
@@ -660,7 +656,7 @@ def main(argv: list[str] | None = None) -> int:
         def _parent_watchdog():
             """Stop the frame/AppKit loop if the panel that spawned us disappears (SIGKILL etc.)."""
             while not stop_event.wait(1.0):
-                if os.getppid() == 1:
+                if backends.parent_gone():
                     stop_event.set()
                     watcher.stop()
                     return
@@ -679,6 +675,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         watcher.run()
         stop_event.set()
+        # let run_loop finish so it closes the translator child (no orphan engine after quit)
+        worker.join(timeout=3.0)
         return 0
 
     with capture.new_session() as sct:

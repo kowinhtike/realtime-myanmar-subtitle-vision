@@ -14,17 +14,17 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 import tempfile
-import time
 import wave
 from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent
-NARA_DIR = ROOT / "models" / "nara-mini-v1"
+import paths
+
+ROOT = paths.code_root()
+NARA_DIR = paths.models_dir() / "nara-mini-v1"
 DEFAULT_VOICE = "shoon"
 SAMPLE_RATE = 24000
 _MYANMAR_RE = re.compile(r"[\u1000-\u109f]")
@@ -251,52 +251,14 @@ class NaraTTS:
 
 
 def play_audio(path: str | Path, rate: float = 1.0, stop_event=None) -> None:
-    """Play a WAV with AVAudioPlayer (low start-up latency, ~0.15 s) and optional rate.
+    """Play a WAV through the platform audio backend (macOS: AVAudioPlayer, afplay fallback).
 
     `stop_event` (threading.Event): when it is set while playing, playback stops at once
     (the "Latest Subtitle" button cuts off the old line that is still speaking).
     """
-    if stop_event is not None and stop_event.is_set():
-        return
-    try:
-        from AppKit import NSURL
-        from AVFoundation import AVAudioPlayer
+    import backends
 
-        player, err = AVAudioPlayer.alloc().initWithContentsOfURL_error_(NSURL.fileURLWithPath_(str(path)), None)
-        if player is None:
-            raise RuntimeError(str(err))
-        player.prepareToPlay()
-        if rate != 1.0:
-            player.setEnableRate_(True)
-            player.setRate_(float(rate))
-        player.play()
-        while player.isPlaying():
-            if stop_event is not None and stop_event.is_set():
-                player.stop()
-                return
-            time.sleep(0.01)
-        return
-    except Exception:
-        pass
-    if stop_event is not None and stop_event.is_set():
-        return
-    cmd = ["afplay"]
-    if rate != 1.0:
-        cmd += ["-r", f"{rate:g}"]
-    cmd.append(str(path))
-    if stop_event is None:
-        subprocess.run(cmd, check=False)
-        return
-    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    while proc.poll() is None:
-        if stop_event.is_set():
-            proc.terminate()
-            try:
-                proc.wait(timeout=1)
-            except Exception:
-                proc.kill()
-            return
-        time.sleep(0.02)
+    backends.audio().play_audio(path, rate=rate, stop_event=stop_event)
 
 
 def main(argv: list[str] | None = None) -> int:
