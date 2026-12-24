@@ -8,6 +8,8 @@ frame. The 8 handles resize it.
 
     drag inside the rectangle     move the frame (across any monitors)
     drag a handle                 resize it
+    click the floating READ pill  switch reading on/off (green = reading, amber = paused)
+    drag the READ pill            move it anywhere on any monitor (position saved in toggle.json)
     Esc                           stop the program
 
 The frame is vivid while the mouse cursor is on it and moving/dragging, fades
@@ -36,6 +38,9 @@ from AppKit import (
     NSBezierPath,
     NSColor,
     NSCursor,
+    NSFont,
+    NSFontAttributeName,
+    NSForegroundColorAttributeName,
     NSMakePoint,
     NSMakeRect,
     NSObject,
@@ -52,6 +57,7 @@ from AppKit import (
     NSWindowCollectionBehaviorStationary,
     NSWindowStyleMaskBorderless,
 )
+from Foundation import NSString
 
 BORDER = 3  # window edge -> captured region inset (px)
 HANDLE = 9
@@ -70,6 +76,15 @@ BORDER_W = 2.0  # border line width
 # has to accept the mouse. 6/255 (~2.3%) is invisible over video and does not affect OCR.
 FILL_ALPHA = 6.0 / 255.0
 
+# Floating READ toggle button (a small pill next to the frame): click = READ on/off, drag = move.
+TOGGLE_W = 116  # window size (px)
+TOGGLE_H = 38
+TOGGLE_MARGIN = 24  # default gap from the screen's bottom-right corner
+TOGGLE_DRAG_SLOP = 3.0  # px of pointer movement before a press counts as a drag (not a click)
+TOGGLE_MIN_VISIBLE = 16  # px of the button that must stay on some display while dragging
+TOGGLE_ON_RGB = (0.0, 0.90, 0.60)  # green = reading
+TOGGLE_OFF_RGB = (1.0, 0.70, 0.33)  # amber = paused
+
 
 class _FrameWindow(NSWindow):
     def canBecomeKeyWindow(self):
@@ -80,27 +95,55 @@ class _FrameWindow(NSWindow):
 
 
 class _KeepOnTop(NSObject):
-    """Timer target: re-asserts the frame above fullscreen Spaces.
+    """Timer target: re-asserts the overlay windows above fullscreen Spaces.
 
     macOS can leave an auxiliary overlay behind after a fullscreen app exits
-    and re-enters its Space; re-ordering the window to the front every second
-    brings the frame back on top.
+    and re-enters its Space; re-ordering the windows to the front every second
+    brings them back on top. Windows are ordered in list order, so the last
+    one (the READ toggle) stays above the frame.
     """
 
-    def initWithWindow_(self, window):
+    def initWithWindows_(self, windows):
         self = objc.super(_KeepOnTop, self).init()
         if self is None:
             return None
-        self._window = window
+        self._windows = list(windows)
+        return self
+
+    def initWithWindow_(self, window):
+        return self.initWithWindows_([window])
+
+    def tick_(self, timer):
+        for window in self._windows:
+            if window is None:
+                continue
+            try:
+                window.setLevel_(NSScreenSaverWindowLevel)
+                window.orderFrontRegardless()
+            except Exception:
+                pass
+
+
+class _ReadSync(NSObject):
+    """Timer target: keeps the READ button in sync with the gate state.
+
+    The gate can also be changed from outside the button (stdin "read on" /
+    "read off" from the web API or the Tk panel), so poll it a few times a second.
+    """
+
+    def initWithView_(self, view):
+        self = objc.super(_ReadSync, self).init()
+        if self is None:
+            return None
+        self._view = view
         return self
 
     def tick_(self, timer):
-        window = self._window
-        if window is None:
+        view = self._view
+        if view is None:
             return
         try:
-            window.setLevel_(NSScreenSaverWindowLevel)
-            window.orderFrontRegardless()
+            view.sync()
         except Exception:
             pass
 
@@ -139,9 +182,8 @@ class _HoverFade(NSObject):
             pass
 
 
-def _on_some_screen(x, y, w, h):
-    """True when the Cocoa-space rect (x, y, w, h) overlaps any display by a usable margin."""
-    margin = 48
+def _on_some_screen(x, y, w, h, margin=48):
+    """True when the Cocoa-space rect (x, y, w, h) overlaps any display by at least `margin` px."""
     try:
         for screen in NSScreen.screens():
             f = screen.frame()
@@ -153,6 +195,22 @@ def _on_some_screen(x, y, w, h):
         return False
     except Exception:
         return True
+
+
+def _screen_for_rect(x, y, w, h):
+    """Cocoa-space frame (sx, sy, sw, sh) of the screen overlapping the rect most, or None."""
+    best, best_area = None, 0.0
+    try:
+        for screen in NSScreen.screens():
+            f = screen.frame()
+            sx, sy, sw, sh = float(f.origin.x), float(f.origin.y), float(f.size.width), float(f.size.height)
+            ix = min(x + w, sx + sw) - max(x, sx)
+            iy = min(y + h, sy + sh) - max(y, sy)
+            if ix > 0 and iy > 0 and ix * iy > best_area:
+                best, best_area = (sx, sy, sw, sh), ix * iy
+    except Exception:
+        return None
+    return best
 
 
 class WatchFrameView(NSView):
@@ -319,10 +377,167 @@ class WatchFrameView(NSView):
             NSBezierPath.fillRect_(NSMakeRect(cx - size / 2.0, cy - size / 2.0, size, size))
 
 
+class ReadToggleView(NSView):
+    """The floating READ button: click = READ on/off, drag = move it anywhere.
+
+    Drawn as a pill: LED + "READ" + a small switch. Green = reading, amber = paused.
+    The view never fades — it stays visible so READ can always be switched on/off.
+    """
+
+    def initWithFrame_(self, frame):
+        self = objc.super(ReadToggleView, self).initWithFrame_(frame)
+        if self is None:
+            return None
+        self.on = False  # READ state (green when True)
+        self.read_state = None  # callable() -> bool, polled by sync()
+        self.on_toggle = None  # callback() on a click (press + release without dragging)
+        self.on_change = None  # callback() after the button was dragged to a new place
+        self.on_escape = None  # callback() on Esc
+        self.mode = None  # "press" while the mouse is down on the button
+        self.grab = (0.0, 0.0)  # last mouse position in screen coords (Cocoa)
+        self._press = (0.0, 0.0)  # where the press started
+        self._dirty = False  # the button was dragged during this press
+        return self
+
+    # ---- state ------------------------------------------------------------
+    def set_on(self, on):
+        on = bool(on)
+        if on != self.on:
+            self.on = on
+            self.setNeedsDisplay_(True)
+
+    def sync(self):
+        """Update the look from the gate state (the gate can change via stdin too)."""
+        if self.read_state is not None:
+            self.set_on(bool(self.read_state()))
+
+    # ---- mouse / keys -----------------------------------------------------
+    def acceptsFirstResponder(self):
+        return True
+
+    def acceptsFirstMouse_(self, event):
+        return True  # a click works even while another app (e.g. the video player) is active
+
+    def mouseDown_(self, event):
+        screen = self.window().convertPointToScreen_(event.locationInWindow())
+        self.grab = (float(screen.x), float(screen.y))
+        self._press = self.grab
+        self.mode = "press"
+        self._dirty = False
+
+    def mouseDragged_(self, event):
+        if self.mode is None:
+            return
+        screen = self.window().convertPointToScreen_(event.locationInWindow())
+        sx, sy = float(screen.x), float(screen.y)
+        if not self._dirty:
+            # a click toggles READ; only movement past the slop turns the press into a drag
+            if abs(sx - self._press[0]) < TOGGLE_DRAG_SLOP and abs(sy - self._press[1]) < TOGGLE_DRAG_SLOP:
+                return
+            self._dirty = True
+            self.grab = self._press
+            try:
+                NSCursor.closedHandCursor().set()
+            except Exception:
+                pass
+        dx, dy = sx - self.grab[0], sy - self.grab[1]
+        self.grab = (sx, sy)
+        window = self.window()
+        f = window.frame()
+        x0, y0 = float(f.origin.x), float(f.origin.y)
+        w, h = float(f.size.width), float(f.size.height)
+        if _on_some_screen(x0 + dx, y0 + dy, w, h, TOGGLE_MIN_VISIBLE):
+            window.setFrame_display_(NSMakeRect(x0 + dx, y0 + dy, w, h), True)
+
+    def mouseUp_(self, event):
+        mode, dirty = self.mode, self._dirty
+        self.mode = None
+        self._dirty = False
+        if mode is None:
+            return
+        if dirty:
+            try:
+                NSCursor.arrowCursor().set()
+            except Exception:
+                pass
+            if self.on_change is not None:
+                self.on_change()
+        else:
+            if self.on_toggle is not None:
+                self.on_toggle()
+            else:
+                self.set_on(not self.on)
+            self.sync()
+
+    def keyDown_(self, event):
+        if event.keyCode() == 53 and self.on_escape is not None:  # Esc
+            self.on_escape()
+
+    # ---- drawing ----------------------------------------------------------
+    def drawRect_(self, rect):
+        w = float(self.bounds().size.width)
+        h = float(self.bounds().size.height)
+        on = bool(self.on)
+        ar, ag, ab = TOGGLE_ON_RGB if on else TOGGLE_OFF_RGB
+
+        # pill background + coloured border
+        NSColor.colorWithCalibratedRed_green_blue_alpha_(0.07, 0.095, 0.135, 0.94).set()
+        NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            NSMakeRect(0.5, 0.5, w - 1.0, h - 1.0), (h - 1.0) / 2.0, (h - 1.0) / 2.0
+        ).fill()
+        NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 0.85).set()
+        border = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            NSMakeRect(0.75, 0.75, w - 1.5, h - 1.5), (h - 1.5) / 2.0, (h - 1.5) / 2.0
+        )
+        border.setLineWidth_(1.5)
+        border.stroke()
+
+        # LED dot
+        NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 1.0).set()
+        NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(13.0, (h - 8.0) / 2.0, 8.0, 8.0)).fill()
+
+        # "READ" label
+        try:
+            attrs = {
+                NSFontAttributeName: NSFont.boldSystemFontOfSize_(12.0),
+                NSForegroundColorAttributeName: NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 1.0),
+            }
+            label = NSString.stringWithString_("READ")
+            size = label.sizeWithAttributes_(attrs)
+            label.drawAtPoint_withAttributes_(
+                NSMakePoint(27.0, (h - float(size.height)) / 2.0), attrs
+            )
+        except Exception:
+            pass
+
+        # switch: track + knob
+        track_x, track_y, track_w, track_h = w - 12.0 - 34.0, (h - 20.0) / 2.0, 34.0, 20.0
+        if on:
+            NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 0.28).set()
+        else:
+            NSColor.colorWithCalibratedWhite_alpha_(0.32, 0.75).set()
+        NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            NSMakeRect(track_x, track_y, track_w, track_h), track_h / 2.0, track_h / 2.0
+        ).fill()
+        NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 0.7).set()
+        track = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            NSMakeRect(track_x + 0.6, track_y + 0.6, track_w - 1.2, track_h - 1.2), (track_h - 1.2) / 2.0, (track_h - 1.2) / 2.0
+        )
+        track.setLineWidth_(1.2)
+        track.stroke()
+        if on:
+            NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 1.0).set()
+        else:
+            NSColor.colorWithCalibratedWhite_alpha_(0.62, 1.0).set()
+        knob_x = track_x + 2.0 + (14.0 if on else 0.0)
+        NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(knob_x, track_y + 2.0, 16.0, 16.0)).fill()
+
+
 class WatcherFrame:
     """Owns the floating frame window; run() blocks on the AppKit event loop."""
 
-    def __init__(self, monitor: dict, main_height: float, initial: tuple[int, int, int, int] | None = None, on_change=None):
+    def __init__(self, monitor: dict, main_height: float, initial: tuple[int, int, int, int] | None = None, on_change=None,
+                 toggle_pos: tuple[int, int] | None = None, on_toggle=None, read_state=None, on_toggle_move=None):
         self.monitor = monitor
         self.main_height = main_height
         self._lock = threading.Lock()
@@ -334,6 +549,17 @@ class WatcherFrame:
         self._hover = None
         self._hover_timer = None
         self._on_change_cb = on_change
+        # floating READ button: saved top-left position (global top-left px), click callback,
+        # gate-state getter, position-saved callback
+        self._toggle_pos = tuple(int(v) for v in toggle_pos) if toggle_pos is not None else None
+        self._on_toggle_cb = on_toggle
+        self._read_state = read_state
+        self._on_toggle_move_cb = on_toggle_move
+        self._toggle_window = None
+        self._toggle_view = None
+        self._toggle_keeper = None
+        self._sync = None
+        self._sync_timer = None
 
         left, top, width, height = monitor["left"], monitor["top"], monitor["width"], monitor["height"]
         if initial is None:
@@ -402,20 +628,60 @@ class WatcherFrame:
 
         self._window = window
         self._view = view
-        # keep the frame on top across Space / fullscreen transitions
-        keeper = _KeepOnTop.alloc().initWithWindow_(window)
+
+        # ---- floating READ button ----------------------------------------
+        toggle_view = ReadToggleView.alloc().initWithFrame_(NSMakeRect(0, 0, TOGGLE_W, TOGGLE_H))
+        toggle_view.on_toggle = self._on_toggle_click
+        toggle_view.on_change = self._on_toggle_moved
+        toggle_view.on_escape = self.stop
+        toggle_view.read_state = self._read_state
+        if self._read_state is not None:
+            toggle_view.on = bool(self._read_state())
+        tx, ty = self._toggle_origin(win_x, win_y, win_w, win_h)
+        toggle_window = _FrameWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+            NSMakeRect(tx, ty, TOGGLE_W, TOGGLE_H),
+            NSWindowStyleMaskBorderless,
+            NSBackingStoreBuffered,
+            False,
+        )
+        toggle_window.setLevel_(NSScreenSaverWindowLevel)
+        toggle_window.setCollectionBehavior_(
+            NSWindowCollectionBehaviorCanJoinAllSpaces
+            | NSWindowCollectionBehaviorStationary
+            | NSWindowCollectionBehaviorFullScreenAuxiliary
+            | NSWindowCollectionBehaviorIgnoresCycle
+        )
+        toggle_window.setHidesOnDeactivate_(False)
+        toggle_window.setCanHide_(False)
+        toggle_window.setOpaque_(False)
+        toggle_window.setBackgroundColor_(NSColor.clearColor())
+        toggle_window.setHasShadow_(False)
+        toggle_window.setReleasedWhenClosed_(False)
+        toggle_window.setContentView_(toggle_view)
+        toggle_window.orderFrontRegardless()
+        self._toggle_window = toggle_window
+        self._toggle_view = toggle_view
+
+        # keep both windows on top across Space / fullscreen transitions (toggle above the frame)
+        keeper = _KeepOnTop.alloc().initWithWindows_([window, toggle_window])
         self._keeper = keeper
         self._timer = NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(
             0.8, keeper, "tick:", None, True
         )
-        # hover brighten / 3 s idle fade
+        # hover brighten / 3 s idle fade (frame only)
         hover = _HoverFade.alloc().initWithWindow_view_(window, view)
         self._hover = hover
         self._hover_timer = NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(
             0.1, hover, "tick:", None, True
         )
+        # keep the READ button colour in sync with the gate (it can change via stdin too)
+        sync = _ReadSync.alloc().initWithView_(toggle_view)
+        self._sync = sync
+        self._sync_timer = NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(
+            0.12, sync, "tick:", None, True
+        )
         app.run()
-        for timer in (self._timer, self._hover_timer):
+        for timer in (self._timer, self._hover_timer, self._sync_timer):
             if timer is not None:
                 try:
                     timer.invalidate()
@@ -423,7 +689,55 @@ class WatcherFrame:
                     pass
         self._timer = None
         self._hover_timer = None
+        self._sync_timer = None
+        try:
+            toggle_window.orderOut_(None)
+        except Exception:
+            pass
         window.orderOut_(None)
+
+    def _toggle_origin(self, frame_x, frame_y, frame_w, frame_h):
+        """Cocoa bottom-left origin for the READ button: saved place if still on screen,
+        otherwise the bottom-right corner of the screen the frame is on."""
+        if self._toggle_pos is not None:
+            px, ptop = self._toggle_pos
+            cy = self.main_height - (ptop + TOGGLE_H)
+            if _on_some_screen(px, cy, TOGGLE_W, TOGGLE_H, TOGGLE_MIN_VISIBLE):
+                return float(px), float(cy)
+        screen = _screen_for_rect(frame_x, frame_y, frame_w, frame_h)
+        if screen is None:
+            left, top, width, height = self._monitor_rect
+            screen = (float(left), self.main_height - float(top + height), float(width), float(height))
+        sx, sy, sw, sh = screen
+        return sx + sw - TOGGLE_W - TOGGLE_MARGIN, sy + TOGGLE_MARGIN
+
+    def _on_toggle_click(self):
+        if self._on_toggle_cb is not None:
+            try:
+                self._on_toggle_cb()
+            except Exception:
+                pass
+        if self._toggle_view is not None:
+            try:
+                self._toggle_view.sync()
+            except Exception:
+                pass
+
+    def _on_toggle_moved(self):
+        window = self._toggle_window
+        if window is None:
+            return
+        frame = window.frame()
+        x = int(round(float(frame.origin.x)))
+        top = int(round(self.main_height - (float(frame.origin.y) + float(frame.size.height))))
+        with self._lock:
+            self._toggle_pos = (x, top)
+        print(f"  [toggle] READ button moved -> x={x} y={top}", flush=True)
+        if self._on_toggle_move_cb is not None:
+            try:
+                self._on_toggle_move_cb((x, top))
+            except Exception:
+                pass
 
     def _on_changed(self):
         self._refresh_from_window()
@@ -437,18 +751,14 @@ class WatcherFrame:
                 pass
 
     def stop(self) -> None:
-        if self._timer is not None:
-            try:
-                self._timer.invalidate()
-            except Exception:
-                pass
-            self._timer = None
-        if self._hover_timer is not None:
-            try:
-                self._hover_timer.invalidate()
-            except Exception:
-                pass
-            self._hover_timer = None
+        for attr in ("_timer", "_hover_timer", "_sync_timer"):
+            timer = getattr(self, attr)
+            if timer is not None:
+                try:
+                    timer.invalidate()
+                except Exception:
+                    pass
+                setattr(self, attr, None)
         app = self._app
         if app is not None:
             app.stop_(None)

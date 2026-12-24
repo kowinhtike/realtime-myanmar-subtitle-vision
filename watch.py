@@ -172,7 +172,30 @@ class Speaker:
                     pass
 
 
-def _stdin_control(read_gate: threading.Event, stop_event: threading.Event) -> None:
+def _set_read(read_gate: threading.Event, on: bool, lock: threading.Lock | None = None) -> None:
+    """Open/close the read gate; prints the [gate] line once per state change.
+
+    Used by the stdin control (panel: "read on" / "read off") and by the on-screen READ button.
+    """
+    def apply():
+        if on:
+            if not read_gate.is_set():
+                read_gate.set()
+                print("  [gate] reading on\n", flush=True)
+        else:
+            if read_gate.is_set():
+                read_gate.clear()
+                print("  [gate] reading paused\n", flush=True)
+
+    if lock is not None:
+        with lock:
+            apply()
+    else:
+        apply()
+
+
+def _stdin_control(read_gate: threading.Event, stop_event: threading.Event,
+                   lock: threading.Lock | None = None) -> None:
     """Control reading from the panel over stdin: "read on" / "read off" (the READ toggle).
 
     The watcher never reads stdin for anything else, so a line-based protocol is safe. Runs in a
@@ -187,13 +210,9 @@ def _stdin_control(read_gate: threading.Event, stop_event: threading.Event) -> N
                 break
             cmd = raw.strip().lower()
             if cmd == "read on":
-                if not read_gate.is_set():
-                    read_gate.set()
-                    print("  [gate] reading on\n", flush=True)
+                _set_read(read_gate, True, lock)
             elif cmd == "read off":
-                if read_gate.is_set():
-                    read_gate.clear()
-                    print("  [gate] reading paused\n", flush=True)
+                _set_read(read_gate, False, lock)
     except Exception:
         pass
 
@@ -441,8 +460,15 @@ def main(argv: list[str] | None = None) -> int:
     read_gate = threading.Event()  # set = reading on; cleared by --start-paused / "read off"
     if not args.start_paused:
         read_gate.set()
+    gate_lock = threading.Lock()
     if sys.stdin is not None:
-        threading.Thread(target=_stdin_control, args=(read_gate, stop_event), name="stdin-control", daemon=True).start()
+        threading.Thread(target=_stdin_control, args=(read_gate, stop_event, gate_lock),
+                         name="stdin-control", daemon=True).start()
+
+    def _toggle_read():
+        """On-screen READ button click: flip the gate (same effect as stdin "read on"/"read off")."""
+        with gate_lock:
+            _set_read(read_gate, not read_gate.is_set())
 
     if args.frame:
         import watcher_frame
@@ -466,7 +492,16 @@ def main(argv: list[str] | None = None) -> int:
                 if fitted is not None:
                     capture.save_region(fitted)
 
-        watcher = watcher_frame.WatcherFrame(monitor, main_height, initial=initial, on_change=capture.save_region)
+        watcher = watcher_frame.WatcherFrame(
+            monitor,
+            main_height,
+            initial=initial,
+            on_change=capture.save_region,
+            toggle_pos=capture.load_toggle_pos(),
+            on_toggle=_toggle_read,
+            read_state=read_gate.is_set,
+            on_toggle_move=capture.save_toggle_pos,
+        )
         worker = threading.Thread(target=run_loop, args=(args, watcher.current, stop_event, read_gate), daemon=True)
         worker.start()
 
@@ -489,7 +524,11 @@ def main(argv: list[str] | None = None) -> int:
 
         region = watcher.current()
         print(f"watcher frame: x={region[0]} y={region[1]} w={region[2]} h={region[3]}")
-        print("drag inside the rectangle to move it, drag a handle to resize, Esc or Ctrl+C to stop\n", flush=True)
+        print(
+            "drag inside the rectangle to move it, drag a handle to resize, "
+            "click the floating READ button to read/pause (drag it to move), Esc or Ctrl+C to stop\n",
+            flush=True,
+        )
         watcher.run()
         stop_event.set()
         return 0

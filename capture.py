@@ -22,6 +22,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent
 REGION_FILE = ROOT / "region.json"
+TOGGLE_FILE = ROOT / "toggle.json"  # saved position of the floating READ button (x, y top-left)
 DEFAULT_OUT = ROOT / "captures"
 DEFAULT_INTERVAL = 3.0
 
@@ -54,6 +55,23 @@ def load_region() -> tuple[int, int, int, int] | None:
         data = json.loads(REGION_FILE.read_text())
         x, y, w, h = data["region"]
         return int(x), int(y), int(w), int(h)
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def save_toggle_pos(pos: tuple[int, int]) -> None:
+    """Save the floating READ button position (x, y in global top-left screen pixels)."""
+    payload = {"pos": [int(pos[0]), int(pos[1])], "updated": datetime.now().isoformat(timespec="seconds")}
+    TOGGLE_FILE.write_text(json.dumps(payload, indent=2))
+
+
+def load_toggle_pos() -> tuple[int, int] | None:
+    if not TOGGLE_FILE.exists():
+        return None
+    try:
+        data = json.loads(TOGGLE_FILE.read_text())
+        x, y = data["pos"]
+        return int(x), int(y)
     except (ValueError, KeyError, TypeError):
         return None
 

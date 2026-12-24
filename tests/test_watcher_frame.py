@@ -273,5 +273,315 @@ class FrameDragTests(unittest.TestCase):
         self.assertEqual(len(visible_fills), 9)
 
 
+class ReadToggleTests(unittest.TestCase):
+    """Floating READ button: click = READ on/off, drag = move it (not a toggle)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._orig_nsevent = wf.NSEvent
+        cls._orig_nscursor = wf.NSCursor
+        wf.NSEvent = _FakeNSEvent
+        wf.NSCursor = _FakeNSCursor
+        cls.app = NSApplication.sharedApplication()
+        cls.TW, cls.TH = float(wf.TOGGLE_W), float(wf.TOGGLE_H)
+        cls.window = wf._FrameWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+            NSMakeRect(ORIGIN[0], ORIGIN[1], cls.TW, cls.TH), NSWindowStyleMaskBorderless, NSBackingStoreBuffered, False
+        )
+        cls.window.setOpaque_(False)
+        cls.window.setBackgroundColor_(NSColor.clearColor())
+        cls.window.setReleasedWhenClosed_(False)
+        cls.view = wf.ReadToggleView.alloc().initWithFrame_(NSMakeRect(0, 0, cls.TW, cls.TH))
+        cls.window.setContentView_(cls.view)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.window.orderOut_(None)
+        wf.NSEvent = cls._orig_nsevent
+        wf.NSCursor = cls._orig_nscursor
+
+    def setUp(self):
+        self.window.setFrame_display_(NSMakeRect(ORIGIN[0], ORIGIN[1], self.TW, self.TH), False)
+        v = self.view
+        v.on = False
+        v.read_state = None
+        v.on_toggle = None
+        v.on_change = None
+        v.on_escape = None
+        v.mode = None
+        v._dirty = False
+        v.grab = (0.0, 0.0)
+        v._press = (0.0, 0.0)
+        self.toggles = []
+        self.changes = []
+        v.on_toggle = lambda: self.toggles.append(True)
+        v.on_change = lambda: self.changes.append(self.origin())
+        CURSOR["now"] = "arrow"
+
+    def event(self, kind, vx, vy):
+        return NSEvent.mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure_(
+            kind, NSMakePoint(vx, vy), 0, 0.0, self.window.windowNumber(), None, 0, 1, 1.0
+        )
+
+    def click(self, vx=60.0, vy=19.0):
+        self.view.mouseDown_(self.event(NSEventTypeLeftMouseDown, vx, vy))
+        self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
+
+    def drag_by(self, v, start_vx, start_vy, dx, dy, steps=8):
+        v.mouseDown_(self.event(NSEventTypeLeftMouseDown, start_vx, start_vy))
+        f = self.window.frame()
+        sx0 = float(f.origin.x) + start_vx
+        sy0 = float(f.origin.y) + start_vy
+        for i in range(1, steps + 1):
+            f = self.window.frame()
+            lx = (sx0 + dx * i / steps) - float(f.origin.x)
+            ly = (sy0 + dy * i / steps) - float(f.origin.y)
+            ev = NSEvent.mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure_(
+                NSEventTypeLeftMouseDragged, NSMakePoint(lx, ly), 0, 0.0, self.window.windowNumber(), None, 0, 1, 1.0
+            )
+            v.mouseDragged_(ev)
+        v.mouseUp_(self.event(NSEventTypeLeftMouseUp, start_vx, start_vy))
+
+    def origin(self):
+        f = self.window.frame()
+        return (round(float(f.origin.x)), round(float(f.origin.y)))
+
+    def test_click_toggles_without_moving(self):
+        self.click()
+        self.assertEqual(len(self.toggles), 1)
+        self.assertEqual(self.origin(), (100, 300))
+        self.assertEqual(len(self.changes), 0)
+        self.assertIsNone(self.view.mode)
+
+    def test_small_jitter_is_still_a_click(self):
+        v = self.view
+        v.mouseDown_(self.event(NSEventTypeLeftMouseDown, 60, 19))
+        f = self.window.frame()
+        sx0, sy0 = float(f.origin.x) + 60, float(f.origin.y) + 19
+        v.mouseDragged_(NSEvent.mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure_(
+            NSEventTypeLeftMouseDragged, NSMakePoint(sx0 + 2 - float(f.origin.x), sy0 + 2 - float(f.origin.y)),
+            0, 0.0, self.window.windowNumber(), None, 0, 1, 1.0))
+        v.mouseUp_(self.event(NSEventTypeLeftMouseUp, 62, 21))
+        self.assertEqual(len(self.toggles), 1)
+        self.assertEqual(self.origin(), (100, 300))
+        self.assertEqual(len(self.changes), 0)
+
+    def test_drag_moves_button_without_toggling(self):
+        v = self.view
+        self.drag_by(v, 60, 19, 40, 25, steps=1)
+        self.assertEqual(self.origin(), (140, 325))
+        self.assertEqual(len(self.toggles), 0)  # dragging never toggles READ
+        self.assertEqual(len(self.changes), 1)
+        self.assertEqual(CURSOR["now"], "arrow")
+        self.assertIsNone(v.mode)
+
+    def test_drag_without_press_is_ignored(self):
+        v = self.view
+        v.mouseDragged_(self.event(NSEventTypeLeftMouseDragged, 80, 25))
+        v.mouseUp_(self.event(NSEventTypeLeftMouseUp, 80, 25))
+        self.assertEqual(self.origin(), (100, 300))
+        self.assertEqual(len(self.toggles), 0)
+        self.assertEqual(len(self.changes), 0)
+
+    def test_sync_follows_gate_and_click_flips_it(self):
+        import threading
+
+        gate = threading.Event()
+        v = self.view
+        v.read_state = gate.is_set
+        v.on_toggle = lambda: gate.set() if not gate.is_set() else gate.clear()
+        v.sync()
+        self.assertFalse(v.on)  # paused (amber)
+        self.click()
+        self.assertTrue(gate.is_set())
+        self.assertTrue(v.on)  # reading (green)
+        self.click()
+        self.assertFalse(gate.is_set())
+        self.assertFalse(v.on)
+        gate.set()  # changed from outside (stdin "read on"): the poll timer calls sync()
+        v.sync()
+        self.assertTrue(v.on)
+
+    def test_escape_stops_the_watcher(self):
+        escaped = []
+        self.view.on_escape = lambda: escaped.append(True)
+
+        class _Key:
+            def __init__(self, code):
+                self._code = code
+
+            def keyCode(self):
+                return self._code
+
+        self.view.keyDown_(_Key(49))
+        self.assertEqual(escaped, [])
+        self.view.keyDown_(_Key(53))
+        self.assertEqual(escaped, [True])
+
+    def test_draw_off_and_on_colors_and_knob(self):
+        rec = {"colors": [], "paths": [], "texts": []}
+
+        class _C:
+            def __init__(self, rgb, alpha):
+                self.rgb, self.alpha = rgb, alpha
+
+            def set(self):
+                rec["colors"].append((self.rgb, self.alpha))
+
+        class _ColorFactory:
+            @staticmethod
+            def colorWithCalibratedRed_green_blue_alpha_(r, g, b, a):
+                return _C((round(r, 2), round(g, 2), round(b, 2)), a)
+
+            @staticmethod
+            def colorWithCalibratedWhite_alpha_(w, a):
+                return _C(("w", round(w, 2)), a)
+
+        class _Path:
+            def fill(self):
+                rec["paths"].append(("fill",))
+
+            def stroke(self):
+                rec["paths"].append(("stroke",))
+
+            def setLineWidth_(self, width):
+                pass
+
+            @staticmethod
+            def bezierPathWithRoundedRect_xRadius_yRadius_(rect, rx, ry):
+                rec["paths"].append(("rounded", round(float(rect.size.width), 1), round(float(rect.size.height), 1)))
+                return _Path()
+
+            @staticmethod
+            def bezierPathWithOvalInRect_(rect):
+                rec["paths"].append(("oval", round(float(rect.origin.x), 1), round(float(rect.origin.y), 1),
+                                     round(float(rect.size.width), 1)))
+                return _Path()
+
+        class _Font:
+            @staticmethod
+            def boldSystemFontOfSize_(size):
+                return ("font", size)
+
+        class _Size:
+            width, height = 28.0, 14.0
+
+        class _Label:
+            def sizeWithAttributes_(self, attrs):
+                return _Size()
+
+            def drawAtPoint_withAttributes_(self, point, attrs):
+                rec["texts"].append("READ")
+
+        class _NSString:
+            @staticmethod
+            def stringWithString_(s):
+                return _Label()
+
+        orig = (wf.NSColor, wf.NSBezierPath, wf.NSFont, wf.NSString)
+        wf.NSColor, wf.NSBezierPath, wf.NSFont, wf.NSString = _ColorFactory, _Path, _Font, _NSString
+        try:
+            v = self.view
+            v.on = False
+            rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear()
+            v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
+            off = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"])}
+
+            v.on = True
+            rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear()
+            v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
+            on = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"])}
+        finally:
+            wf.NSColor, wf.NSBezierPath, wf.NSFont, wf.NSString = orig
+        self.assertIn(((1.0, 0.7, 0.33), 0.85), off["colors"])  # amber border = paused
+        self.assertIn(((0.0, 0.9, 0.6), 0.85), on["colors"])  # green border = reading
+        self.assertEqual(off["texts"], ["READ"])
+        self.assertEqual(on["texts"], ["READ"])
+        off_ovals = [p for p in off["paths"] if p[0] == "oval"]
+        on_ovals = [p for p in on["paths"] if p[0] == "oval"]
+        self.assertEqual(len(off_ovals), 2)  # LED + switch knob
+        self.assertEqual(len(on_ovals), 2)
+        self.assertEqual(off_ovals[1][1], 72.0)  # knob left when off
+        self.assertEqual(on_ovals[1][1], 86.0)  # knob slid right when on
+
+
+class ToggleOriginTests(unittest.TestCase):
+    """Position of the READ button: saved place if on screen, else bottom-right of the frame's screen."""
+
+    MON = {"left": -373, "top": -1080, "width": 1920, "height": 1080}
+    REGION = (-231, -259, 1546, 220)
+    SCREEN = (-373.0, 956.0, 1920.0, 1080.0)
+
+    def make(self, toggle_pos=None, **kw):
+        return wf.WatcherFrame(self.MON, 956, initial=self.REGION, toggle_pos=toggle_pos, **kw)
+
+    def test_default_is_bottom_right_of_the_frames_screen(self):
+        import unittest.mock
+        w = self.make()
+        with unittest.mock.patch.object(wf, "_screen_for_rect", return_value=self.SCREEN):
+            tx, ty = w._toggle_origin(0.0, 0.0, 10.0, 10.0)
+        self.assertEqual((tx, ty), (1407.0, 980.0))  # sx+sw-W-24, sy+24 (Cocoa bottom-left)
+
+    def test_saved_position_is_restored(self):
+        import unittest.mock
+        w = self.make(toggle_pos=(100, 50))  # global top-left px
+        with unittest.mock.patch.object(wf, "_on_some_screen", return_value=True):
+            tx, ty = w._toggle_origin(0.0, 0.0, 10.0, 10.0)
+        self.assertEqual((tx, ty), (100.0, 868.0))  # 956 - (50 + 38)
+
+    def test_off_screen_saved_position_falls_back(self):
+        import unittest.mock
+        w = self.make(toggle_pos=(99999, 99999))
+        with unittest.mock.patch.object(wf, "_on_some_screen", return_value=False), \
+                unittest.mock.patch.object(wf, "_screen_for_rect", return_value=self.SCREEN):
+            tx, ty = w._toggle_origin(0.0, 0.0, 10.0, 10.0)
+        self.assertEqual((tx, ty), (1407.0, 980.0))
+
+    def test_moved_button_reports_and_saves_global_top_left(self):
+        import contextlib
+        import io
+        saved = []
+
+        class _O:
+            x, y = 1407.0, 980.0
+
+        class _S:
+            width, height = float(wf.TOGGLE_W), float(wf.TOGGLE_H)
+
+        class _F:
+            origin, size = _O(), _S()
+
+        class _Win:
+            def frame(self):
+                return _F()
+
+        w = self.make(on_toggle_move=saved.append)
+        w._toggle_window = _Win()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            w._on_toggle_moved()
+        self.assertEqual(saved, [(1407, -62)])  # 956 - (980 + 38)
+        self.assertEqual(w._toggle_pos, (1407, -62))
+        self.assertIn("[toggle] READ button moved -> x=1407 y=-62", out.getvalue())
+
+
+class TogglePosFileTests(unittest.TestCase):
+    def test_save_and_load_round_trip(self):
+        import tempfile
+        from pathlib import Path
+        import capture
+
+        orig = capture.TOGGLE_FILE
+        with tempfile.TemporaryDirectory() as tmp:
+            capture.TOGGLE_FILE = Path(tmp) / "toggle.json"
+            try:
+                self.assertIsNone(capture.load_toggle_pos())
+                capture.save_toggle_pos((1407, -62))
+                self.assertEqual(capture.load_toggle_pos(), (1407, -62))
+                capture.TOGGLE_FILE.write_text("{not json")
+                self.assertIsNone(capture.load_toggle_pos())
+            finally:
+                capture.TOGGLE_FILE = orig
+
+
 if __name__ == "__main__":
     unittest.main()

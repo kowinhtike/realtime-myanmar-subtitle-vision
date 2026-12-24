@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from text_tank import TextTank  # noqa: E402
-from watch import Speaker, _grace_wait, _stdin_control  # noqa: E402
+from watch import Speaker, _grace_wait, _set_read, _stdin_control  # noqa: E402
 
 
 class FakeTTS:
@@ -166,6 +166,23 @@ class StdinControlTests(unittest.TestCase):
         self.assertFalse(gate.is_set())
         gate, _out = self.run_control(["bogus line"], gate_set=True)  # unknown lines ignored
         self.assertTrue(gate.is_set())
+
+    def test_set_read_is_shared_with_the_on_screen_button(self):
+        # the floating READ button calls _set_read(not gate) directly; it must print the same
+        # [gate] lines once per change (so the panels follow a click on the button)
+        gate = threading.Event()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            _set_read(gate, True)
+            _set_read(gate, True)  # no change -> no second line
+            _set_read(gate, False)
+            _set_read(gate, False)
+        self.assertFalse(gate.is_set())
+        text = out.getvalue()
+        self.assertEqual(text.count("reading on"), 1)
+        self.assertEqual(text.count("reading paused"), 1)
+        self.assertIn("  [gate] reading on", text)
+        self.assertIn("  [gate] reading paused", text)
 
 
 class GraceWaitTests(unittest.TestCase):

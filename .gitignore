@@ -8,6 +8,7 @@ venv/
 # Local runtime state (machine-specific, created at run time)
 radio.json
 region.json
+toggle.json
 *.log
 
 # Local models and third-party builds — see README → "AI models & engines"
