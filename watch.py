@@ -43,6 +43,23 @@ def normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
+# Spoken style right before TTS: the translator often ends sentences with the literary
+# marker "သည်။" (e.g. "ဖြစ်သည်။"), which sounds like reading a book aloud. Rewrite it
+# into the colloquial "ပါတယ်။" ("ဖြစ်ပါတယ်။"); "ပါသည်။" is handled first so it becomes
+# "ပါတယ်။" and not "ပါပါတယ်။".
+_SPOKEN_ENDINGS = (
+    (re.compile(r"ပါသည်\s*။"), "ပါတယ်။"),
+    (re.compile(r"သည်\s*။"), "ပါတယ်။"),
+)
+
+
+def spoken_style(text: str) -> str:
+    """Rewrite literary "သည်။" endings into the spoken "ပါတယ်။" form (applied right before TTS)."""
+    for pattern, replacement in _SPOKEN_ENDINGS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
 def fit_region_to_monitors(region, monitors, margin: int = 48):
     """Keep a saved rectangle if it is usable on some monitor; nudge it fully inside that monitor.
 
@@ -133,6 +150,7 @@ class Speaker:
             return text
         if not spoken:
             return text
+        spoken = spoken_style(spoken)  # spoken Burmese: "သည်။" -> "ပါတယ်။" right before TTS
         if spoken != text.strip():
             # one line for the panel: lines of a 2-line subtitle joined with " / "
             print("  [my] " + " / ".join(line.strip() for line in spoken.splitlines() if line.strip()), flush=True)

@@ -10,7 +10,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from text_tank import TextTank  # noqa: E402
-from watch import Speaker, _grace_wait  # noqa: E402
+from watch import Speaker, _grace_wait, spoken_style  # noqa: E402
 
 
 class FakeTTS:
@@ -88,6 +88,22 @@ class SpeakerTests(unittest.TestCase):
         tank.feed("Thank you for everything.", trusted=True)
         self.assertTrue(done.wait(5))
         self.assertEqual(tts.spoken, ["Thank you for everything."])
+
+    def test_literary_ending_becomes_spoken_before_tts(self):
+        # the translator ends sentences with the literary "သည်။" — TTS must get "ပါတယ်။"
+        def translate(_text):
+            return "ဒါက ကောင်းသည်။ ဒါက မကောင်းပါသည်။"
+
+        tank, tts, _speaker, done, _played = self.make_speaker(translate, expect=1)
+        tank.feed("This is good. This is not good.", trusted=True)
+        self.assertTrue(done.wait(5))
+        self.assertEqual(tts.spoken, ["ဒါက ကောင်းပါတယ်။ ဒါက မကောင်းပါတယ်။"])
+
+    def test_spoken_style_rules(self):
+        self.assertEqual(spoken_style("သူက သွားသည်။"), "သူက သွားပါတယ်။")
+        self.assertEqual(spoken_style("ဖြစ်ပါသည်။"), "ဖြစ်ပါတယ်။")  # not "ဖြစ်ပါပါတယ်။"
+        self.assertEqual(spoken_style("ဘယ်ကိုသွားမှာလဲ။"), "ဘယ်ကိုသွားမှာလဲ။")  # unchanged
+        self.assertEqual(spoken_style("သူက သွားသည်။ ငါက နေသည်။"), "သူက သွားပါတယ်။ ငါက နေပါတယ်။")
 
     def test_three_failures_disable_translator(self):
         calls = {"n": 0}
