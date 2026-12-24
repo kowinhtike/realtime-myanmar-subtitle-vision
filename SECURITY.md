@@ -10,7 +10,7 @@ Please **do not** open a public issue for a security problem.
 
 - Preferred: use GitHub's private vulnerability reporting — go to the **Security** tab of this repository →
   **Report a vulnerability** (this opens a private advisory only the maintainer can see).
-- Or email **kyanpmm@gmail.com** with `RMSV security` in the subject.
+- Or email **iamwinhtike@gmail.com** with `RMSV security` in the subject.
 
 Please include:
 
