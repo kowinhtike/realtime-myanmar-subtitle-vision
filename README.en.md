@@ -17,9 +17,12 @@ English text **once** to Burmese right before TTS, and speaks every line with a 
 (Nara Mini v1, `shoon`). You control it from a **web panel** (`http://127.0.0.1:8765/`) or the **Tk panel**
 ("Subtitle Radio"). Everything runs locally on your Mac — no account, no cloud.
 
-![RMSV in real use — the rectangle sits over the video subtitle and the floating pill (OCR engine · READ · RECT · Latest Subtitle) is on the right](docs/shot-real.jpg)
+| ① YouTube · English subtitle | ② Telegram · Korean drama · မြန်မာ subtitle |
+|---|---|
+| ![RMSV in real use — a YouTube video with English subtitles read by English OCR and spoken in Burmese](docs/shot-real.jpg) | ![RMSV in real use — a Korean drama in Telegram with မြန်မာ subtitles read by မြန်မာ OCR (BurVision) and spoken in Burmese](docs/shot-real-my.jpg) |
+| **English OCR** (Apple Vision) → VoxNexus-MT → Burmese voice | **မြန်မာ OCR** (BurVision) → Burmese voice (no translation needed) |
 
-*Real usage — the rectangle is placed over the subtitle line and READ is switched on from the floating pill on the right. More → [Website (Burmese/English)](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/)*
+*Real usage — left: a YouTube video with English subtitles; right: a Korean drama in Telegram with မြန်မာ subtitles. In both the rectangle sits over the subtitle line and READ is switched on from the floating pill on the right. More → [Website (Burmese/English)](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/)*
 
 ```
 screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech

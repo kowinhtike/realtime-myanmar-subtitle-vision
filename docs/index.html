@@ -118,6 +118,11 @@
   .legend .lg-voice { color: var(--accent); background: rgba(0, 224, 138, 0.10); }
   .real-tag { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; color: var(--accent); background: rgba(0, 224, 138, 0.10); border: 1px solid rgba(0, 224, 138, 0.32); }
   .real-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(0, 224, 138, 0.18); }
+  .hero-cap { position: relative; z-index: 1; margin: 9px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+  .hero-cap b { color: var(--text-2); }
+  .real-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+  .real-grid .cap { flex-direction: column; align-items: flex-start; gap: 2px; }
+  @media (max-width: 860px) { .real-grid { grid-template-columns: 1fr; } }
   @media (max-width: 920px) {
     .hero { grid-template-columns: minmax(0, 1fr); padding: 36px 0 22px; gap: 30px; }
     .hero h1 { font-size: 34px; }
@@ -310,6 +315,7 @@
         <span><i class="lg-pill"></i><span class="my">Pill = READ · RECT · OCR</span><span class="en">Pill = READ · RECT · OCR</span></span>
         <span><i class="lg-voice">♪</i><span class="my">အသံ = မြန်မာ</span><span class="en">Voice = Burmese</span></span>
       </div>
+      <p class="hero-cap"><span class="my">အပေါ်က ပုံ — <b>YouTube video</b> ရဲ့ <b>English subtitle</b> ကို <b>English OCR</b> (Apple Vision) နဲ့ ဖတ်ပြီး VoxNexus-MT နဲ့ မြန်မာလို ဘာသာပြန်ကာ မြန်မာအသံနဲ့ ဖတ်နေတာ။ <b>မြန်မာ subtitle</b> (ဥပမာ Telegram က Korea ဇာတ်လမ်း) ဆိုရင်တော့ <b>မြန်မာ OCR</b> (BurVision) နဲ့ တိုက်ရိုက်ဖတ်တယ် — အောက်က ပုံများမှာ ကြည့်ပါ။</span><span class="en">Above — a <b>YouTube video</b> with <b>English subtitles</b>: <b>English OCR</b> (Apple Vision) reads them, VoxNexus-MT translates to Burmese and the voice speaks Burmese. For <b>မြန်မာ subtitles</b> (e.g. a Korean drama in Telegram) <b>မြန်မာ OCR</b> (BurVision) reads them directly — see the pictures below.</span></p>
     </div>
   </div>
 
@@ -349,9 +355,19 @@
   <section id="shots">
     <div class="wrap">
       <div class="sec-head rv">
-        <div class="sec-kicker">02 · Screenshots</div>
-        <h2><span class="my">App ကို လှမ်းကြည့်ပါ</span><span class="en">A look inside the app</span></h2>
-        <p class="sub"><span class="my">အပေါ်က ပုံက <b>တကယ့်အသုံးပြုနေစဉ်</b> (video subtitle ပေါ် rectangle + ညာဘက်က floating pill)။ အောက်က ပုံတွေကတော့ App window ထဲက control panel, မြန်မာလို Guide နဲ့ About &amp; licences — ပုံကို နှိပ်ရင် ကြီးကြီး ကြည့်နိုင်တယ်။</span><span class="en">The picture above is <b>real usage</b> (the rectangle over the video subtitle, the floating pill on the right). Below: the control panel inside the app window, the Burmese Guide, and About &amp; licences — click an image to open it full size.</span></p>
+        <div class="sec-kicker">02 · Real usage &amp; screenshots</div>
+        <h2><span class="my">တကယ့်အသုံးပြုမှုနဲ့ App ပုံများ</span><span class="en">Real usage &amp; screenshots</span></h2>
+        <p class="sub"><span class="my"><b>တကယ့်အသုံးပြုမှု နှစ်မျိုး</b> — ① YouTube ဗီဒီယိုရဲ့ <b>English subtitle</b> (English OCR → VoxNexus-MT → မြန်မာအသံ) နဲ့ ② Telegram က <b>Korea ဇာတ်လမ်း</b>ရဲ့ <b>မြန်မာ subtitle</b> (မြန်မာ OCR → မြန်မာအသံ)။ ပြီးတော့ App window ထဲက control panel, မြန်မာလို Guide နဲ့ About &amp; licences — ပုံကို နှိပ်ရင် ကြီးကြီး ကြည့်နိုင်တယ်။</span><span class="en">Two kinds of <b>real usage</b> — ① a YouTube video with <b>English subtitles</b> (English OCR → VoxNexus-MT → Burmese voice) and ② a <b>Korean drama in Telegram</b> with <b>မြန်မာ subtitles</b> (မြန်မာ OCR → Burmese voice). Then the control panel inside the app window, the Burmese Guide, and About &amp; licences — click any image to open it full size.</span></p>
+      </div>
+      <div class="real-grid rv">
+        <a class="shot" href="shot-real.jpg" target="_blank" rel="noopener">
+          <img src="shot-real.jpg" alt="Real usage 1 — YouTube video with English subtitle, English OCR engine on" loading="lazy" width="1920" height="1080">
+          <span class="cap"><b><span class="my">① YouTube · English subtitle</span><span class="en">① YouTube · English subtitle</span></b><span><span class="my">English OCR (Apple Vision) → VoxNexus-MT → မြန်မာအသံ</span><span class="en">English OCR (Apple Vision) → VoxNexus-MT → Burmese voice</span></span></span>
+        </a>
+        <a class="shot" href="shot-real-my.jpg" target="_blank" rel="noopener">
+          <img src="shot-real-my.jpg" alt="Real usage 2 — Korean drama in Telegram with Burmese subtitle, မြန်မာ OCR engine on" loading="lazy" width="1920" height="1080">
+          <span class="cap"><b><span class="my">② Telegram · Korea ဇာတ်လမ်း · မြန်မာ subtitle</span><span class="en">② Telegram · Korean drama · မြန်မာ subtitle</span></b><span><span class="my">မြန်မာ OCR (BurVision) → မြန်မာအသံ (ဘာသာပြန်မလို)</span><span class="en">မြန်မာ OCR (BurVision) → Burmese voice (no translation needed)</span></span></span>
+        </a>
       </div>
       <div class="gallery rv">
         <a class="shot" href="shot-panel.jpg" target="_blank" rel="noopener">

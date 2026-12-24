@@ -17,9 +17,12 @@ OCR ဖတ် → Text Tank ထဲ သိမ်း → (English စာတန်�
 ဖတ်ပေးတဲ့ realtime system ပါ။ Control panel ကို **web browser** (http://127.0.0.1:8765/) ဒါမှမဟုတ်
 **Tk panel** ("Subtitle Radio") ကနေ ထိန်းချုပ်နိုင်ပြီး အားလုံး သင့် Mac ပေါ်မှာပဲ run တယ် — account မလို၊ cloud မတင်။
 
-![RMSV ကို တကယ်သုံးနေစဉ် — ဗီဒီယို subtitle ပေါ်မှာ rectangle၊ ညာဘက်မှာ floating pill (OCR engine · READ · RECT · Latest Subtitle)](docs/shot-real.jpg)
+| ① YouTube · English subtitle | ② Telegram · Korea ဇာတ်လမ်း · မြန်မာ subtitle |
+|---|---|
+| ![RMSV ကို တကယ်သုံးနေစဉ် — YouTube video ရဲ့ English subtitle ကို English OCR နဲ့ ဖတ်ပြီး မြန်မာလို ဖတ်နေစဉ်](docs/shot-real.jpg) | ![RMSV ကို တကယ်သုံးနေစဉ် — Telegram က Korea ဇာတ်လမ်းရဲ့ မြန်မာ subtitle ကို မြန်မာ OCR (BurVision) နဲ့ ဖတ်နေစဉ်](docs/shot-real-my.jpg) |
+| **English OCR** (Apple Vision) → VoxNexus-MT → မြန်မာအသံ | **မြန်မာ OCR** (BurVision) → မြန်မာအသံ (ဘာသာပြန်မလို) |
 
-*တကယ့်အသုံးပြုမှု — စာတန်းထိုးနေရာပေါ် rectangle ချထားပြီး ညာဘက်က floating pill နဲ့ READ ကို ON ထားတယ်။ ပိုကြည့်ရန် → [Website (မြန်မာ/English)](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/)*
+*တကယ့်အသုံးပြုမှု — ဘယ်ဘက်က YouTube ဗီဒီယိုရဲ့ English subtitle၊ ညာဘက်က Telegram က Korea ဇာတ်လမ်းရဲ့ မြန်မာ subtitle။ နှစ်ခုလုံးမှာ စာတန်းထိုးနေရာပေါ် rectangle ချထားပြီး ညာဘက်က floating pill နဲ့ READ ကို ON ထားတယ်။ ပိုကြည့်ရန် → [Website (မြန်မာ/English)](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/)*
 
 ```
 screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech

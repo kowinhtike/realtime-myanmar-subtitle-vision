@@ -44,6 +44,10 @@ class LandingPageTests(unittest.TestCase):
         self.assertIn("REAL USAGE", self.html)
         self.assertIn("တကယ်သုံးနေစဉ်", self.html)
         self.assertIn("shot-real.jpg", self.html.split("</head>")[0])  # og:image / twitter:image
+        # second real-usage shot: Korean drama in Telegram with မြန်မာ subtitles (မြန်မာ OCR)
+        self.assertIn("shot-real-my.jpg", self.html)
+        self.assertIn("Telegram", self.html)
+        self.assertIn("Korea", self.html)
 
     def test_guide_and_faq_content(self):
         self.assertGreaterEqual(self.html.count("<details"), 7)  # FAQ entries
@@ -53,7 +57,7 @@ class LandingPageTests(unittest.TestCase):
 
     def test_local_images_exist(self):
         refs = set(re.findall(r'(?:src|href)="([^"#:]+\.(?:png|jpg|jpeg|svg|webp))"', self.html))
-        for shot in ("icon.png", "shot-real.jpg", "shot-panel.jpg", "shot-guide.jpg", "shot-about.jpg"):
+        for shot in ("icon.png", "shot-real.jpg", "shot-real-my.jpg", "shot-panel.jpg", "shot-guide.jpg", "shot-about.jpg"):
             self.assertIn(shot, refs)
         for ref in refs:
             self.assertTrue((DOCS / ref).is_file(), f"missing docs/{ref}")
