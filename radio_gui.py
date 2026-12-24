@@ -101,6 +101,7 @@ class RadioApp:
         self._crashes = 0  # consecutive quick watcher exits (auto-restart guard)
         self._closing = False  # shutdown() already ran
         self._panel_mapped = False  # the Tk window has been visible on a Space at least once
+        self._read_on = False  # READ toggle state of the running watcher (False = paused)
 
         root.title("Subtitle Radio")
         root.configure(bg=BG)
@@ -326,13 +327,26 @@ class RadioApp:
 
         # idle
         row4 = tk.Frame(controls, bg=PANEL)
-        row4.pack(fill="x", padx=12, pady=(2, 10))
+        row4.pack(fill="x", padx=12, pady=(2, 4))
         self.idle_var = tk.BooleanVar(value=bool(self.settings["idle"]))
         tk.Checkbutton(
             row4, text="Slow OCR when no subtitle (10s → 2s)", variable=self.idle_var,
             bg=PANEL, fg=TEXT, selectcolor=PANEL2, activebackground=PANEL, activeforeground=TEXT,
             font=(FONT, 10), highlightthickness=0, bd=0, command=self._on_idle_toggle,
         ).pack(side="left")
+
+        # READ toggle: START shows the frame with reading paused; switch this on when you are
+        # back on your video (no fixed countdown). Off again = pause reading, watcher keeps running.
+        row_read = tk.Frame(controls, bg=PANEL)
+        row_read.pack(fill="x", padx=12, pady=(2, 10))
+        self.read_var = tk.BooleanVar(value=False)
+        self.read_chk = tk.Checkbutton(
+            row_read, text="READ  —  switch on to read the rectangle", variable=self.read_var,
+            bg=PANEL, fg=ACCENT, selectcolor=PANEL2, activebackground=PANEL, activeforeground=TEXT,
+            font=(FONT, 10, "bold"), highlightthickness=0, bd=0, command=self._on_read_toggle,
+            state="disabled",
+        )
+        self.read_chk.pack(side="left")
 
         # start / stop
         self.start_btn = FlatButton(
@@ -411,6 +425,29 @@ class RadioApp:
         self._save()
         self._restart_if_running()
 
+    def _on_read_toggle(self) -> None:
+        self.set_read(bool(self.read_var.get()))
+
+    def set_read(self, on: bool) -> None:
+        """Switch OCR reading on/off in the running watcher (READ toggle)."""
+        on = bool(on)
+        proc = self.proc
+        if proc is None or proc.stdin is None:
+            self.read_var.set(False)
+            return
+        try:
+            proc.stdin.write("read on\n" if on else "read off\n")
+            proc.stdin.flush()
+        except Exception as exc:
+            print(f"[gui] cannot control the watcher: {exc}", flush=True)
+            return
+        self._read_on = on
+        if on:
+            self.state.set_status("ON AIR — listening", "ok")
+        else:
+            self.state.set_status(panel_core.READ_PAUSED_STATUS, "warn")
+        self._set_status(self.state.status_text, *panel_core.TONES[self.state.status_tone])
+
     def _set_ocr(self, value: str) -> None:
         """Switch the OCR engine: 'burmese' (BurVision) or 'english' (Apple Vision, en-US)."""
         if str(self.settings.get("ocr", "burmese")) == value:
@@ -424,14 +461,15 @@ class RadioApp:
         panel_core.save_settings(self.settings, SETTINGS)
 
     # ---- process management -----------------------------------------------
-    def build_args(self, start_delay: float | None = None) -> list[str]:
-        return panel_core.build_args(self.settings, start_delay=start_delay)
+    def build_args(self, start_paused: bool | None = None) -> list[str]:
+        return panel_core.build_args(self.settings, start_paused=start_paused)
 
-    def start(self, start_delay: float | None = None) -> None:
+    def start(self, start_paused: bool = True) -> None:
         if self.proc is not None:
             return
         self._user_stop = False
         self._started_at = time.monotonic()
+        self._read_on = not start_paused
         self.state.reset_for_start()
         self.speak_var.set(self.state.speak)
         self.heard_var.set(self.state.heard)
@@ -444,13 +482,25 @@ class RadioApp:
             self._log_file = open(LOG_PATH, "w", encoding="utf-8")
         except Exception:
             self._log_file = None
-        self.proc = subprocess.Popen(
-            self.build_args(start_delay=start_delay), cwd=str(ROOT),
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, bufsize=1, encoding="utf-8", errors="replace",
-        )
+        try:
+            self.proc = subprocess.Popen(
+                self.build_args(start_paused=start_paused), cwd=str(ROOT),
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, bufsize=1, encoding="utf-8", errors="replace",
+            )
+        except Exception as exc:
+            self.proc = None
+            self._read_on = False
+            self._set_status(f"FAILED TO START — {exc}", DANGER, DANGER)
+            return
         self.reader = threading.Thread(target=self._read_loop, args=(self.proc,), daemon=True)
         self.reader.start()
+        try:
+            self.read_var.set(self._read_on)
+            self.read_chk.config(state="normal")
+        except Exception:
+            pass
         self.start_btn.config(text="■   STOP")
         self.start_btn.set_style(DANGER, "#1a0508")
 
@@ -468,6 +518,17 @@ class RadioApp:
                         proc.kill()
             except Exception:
                 pass
+            try:
+                if proc.stdin is not None:
+                    proc.stdin.close()
+            except Exception:
+                pass
+        self._read_on = False
+        try:
+            self.read_var.set(False)
+            self.read_chk.config(state="disabled")
+        except Exception:
+            pass
         if self._log_file is not None:
             try:
                 self._log_file.close()
@@ -491,9 +552,10 @@ class RadioApp:
     def _restart_if_running(self) -> None:
         if self.proc is None:
             return
+        was_reading = self._read_on
         self.stop(wait=True)
-        # a settings change must resume reading at once (no START grace period again)
-        self.root.after(350, lambda: self.start(start_delay=0))
+        # a settings change keeps the READ state (no START countdown / pause reset)
+        self.root.after(350, lambda: self.start(start_paused=not was_reading))
 
     def toggle(self) -> None:
         if self.proc is None:
@@ -519,7 +581,7 @@ class RadioApp:
     def _restart_after_crash(self) -> None:
         """Auto-restart the watcher after an unexpected exit (unless the user stopped it)."""
         if self.proc is None and not self._user_stop:
-            self.start(start_delay=0)
+            self.start(start_paused=not self._read_on)
 
     # ---- log parsing ------------------------------------------------------
     def _poll(self) -> None:
@@ -533,6 +595,12 @@ class RadioApp:
                     if self.proc is not None and self.proc is proc:
                         ran = time.monotonic() - self._started_at
                         self.proc = None
+                        self._read_on = False
+                        try:
+                            self.read_var.set(False)
+                            self.read_chk.config(state="disabled")
+                        except Exception:
+                            pass
                         self.start_btn.config(text="▶   START LISTENING")
                         self.start_btn.set_style(ACCENT, "#04150e")
                         if ran >= 20.0:
@@ -560,6 +628,12 @@ class RadioApp:
     def _handle_line(self, line: str) -> None:
         """Parse one watcher stdout line with the shared PanelState and mirror it to the widgets."""
         changed = self.state.feed(line)
+        if line.strip().startswith("[gate]"):
+            self._read_on = self.state.reading
+            try:
+                self.read_var.set(self._read_on)
+            except Exception:
+                pass
         if not changed:
             return
         if "status" in changed:

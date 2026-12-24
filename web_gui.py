@@ -86,6 +86,7 @@ class WebPanel:
         self._started_at = 0.0
         self._crashes = 0  # consecutive quick watcher exits (auto-restart guard)
         self._closing = False
+        self._read_on = False  # READ toggle state of the running watcher (False = paused)
         self._log: deque[str] = deque(maxlen=LOG_KEEP)
         self._log_rev = 0
         self._restart_timer: threading.Timer | None = None
@@ -93,19 +94,20 @@ class WebPanel:
             self.start()
 
     # ---- process management -----------------------------------------------
-    def build_args(self, start_delay: float | None = None) -> list[str]:
-        return panel_core.build_args(self.settings, start_delay=start_delay)
+    def build_args(self, start_paused: bool | None = None) -> list[str]:
+        return panel_core.build_args(self.settings, start_paused=start_paused)
 
     def start(self) -> None:
         with self._life:
-            self._start_locked()
+            self._start_locked(start_paused=True)  # START press -> frame on screen, reading paused
 
-    def _start_locked(self, start_delay: float | None = None) -> None:
+    def _start_locked(self, start_paused: bool = True) -> None:
         with self._lock:
             if self.proc is not None or self._closing:
                 return
             self._user_stop = False
             self._started_at = time.monotonic()
+            self._read_on = not start_paused
             self.state.reset_for_start()
             self._log.clear()
             self._log_rev += 1
@@ -115,7 +117,8 @@ class WebPanel:
                 self._log_file = None
             try:
                 self.proc = subprocess.Popen(
-                    self.build_args(start_delay=start_delay), cwd=str(ROOT),
+                    self.build_args(start_paused=start_paused), cwd=str(ROOT),
+                    stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                     text=True, bufsize=1, encoding="utf-8", errors="replace",
                 )
@@ -165,9 +168,15 @@ class WebPanel:
                     proc.stdout.close()
             except Exception:
                 pass
+            try:
+                if proc.stdin is not None:
+                    proc.stdin.close()
+            except Exception:
+                pass
         with self._lock:
             self._close_log()
             self.state.reset_for_stop()
+            self._read_on = False
 
     def toggle(self) -> None:
         with self._life:
@@ -176,7 +185,26 @@ class WebPanel:
             if running:
                 self._stop_locked()
             else:
-                self._start_locked()
+                self._start_locked(start_paused=True)
+
+    def set_read(self, on: bool) -> None:
+        """Switch OCR reading on/off in the running watcher (the READ toggle / POST /api/read)."""
+        on = bool(on)
+        with self._life:
+            with self._lock:
+                proc = self.proc
+                if proc is None or proc.stdin is None:
+                    raise RuntimeError("watcher is not running")
+                try:
+                    proc.stdin.write("read on\n" if on else "read off\n")
+                    proc.stdin.flush()
+                except Exception as exc:
+                    raise RuntimeError(f"cannot control the watcher: {exc}") from exc
+                self._read_on = on
+                if on:
+                    self.state.set_status("ON AIR — listening", "ok")
+                else:
+                    self.state.set_status(panel_core.READ_PAUSED_STATUS, "warn")
 
     def _close_log(self) -> None:
         if self._log_file is not None:
@@ -189,26 +217,28 @@ class WebPanel:
     def _restart_if_running(self) -> None:
         """Settings changed: stop the watcher and start it again with the new arguments.
 
-        No start grace period here (start_delay=0): the user is already watching, a settings tweak
-        must resume reading at once instead of waiting another 10 s.
+        Settings changed: stop the watcher and start it again with the new arguments, keeping
+        the READ state (reading on stays on, paused stays paused).
         """
         with self._life:
             with self._lock:
                 running = self.proc is not None
+                was_reading = self._read_on
             if not running:
                 return
             self._stop_locked(wait=True)
             if self._closing:
                 return
-            self._start_locked(start_delay=0)
+            self._start_locked(start_paused=not was_reading)
 
     def _restart_after_crash(self) -> None:
         with self._life:
             with self._lock:
                 self._restart_timer = None
                 do_start = self.proc is None and not self._user_stop and not self._closing
+                was_reading = self._read_on
             if do_start:
-                self._start_locked(start_delay=0)
+                self._start_locked(start_paused=not was_reading)
 
     def _read_loop(self, proc: subprocess.Popen) -> None:
         try:
@@ -225,6 +255,8 @@ class WebPanel:
                     self._log.append(line)
                     self._log_rev += 1
                     self.state.feed(line)
+                    if line.strip().startswith("[gate]"):
+                        self._read_on = self.state.reading
         except Exception:
             pass
         finally:
@@ -241,6 +273,12 @@ class WebPanel:
                 return  # stopped by the user: stop() already reset the UI state
             ran = time.monotonic() - self._started_at
             self.proc = None
+            self._read_on = False
+            try:
+                if proc.stdin is not None:
+                    proc.stdin.close()
+            except Exception:
+                pass
             self._close_log()
             if ran >= 20.0:
                 self._crashes = 0  # it ran fine for a while: not a crash loop
@@ -313,6 +351,7 @@ class WebPanel:
             st = self.state
             return {
                 "running": self.proc is not None,
+                "read": bool(self._read_on),
                 "status": st.status_text,
                 "tone": st.status_tone,
                 "heard": st.heard,
@@ -405,6 +444,17 @@ class Handler(BaseHTTPRequestHandler):
             self._json(self.panel.snapshot())
         elif path == "/api/toggle":
             self.panel.toggle()
+            self._json(self.panel.snapshot())
+        elif path == "/api/read":
+            on = data.get("on")
+            if not isinstance(on, bool):
+                self._json({"error": "on must be true or false", **self.panel.snapshot()}, 400)
+                return
+            try:
+                self.panel.set_read(on)
+            except RuntimeError as exc:
+                self._json({"error": str(exc), **self.panel.snapshot()}, 409)
+                return
             self._json(self.panel.snapshot())
         elif path == "/api/settings":
             try:

@@ -172,6 +172,32 @@ class Speaker:
                     pass
 
 
+def _stdin_control(read_gate: threading.Event, stop_event: threading.Event) -> None:
+    """Control reading from the panel over stdin: "read on" / "read off" (the READ toggle).
+
+    The watcher never reads stdin for anything else, so a line-based protocol is safe. Runs in a
+    daemon thread; on EOF (panel gone / stdin closed) it simply ends and the gate keeps its state.
+    """
+    stream = sys.stdin
+    if stream is None:
+        return
+    try:
+        for raw in stream:
+            if stop_event.is_set():
+                break
+            cmd = raw.strip().lower()
+            if cmd == "read on":
+                if not read_gate.is_set():
+                    read_gate.set()
+                    print("  [gate] reading on\n", flush=True)
+            elif cmd == "read off":
+                if read_gate.is_set():
+                    read_gate.clear()
+                    print("  [gate] reading paused\n", flush=True)
+    except Exception:
+        pass
+
+
 def _grace_wait(seconds: float, started_at: float, stop_event: threading.Event) -> bool:
     """Wait until `seconds` have passed since the watcher started (time to switch back to the video).
 
@@ -195,8 +221,8 @@ def _grace_wait(seconds: float, started_at: float, stop_event: threading.Event) 
     return True
 
 
-def run_loop(args, get_region, stop_event: threading.Event) -> None:
-    started_at = time.monotonic()  # the grace period (--start-delay) is measured from here
+def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading.Event | None = None) -> None:
+    started_at = time.monotonic()  # the legacy grace period (--start-delay) is measured from here
     with capture.new_session() as sct:
         burmese_engine = None
         if args.engine == "burmese":
@@ -249,12 +275,15 @@ def run_loop(args, get_region, stop_event: threading.Event) -> None:
             else:
                 print(f"translate: OFF ({translate_error})\n", flush=True)
 
-        # Grace period after START: the frame is already on screen, but OCR (and therefore any
-        # speech) only begins after --start-delay seconds so the user can switch to their video.
+        # Legacy grace period (--start-delay): wait before the first OCR read. The control panels
+        # no longer use it — they start the watcher paused (--start-paused) and the READ toggle
+        # opens the read gate below.
         if args.start_delay > 0 and not _grace_wait(args.start_delay, started_at, stop_event):
             if translator is not None:
                 translator.close()
             return
+        if read_gate is not None and not read_gate.is_set():
+            print("  [gate] reading paused\n", flush=True)
 
         last_key: str | None = None
         last_tank_key = None  # last printed [tank] snapshot (for the control panel's tank list)
@@ -266,6 +295,18 @@ def run_loop(args, get_region, stop_event: threading.Event) -> None:
             if os.getppid() == 1:  # parent (control panel) is gone: never linger as an orphan
                 stop_event.set()
                 break
+            if read_gate is not None and not read_gate.is_set():
+                # READ toggle is off: wait here without capturing/OCRing until it is switched on
+                while not stop_event.is_set() and not read_gate.is_set():
+                    if os.getppid() == 1:
+                        stop_event.set()
+                        break
+                    read_gate.wait(0.1)
+                if stop_event.is_set():
+                    break
+                last_new = time.monotonic()
+                slow = False
+                next_t = time.monotonic()
             x, y, w, h = get_region()
             rect = {"left": x, "top": y, "width": w, "height": h}
 
@@ -378,8 +419,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tail-frames", type=int, default=10,
                         help="frames a still-typing line must stay unchanged before it is read (default 10)")
     parser.add_argument("--start-delay", type=float, default=0.0,
-                        help="seconds to wait after startup before the first OCR read (the frame is shown at "
-                             "once; time to switch back to the video; default 0 = read immediately)")
+                        help="legacy: seconds to wait after startup before the first OCR read (the frame is "
+                             "shown at once; the control panels use --start-paused instead; default 0)")
+    parser.add_argument("--start-paused", action="store_true",
+                        help="start with reading paused: the frame is shown at once, OCR waits until the "
+                             "panel sends 'read on' on stdin (READ toggle)")
     parser.add_argument("--show-all", action="store_true", help="print every frame, not only when text changes")
     parser.add_argument("--count", type=int, default=0, help="stop after N frames, 0 = until Ctrl+C")
     args = parser.parse_args(argv)
@@ -394,6 +438,11 @@ def main(argv: list[str] | None = None) -> int:
         args.idle_interval = args.interval
 
     stop_event = threading.Event()
+    read_gate = threading.Event()  # set = reading on; cleared by --start-paused / "read off"
+    if not args.start_paused:
+        read_gate.set()
+    if sys.stdin is not None:
+        threading.Thread(target=_stdin_control, args=(read_gate, stop_event), name="stdin-control", daemon=True).start()
 
     if args.frame:
         import watcher_frame
@@ -418,7 +467,7 @@ def main(argv: list[str] | None = None) -> int:
                     capture.save_region(fitted)
 
         watcher = watcher_frame.WatcherFrame(monitor, main_height, initial=initial, on_change=capture.save_region)
-        worker = threading.Thread(target=run_loop, args=(args, watcher.current, stop_event), daemon=True)
+        worker = threading.Thread(target=run_loop, args=(args, watcher.current, stop_event, read_gate), daemon=True)
         worker.start()
 
         def _stop(*_args):
@@ -469,7 +518,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 return 2
 
-    run_loop(args, lambda: region, stop_event)
+    run_loop(args, lambda: region, stop_event, read_gate)
     return 0
 
 

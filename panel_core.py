@@ -22,10 +22,11 @@ WATCH = ROOT / "watch.py"
 
 DEFAULTS = {"speed": 1.4, "fps": 3, "idle": True, "ocr": "burmese", "translate": True}
 
-# Seconds between pressing START and the first OCR read. The watcher shows the frame at once
-# but only starts reading after this grace period, so the user has time to switch back to the
-# video they want subtitles from. Settings changes / crash restarts do NOT wait again.
-START_DELAY = 10.0
+# START press: the watcher shows the frame at once but starts PAUSED (--start-paused); OCR only
+# begins when the user switches the READ toggle on (stdin "read on" -> watcher), so there is no
+# fixed countdown. Settings changes / crash restarts keep the current READ state (start_paused=False
+# when it was reading, True when it was paused).
+READ_PAUSED_STATUS = "PAUSED — READ is off"
 
 # status tones -> (text colour, dot colour) used by the Tk panel; the web panel maps
 # the same tones to its CSS variables.
@@ -63,12 +64,12 @@ def save_settings(settings: dict, settings_path: Path | str) -> bool:
 
 
 def build_args(settings: dict, python: str | None = None, watch: Path | str | None = None,
-               start_delay: float | None = None) -> list[str]:
+               start_paused: bool | None = None) -> list[str]:
     """Build the watch.py argv for the given radio.json settings.
 
-    start_delay: seconds before the first OCR read. None (default) = panel_core.START_DELAY
-    (the grace period after a START press); 0 = read immediately (restart on a settings change
-    or after a crash must not make the user wait again).
+    start_paused: True (default) = a START press launches the watcher paused (--start-paused):
+    the frame appears at once, OCR waits until the READ toggle is switched on. False = read
+    immediately (restart on a settings change / after a crash keeps the READ state).
     """
     s = settings
     interval = 1.0 / float(s["fps"])
@@ -89,10 +90,10 @@ def build_args(settings: dict, python: str | None = None, watch: Path | str | No
         args += ["--idle-after", "10", "--idle-interval", "2"]
     else:
         args += ["--idle-interval", "0"]
-    if start_delay is None:
-        start_delay = START_DELAY
-    if start_delay > 0:
-        args += ["--start-delay", f"{float(start_delay):g}"]
+    if start_paused is None:
+        start_paused = True
+    if start_paused:
+        args += ["--start-paused"]
     return args
 
 
@@ -107,6 +108,7 @@ class PanelState:
         self.speak = "—"
         self.hint = ""
         self.tank_state: dict = {}
+        self.reading = False  # READ toggle state reported by the watcher ([gate] lines)
         self._heard_parts: list[str] = []
         self._heard_open = False
 
@@ -123,6 +125,7 @@ class PanelState:
         self._heard_parts = []
         self._heard_open = False
         self.tank_state = {}
+        self.reading = False
         self.set_status("STARTING…", "warn")
 
     def reset_for_stop(self) -> None:
@@ -134,6 +137,7 @@ class PanelState:
         self._heard_parts = []
         self._heard_open = False
         self.tank_state = {}
+        self.reading = False
         self.set_status("OFF AIR", "muted")
 
     def feed(self, line: str) -> set[str]:
@@ -178,7 +182,7 @@ class PanelState:
             self.set_status("ON AIR — listening", "ok")
             changed.add("status")
         elif "[delay]" in s:
-            # start grace period: "  [delay] 9 s until reading starts" ... "  [delay] reading now"
+            # legacy countdown (--start-delay): "  [delay] 9 s until reading starts" ... "reading now"
             m = re.search(r"\[delay\]\s*(\d+)\s*s until", s)
             if m:
                 self.set_status(f"WAITING {m.group(1)} s — switch to your video", "warn")
@@ -186,6 +190,15 @@ class PanelState:
             elif "reading now" in s:
                 self.set_status("ON AIR — listening", "ok")
                 changed.add("status")
+        elif "[gate]" in s:
+            # READ toggle: "  [gate] reading paused" / "  [gate] reading on"
+            if "paused" in s:
+                self.reading = False
+                self.set_status(READ_PAUSED_STATUS, "warn")
+            elif "reading on" in s:
+                self.reading = True
+                self.set_status("ON AIR — listening", "ok")
+            changed.add("status")
         elif s.startswith("[tank]"):
             try:
                 self.tank_state = json.loads(s[len("[tank]"):].strip())

@@ -22,7 +22,15 @@ import panel_core  # noqa: E402
 import web_gui  # noqa: E402
 
 FAKE_WATCHER = r'''
-import sys, time
+import sys, threading, time
+def control():
+    for raw in sys.stdin:
+        cmd = raw.strip().lower()
+        if cmd == "read on":
+            print("  [gate] reading on", flush=True)
+        elif cmd == "read off":
+            print("  [gate] reading paused", flush=True)
+threading.Thread(target=control, daemon=True).start()
 print("watching: x=1 y=2 w=300 h=100  |  interval: 0.250s  |  engine: vision", flush=True)
 print("translate: English -> Burmese at TTS with VoxNexus-MT (fake)", flush=True)
 print("[12:00:00] Hello there", flush=True)
@@ -72,26 +80,53 @@ class PanelControllerTests(_PanelCase):
         self.assertEqual(args[args.index("--speed") + 1], "1.30")
         self.assertEqual(args[args.index("--interval") + 1], "0.250")
         self.assertEqual(args[args.index("--tail-frames") + 1], "24")
-        # START grace period: reading begins 10 s after the Start press
-        self.assertEqual(args[args.index("--start-delay") + 1], "10")
-        self.assertEqual(panel_core.START_DELAY, 10.0)
-        self.assertNotIn("--start-delay", panel_core.build_args(self.panel.settings, start_delay=0))
+        # START press: the watcher starts paused; READ toggle switches reading on (no countdown)
+        self.assertIn("--start-paused", args)
+        self.assertNotIn("--start-delay", args)
+        self.assertNotIn("--start-paused", panel_core.build_args(self.panel.settings, start_paused=False))
 
-    def test_start_press_has_grace_period_but_restarts_do_not(self):
+    def test_start_press_is_paused_and_restarts_keep_read_state(self):
         seen = []
 
-        def fake_args(start_delay=None):
-            seen.append(start_delay)
+        def fake_args(start_paused=None):
+            seen.append(start_paused)
             return [sys.executable, "-u", str(self.fake_watch)]
 
         self.panel.build_args = fake_args
-        self.panel.start()  # like pressing Start in the web GUI -> default grace period
+        self.panel.start()  # like pressing Start in the web GUI -> paused until READ is on
         self.assertTrue(wait_for(lambda: self.panel.proc is not None))
-        self.panel.update_settings({"fps": 2})  # restart on a settings change -> no extra wait
+        self.assertFalse(self.panel.snapshot()["read"])
+        self.panel.set_read(True)  # switch READ on
+        self.assertTrue(wait_for(lambda: self.panel.snapshot()["read"]))
+        self.panel.update_settings({"fps": 2})  # restart on a settings change -> keeps reading on
         self.assertTrue(wait_for(lambda: len(seen) >= 2))
         self.panel.stop()
-        self.assertIsNone(seen[0])  # None -> panel_core.START_DELAY (10 s)
-        self.assertEqual(seen[1], 0)
+        self.assertIs(seen[0], True)  # True -> --start-paused
+        self.assertIs(seen[1], False)  # was reading -> restart reads immediately
+        self.assertFalse(self.panel.snapshot()["read"])
+
+    def test_read_toggle_pauses_and_resumes_reading(self):
+        self.panel.build_args = lambda *a, **k: [sys.executable, "-u", str(self.fake_watch)]
+        self.panel.start()
+        self.assertTrue(wait_for(lambda: self.panel.proc is not None))
+        self.assertFalse(self.panel.snapshot()["read"])
+
+        self.panel.set_read(True)
+        snap = wait_for(lambda: (lambda s: s if s["read"] and
+                                 any("[gate] reading on" in line for line in s["log"]) else None)(
+            self.panel.snapshot()))
+        self.assertIsNotNone(snap, "gate reading on was not parsed")
+        self.assertTrue(snap["status"].startswith("ON AIR"))
+
+        self.panel.set_read(False)
+        snap = wait_for(lambda: (lambda s: s if not s["read"] and
+                                 any("[gate] reading paused" in line for line in s["log"]) else None)(
+            self.panel.snapshot()))
+        self.assertEqual(snap["status"], "PAUSED — READ is off")
+
+        self.panel.stop()
+        with self.assertRaises(RuntimeError):
+            self.panel.set_read(True)  # not running any more
 
     def test_start_feeds_state_from_watcher_stdout_and_stop_resets(self):
         self.panel.build_args = lambda *a, **k: [sys.executable, "-u", str(self.fake_watch)]
@@ -222,6 +257,8 @@ class HttpApiTests(_PanelCase):
         html = raw.decode("utf-8")
         self.assertIn("Subtitle Radio", html)
         self.assertIn("api/state", html)
+        self.assertIn("readPop", html)  # floating READ toggle
+        self.assertIn("api/read", html)
         self.assertNotIn("Read as", html)  # READ AS is fixed to Burmese and hidden from the UI
         self.assertNotIn("trSeg", html)
 
@@ -267,6 +304,34 @@ class HttpApiTests(_PanelCase):
         self.assertEqual(code, 403)
         self.assertFalse(self.panel.snapshot()["running"])
 
+    def test_read_endpoint(self):
+        # not running -> 409
+        code, body = self._json("/api/read", "POST", {"on": True})
+        self.assertEqual(code, 409)
+        self.assertIn("error", body)
+
+        code, st = self._json("/api/start", "POST", {})
+        self.assertEqual(code, 200)
+        self.assertFalse(st["read"])  # Start press -> paused
+
+        code, body = self._json("/api/read", "POST", {"on": "yes"})
+        self.assertEqual(code, 400)
+        self.assertIn("error", body)
+        code, body = self._json("/api/read", "POST", {})
+        self.assertEqual(code, 400)
+
+        code, st = self._json("/api/read", "POST", {"on": True})
+        self.assertEqual(code, 200)
+        self.assertTrue(st["read"])
+        self.assertTrue(wait_for(lambda: self.panel.snapshot()["read"] and
+                                 self.panel.snapshot()["status"] == "ON AIR — listening"))
+
+        code, st = self._json("/api/read", "POST", {"on": False})
+        self.assertEqual(code, 200)
+        self.assertFalse(st["read"])
+        self.assertTrue(wait_for(lambda: not self.panel.snapshot()["read"]))
+        self.assertEqual(self.panel.snapshot()["status"], "PAUSED — READ is off")
+
     def test_unknown_route_is_404(self):
         code, _ctype, _raw = self._request("/api/nope")
         self.assertEqual(code, 404)
@@ -292,6 +357,28 @@ class PanelStateResetTests(unittest.TestCase):
         self.assertEqual(st.status_tone, "warn")
         self.assertEqual(st.speak, "—")
         self.assertEqual(st.heard, "—")
+
+    def test_gate_paused_and_reading_on_status(self):
+        st = panel_core.PanelState()
+        st.reset_for_start()
+        st.feed("watching: x=1 y=2 w=300 h=100  |  interval: 0.250s  |  engine: vision")
+        self.assertEqual(st.status_text, "ON AIR — listening")
+        self.assertEqual(st.hint, "x=1 y=2 w=300 h=100")
+        st.feed("  [gate] reading paused")
+        self.assertEqual(st.status_text, "PAUSED — READ is off")
+        self.assertEqual(st.status_tone, "warn")
+        self.assertFalse(st.reading)
+        self.assertEqual(st.hint, "x=1 y=2 w=300 h=100")  # frame rect stays visible
+        st.feed("  [gate] reading on")
+        self.assertEqual(st.status_text, "ON AIR — listening")
+        self.assertEqual(st.status_tone, "ok")
+        self.assertTrue(st.reading)
+        st.reset_for_stop()
+        self.assertFalse(st.reading)
+        # a gate line must not be mistaken for OCR text or a continuation of an OCR block
+        st.feed("[12:00:00] Hello there")
+        st.feed("  [gate] reading paused")
+        self.assertEqual(st.heard, "Hello there")
 
     def test_start_grace_period_countdown_status(self):
         st = panel_core.PanelState()

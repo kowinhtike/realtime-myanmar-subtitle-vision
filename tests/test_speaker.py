@@ -1,4 +1,6 @@
 """Speaker tests: the tank holds OCR text, translation happens once per line right before TTS."""
+import contextlib
+import io
 import sys
 import threading
 import time
@@ -11,7 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from text_tank import TextTank  # noqa: E402
-from watch import Speaker, _grace_wait  # noqa: E402
+from watch import Speaker, _grace_wait, _stdin_control  # noqa: E402
 
 
 class FakeTTS:
@@ -121,6 +123,49 @@ class SpeakerTests(unittest.TestCase):
         self.assertEqual(tts.spoken, ["Run!", "Wait for me!", "Don't move."])
         self.assertIsNone(speaker._translate)
         self.assertEqual(calls["n"], 3)
+
+
+class StdinControlTests(unittest.TestCase):
+    """READ toggle: the panel writes 'read on' / 'read off' to the watcher's stdin."""
+
+    def run_control(self, lines, gate_set):
+        gate = threading.Event()
+        if gate_set:
+            gate.set()
+        stop = threading.Event()
+        old = sys.stdin
+        sys.stdin = io.StringIO("".join(line + "\n" for line in lines))
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                _stdin_control(gate, stop)
+        finally:
+            sys.stdin = old
+        return gate, out.getvalue()
+
+    def test_read_off_pauses_and_read_on_resumes(self):
+        gate, out = self.run_control(["read off"], gate_set=True)
+        self.assertFalse(gate.is_set())
+        self.assertIn("[gate] reading paused", out)
+        gate, out = self.run_control(["read on"], gate_set=False)
+        self.assertTrue(gate.is_set())
+        self.assertIn("[gate] reading on", out)
+
+    def test_repeated_command_prints_once(self):
+        gate, out = self.run_control(["read off", "read off", "read off"], gate_set=True)
+        self.assertFalse(gate.is_set())
+        self.assertEqual(out.count("reading paused"), 1)
+        gate, out = self.run_control(["read on", "read on"], gate_set=False)
+        self.assertTrue(gate.is_set())
+        self.assertEqual(out.count("reading on"), 1)
+
+    def test_last_command_wins_and_eof_keeps_state(self):
+        gate, _out = self.run_control(["read off", "read on", "read off", "read on"], gate_set=True)
+        self.assertTrue(gate.is_set())
+        gate, _out = self.run_control([], gate_set=False)  # EOF: paused stays paused
+        self.assertFalse(gate.is_set())
+        gate, _out = self.run_control(["bogus line"], gate_set=True)  # unknown lines ignored
+        self.assertTrue(gate.is_set())
 
 
 class GraceWaitTests(unittest.TestCase):

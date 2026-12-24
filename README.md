@@ -2,7 +2,7 @@
 
 **မျက်နှာပြင်ပေါ်က စာတန်း (subtitle) တွေကို မြန်မာအသံနဲ့ အချိန်နဲ့တပြေးညီ ဖတ်ပေးတဲ့ macOS app**
 
-![Tests: 75 passed](https://img.shields.io/badge/tests-75%20passed-brightgreen.svg)
+![Tests: 91 passed](https://img.shields.io/badge/tests-91%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -30,14 +30,14 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 | [ဘာကြောင့် ထူးခြားလဲ](#-ဘာကြောင့်-ထူးခြားလဲ-highlights) | feature ၈ ချက် |
 | [လိုအပ်ချက်များ](#-လိုအပ်ချက်များ-requirements) | macOS, Python, disk, permission |
 | [တစ်ချက်တည်း Run](#-တစ်ချက်တည်း-run-quick-start) | install → models → run |
-| [အသုံးပြုနည်း](#-အသုံးပြုနည်း-usage) | frame, web panel, OCR engine, grace period |
+| [အသုံးပြုနည်း](#-အသုံးပြုနည်း-usage) | frame, web panel, OCR engine, READ toggle |
 | [ဘယ်လိုအလုပ်လုပ်လဲ](#-ဘယ်လိုအလုပ်လုပ်လဲ-how-it-works) | pipeline အသေးစိတ် |
 | [AI Models နဲ့ Engine များ](#-ai-models-နဲ့-engine-များ) | download/build လုပ်နည်း၊ license |
 | [Project ဖွဲ့စည်းပုံ](#-project-ဖွဲ့စည်းပုံ-project-structure) | ဖိုင်တစ်ခုချင်း တာဝန် |
 | [Configuration](#-configuration) | `radio.json`, `region.json` |
-| [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/settings` … |
+| [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI Reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | 75 tests ဘယ်လိုမောင်းမလဲ |
+| [Tests](#-tests) | 91 tests ဘယ်လိုမောင်းမလဲ |
 | [Troubleshooting](#-troubleshooting) | ပြဿနာဖြစ်ရင် ဘာစစ်မလဲ |
 | [Privacy](#-privacy--security) | local-only, LAN သတိထားရမယ့်အချက် |
 | [ကန့်သတ်ချက်များ / Roadmap](#-ကန့်သတ်ချက်များနဲ့-roadmap) | လက်ရှိ မလုပ်ရသေးတာ |
@@ -59,15 +59,16 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
   **BurVision-Lite PP-OCRv6** (PaddleOCR, 268-character Burmese + English dictionary)။ Panel ထဲက ရွေးတယ်။
 - **ထပ်မဖတ်အောင် Text Tank** — OCR စာသားကို stability/dedupe စစ်ပြီး စာကြောင်းတစ်ကြောင်းကို တစ်ခါပဲ
   ဖတ်တယ်။ စာသားတိုတဲ့ subtitle တွေကို `tail-frames` (~6 s) ထိန်းထားပြီး စာကြောင်းပြည့်မှ ဖတ်တယ်။
-- **10 စက္ကန့် grace period** — Start နှိပ်ပြီးရင် frame ချက်ချင်းပေါ်ပေမယ့် OCR ကို ၁၀ စက္ကန့်နောက်မှ
-  စတင်တယ်။ Video ကို ပြန်သွားဖို့ အချိန်ရအောင်။
+- **READ popup toggle** — Start နှိပ်ရင် frame ချက်ချင်းပေါ်ပေမယ့် watcher က **ခေတ္တရပ်ထား**တယ် (OCR မလုပ်ဘူး)။
+  Page ရဲ့ ညာဘက်အောက်က **READ** popup ခလုတ်ကို (သို့) `R` key ကို ဖွင့်မှ rectangle ထဲက စာကို ဖတ်တယ်။
+  Video ကို ပြန်သွားဖို့ အချိန်ရအောင် — ပြန်ပိတ်ရင်လည်း ချက်ချင်းရပ်တယ်။
 - **Web control panel** — production UI (status pill, Now reading, Controls, Text tank, Watcher log)၊
   phone ကနေလည်း ထိန်းချုပ်နိုင်တယ် (`--host 0.0.0.0`)။ Tk panel ("Subtitle Radio") လည်း ရနိုင်တယ် —
   နှစ်ခုလုံး `radio.json` နဲ့ `panel_core.py` ကို share လုပ်တယ်။
 - **ခံနိုင်ရည်** — watcher crash ဖြစ်ရင် auto-restart (3 ကြိမ်အထိ)၊ parent watchdog (orphan process မကျန်)၊
   SIGTERM နဲ့ 0.1 s အတွင်း ပိတ်တယ်၊ settings ပြောင်းရင် watcher ကို sync restart လုပ်တယ်။
 - **100% local** — model တွေ download ပြီးရင် internet မလိုဘဲ အလုပ်လုပ်တယ်။ စာသား/အသံ ဘယ်သူ့ဆီမှ မပို့ဘူး။
-- **75 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
+- **91 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
 
 ---
 
@@ -111,7 +112,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (watcher child ပါ ပိတ်သွားတယ်)။
 - Tk panel သုံးချင်ရင်: `.venv/bin/python -u radio_gui.py --autostart` (web panel နဲ့ တစ်ချိန်တည်း autostart
   မလုပ်ပါနဲ့ — watcher နှစ်ခု ဖြစ်သွားမယ်)။
-- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 75 tests OK။
+- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 91 tests OK။
 
 ---
 
@@ -134,17 +135,19 @@ python3.13 -m venv .venv
 | အပိုင်း | ဘာလုပ်လဲ |
 |---|---|
 | **Top bar** | Status pill (အရောင် + စကားလုံး), uptime, **Start / Stop** button (Space key လည်း ရ) |
+| **READ popup** | Page ရဲ့ ညာဘက်အောက်မှာ ပေါ်နေတဲ့ floating toggle — **ON** (စိမ်း) = rectangle ကို ဖတ်တယ် · **OFF** (ရွှေဝါ) = ရပ်ထားတယ်။ `R` key လည်း ရ |
 | **Now reading** | SPEAKING (အခုဖတ်နေတဲ့ စာသား), **HEARD BY OCR** (OCR ဖတ်လိုက်တာ), **SPOKEN IN BURMESE** (မြန်မာလို ပြန်ဆိုထား) |
 | **Controls** | Speech speed (1.2×–1.6×, API နဲ့ 0.5–3.0) · OCR rate (1–10 fps) · OCR engine (**Burmese** / **English**) · Slow OCR when idle |
 | **Text tank** | Ready to read · Holding · Playing / next up · Spoken — ဘယ်စာကြောင်း ဘယ်အဆင့်မှာ ရှိလဲ |
 | **Watcher log** | watcher output (အရောင်ခွဲထားတယ်) · Hide `[tank]` · Copy · ↓ Latest |
-| **Footer** | Frame rectangle, "Space = start / stop", settings `radio.json` မှာ သိမ်းတယ် |
+| **Footer** | Frame rectangle, "Space = start / stop · R = READ on / off", settings `radio.json` မှာ သိမ်းတယ် |
 
 Status pill မှာ မြင်ရနိုင်တဲ့ စကားလုံးများ:
 
 - `OFF AIR` — မလုပ်နေဘူး
-- `STARTING…` → `WAITING 10 s — switch to your video` → `… 1 s` — grace period (အောက်ကို ကြည့်ပါ)
-- `ON AIR — listening` / `ON AIR — queued` / `ON AIR — speaking` — အလုပ်လုပ်နေပြီ
+- `STARTING…` → `PAUSED — READ is off` — watcher စပြီး frame ပေါ်ပြီ၊ ဒါပေမဲ့ READ popup ကို မဖွင့်သေးသရွေ့ OCR မလုပ်ဘူး
+  (log ထဲမှာ `[gate] reading paused`)
+- `ON AIR — listening` / `ON AIR — queued` / `ON AIR — speaking` — READ ဖွင့်ထားပြီး အလုပ်လုပ်နေပြီ (log ထဲမှာ `[gate] reading on`)
 - `ON AIR — idle (OCR 2s)` — စာတန်းမထွက်တာ 10 စက္ကန့်ကြာလို့ OCR ကို 2 စက္ကန့်တစ်ခါ နှေးထားတယ် (စာသားပြန်ပေါ်ရင်
   အလိုလို `listening` ပြန်ဖြစ်တယ်)
 - `STOPPING…` → `OFF AIR` — Stop နှိပ်ပြီး watcher ပိတ်နေတယ်
@@ -171,21 +174,27 @@ Status pill မှာ မြင်ရနိုင်တဲ့ စကားလု
 - Apple Vision က မြန်မာစာ မဖတ်နိုင်ဘူး; BurVision က English မှာ အားနည်းတယ် — ဒါကြောင့် ကိုယ်ဖတ်မယ့် စာတန်း
   ဘာသာစကားအလိုက် ရွေးပါ။
 
-### 4. 10 စက္ကန့် grace period
+### 4. READ popup toggle (OCR ကို ဘယ်ချိန်စဖတ်မလဲ)
 
 - **Start** နှိပ်တိုင်း (web button, Space, `/api/start`, `/api/toggle`, Tk START, `--autostart`) watcher ကို
-  `--start-delay 10` နဲ့ ဖွင့်တယ်။ Frame က ချက်ချင်းပေါ်တယ်၊ status pill က `WAITING n s — switch to your video`
-  ဆိုပြီး ရေတွက်ပြတယ်၊ log ထဲမှာ `[delay] n s until reading starts` → `[delay] reading now` ထွက်တယ်။
-- ဒီ ၁၀ စက္ကန့်အတွင်း စာတန်းမဖတ်ဘူး၊ အသံမထွက်ဘူး — video ကို ပြန်သွားဖို့ အချိန်ရတယ်။ Model load လုပ်တဲ့
-  အချိန်လည်း ၁၀ စက္ကန့်ထဲ ပါတယ်။
-- Run နေစဉ် setting ပြောင်းလို့ (သို့) crash ဖြစ်လို့ restart ဖြစ်ရင် **grace period ထပ်မစောင့်ဘူး** — ချက်ချင်း ဆက်ဖတ်တယ်။
-- ကာလ ပြောင်းချင်ရင် `panel_core.py` ထဲက `START_DELAY = 10.0` ကို ပြင်ပါ။
+  `--start-paused` နဲ့ ဖွင့်တယ်။ Frame က ချက်ချင်းပေါ်တယ်၊ ဒါပေမဲ့ watcher က **ခေတ္တရပ်ထား**တယ် —
+  status pill က `PAUSED — READ is off`၊ log ထဲမှာ `[gate] reading paused`။ ဒီအချိန်မှာ စာတန်းမဖတ်ဘူး၊ အသံမထွက်ဘူး။
+- Web panel: ညာဘက်အောက်က **READ** popup ခလုတ်ကို နှိပ်ပါ (သို့) **`R`** key နှိပ်ပါ → `ON AIR — listening`၊
+  log `[gate] reading on` — rectangle ထဲက စာကို စဖတ်တယ်။ ပြန်ပိတ်ရင် ချက်ချင်း `PAUSED — READ is off` ပြန်ရပ်တယ်။
+  Video ကို ပြန်သွားချင်ရင် READ ကို ပိတ်ထားပြီး ကြည့်ပါ။
+- Tk panel: **READ** Checkbutton ကို အမှန်ခြစ်မှ ဖတ်တယ် (watcher run နေမှ အလုပ်လုပ်တယ်)။
+- API: `POST /api/read {"on": true|false}` · `/api/state` ရဲ့ `"read"` field (true = ဖတ်နေတယ်)။
+- Run နေစဉ် setting ပြောင်းလို့ (သို့) crash ဖြစ်လို့ restart ဖြစ်ရင် **READ အခြေအနေကို ဆက်ထိန်းတယ်** —
+  ON ဆိုရင် ချက်ချင်း ဆက်ဖတ်တယ်၊ OFF ဆိုရင် ရပ်ထားတယ်။
+- Gate protocol: watcher ရဲ့ stdin က `read on` / `read off` line တွေကို လက်ခံတယ်။ Stdin ပိတ်သွားရင် (EOF)
+  နောက်ဆုံးအခြေအနေအတိုင်း ဆက်နေတယ်။ `--start-delay S` (default `0`) ကို တိုက်ရိုက် CLI သုံးသူတွေအတွက်
+  ချန်ထားတယ် — panel တွေက မသုံးတော့ဘူး။
 
 ### 5. Tk panel (`.venv/bin/python -u radio_gui.py --autostart`)
 
-Web panel နဲ့ တူတူ logic — status pill, START/STOP, speech speed, OCR rate, OCR ENGINE (Burmese / English),
-"Slow OCR when no subtitle (10s → 2s)" toggle, TEXT TANK, TRANSLATED → BURMESE, FRAME info။ Settings ကို `radio.json`
-တူတူ သိမ်းတယ်။ Web panel နဲ့ တစ်ပြိုင်နက် မဖွင့်ပါနဲ့။
+Web panel နဲ့ တူတူ logic — status pill, START/STOP, **READ** Checkbutton (အမှန်ခြစ်မှ rectangle ကို ဖတ်တယ်), speech speed,
+OCR rate, OCR ENGINE (Burmese / English), "Slow OCR when no subtitle (10s → 2s)" toggle, TEXT TANK,
+TRANSLATED → BURMESE, FRAME info။ Settings ကို `radio.json` တူတူ သိမ်းတယ်။ Web panel နဲ့ တစ်ပြိုင်နက် မဖွင့်ပါနဲ့။
 
 ### 6. Terminal command — `mysub`
 
@@ -247,8 +256,9 @@ WatcherFrame               capture (mss)                    Speaker
 5. **TTS** (`tts_nara.py`) — Nara Mini v1 ONNX (`models/nara-mini-v1/onnx/shoon/`), voice `shoon`, speed 0.5–3.0,
    AVFoundation နဲ့ ဖွင့်တယ်။ English/Latin စာသားအတွက် num2words, မြန်မာဂဏန်းအတွက် my_numbers သုံးတယ်။
 6. **Panel protocol** — `watch.py` က stdout ပေါ်မှာ line protocol နဲ့ ရေးတယ် (`watching:`, `[HH:MM:SS] OCR text`,
-   `[my] မြန်မာ`, `>> speak:`, `[tank] {json}`, `[delay] …`); `panel_core.PanelState.feed(line)` က ဖတ်ပြီး
-   status/heard/translated/speak/tank ကို update လုပ်တယ်။ Web panel က `/api/state` နဲ့ 0.5 s တစ်ခါ poll လုပ်တယ်။
+   `[my] မြန်မာ`, `>> speak:`, `[tank] {json}`, `[gate] reading paused|on`); `panel_core.PanelState.feed(line)` က ဖတ်ပြီး
+   status/heard/translated/speak/tank/reading ကို update လုပ်တယ်။ Panel တွေက watcher ရဲ့ stdin ထဲ `read on` / `read off`
+   ရိုက်ထည့်ပြီး READ ကို ထိန်းချုပ်တယ်။ Web panel က `/api/state` နဲ့ 0.5 s တစ်ခါ poll လုပ်တယ်။
 
 ---
 
@@ -323,9 +333,9 @@ vendor/
 |---|---|
 | `web_gui.py` | Web panel server (stdlib `ThreadingHTTPServer`, JSON API, watcher process controller, crash auto-restart, log) |
 | `web/index.html` | Single-file production UI (embedded CSS/JS, CDN မလို) |
-| `panel_core.py` | Web/Tk နှစ်ခုလုံး share လုပ်တဲ့ logic — `DEFAULTS`, `START_DELAY`, `load_settings`/`save_settings`, `build_args`, `PanelState` |
-| `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, screen-fit, always-on-top) |
-| `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-delay` |
+| `panel_core.py` | Web/Tk နှစ်ခုလုံး share လုပ်တဲ့ logic — `DEFAULTS`, `READ_PAUSED_STATUS`, `load_settings`/`save_settings`, `build_args`, `PanelState` |
+| `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, screen-fit, always-on-top) + READ Checkbutton |
+| `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-paused`, stdin `read on`/`read off` gate |
 | `spoken_style.py` | Spoken-style Burmese for TTS — `သည်။` → `ပါတယ်။` / `တယ်။` (random 50/50), `ပါသည်။` → `ပါတယ်။`; all listening-style rules live here |
 | `watcher_frame.py` | Overlay frame (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade) |
 | `capture.py` | Screen capture (`mss`), `region.json` load/save, region selection helper |
@@ -336,7 +346,7 @@ vendor/
 | `translator.py` | VoxNexus-MT persistent CLI client (`eng_Latn` → `mya_Mymr`), 30 s timeout, restart retry |
 | `tts_nara.py` | Nara Mini v1 ONNX TTS (`shoon`), English/Burmese g2p, number verbalization, playback |
 | `demo.py` | Offline check: `tests/fixtures/subtitle_sample.png` → BurVision OCR → Nara TTS → `demo_speech.wav` |
-| `tests/` | 75 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent သုံးတယ်) |
+| `tests/` | 91 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent သုံးတယ်) |
 | `requirements.txt` | Python dependencies |
 | `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
 | `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub --help` (symlink into `~/.local/bin`) |
@@ -374,15 +384,17 @@ Default: `http://127.0.0.1:8765` · POST body = JSON (`Content-Type: application
 | Method | Path | ဘာလုပ်လဲ |
 |---|---|---|
 | `GET` | `/` | Web panel page |
-| `GET` | `/api/state` | `{running, status, tone, heard, translated, speak, hint, tank, settings, log, log_rev, region, uptime, server_time}` |
-| `POST` | `/api/start` | Watcher စ (10 s grace period ပါ) |
+| `GET` | `/api/state` | `{running, read, status, tone, heard, translated, speak, hint, tank, settings, log, log_rev, region, uptime, server_time}` |
+| `POST` | `/api/start` | Watcher စ — frame ချက်ချင်းပေါ်၊ READ OFF (ခေတ္တရပ်ထား) အနေနဲ့ |
 | `POST` | `/api/stop` | Watcher ရပ် (transcript ရှင်း) |
-| `POST` | `/api/toggle` | Running ဆိုရင် stop, မဟုတ်ရင် start |
-| `POST` | `/api/settings` | `{speed?, fps?, idle?, ocr?, translate?}` patch — save + running ဆိုရင် sync restart (grace မပါ) |
+| `POST` | `/api/toggle` | Running ဆိုရင် stop, မဟုတ်ရင် start (READ OFF) |
+| `POST` | `/api/read` | `{"on": true\|false}` — READ on/off (watcher မရှိရင် 409, bool မဟုတ်ရင် 400) |
+| `POST` | `/api/settings` | `{speed?, fps?, idle?, ocr?, translate?}` patch — save + running ဆိုရင် sync restart (READ အခြေအနေ ဆက်ထိန်း) |
 
 ```bash
 curl -s http://127.0.0.1:8765/api/state | python3 -m json.tool
 curl -s -X POST http://127.0.0.1:8765/api/start
+curl -s -X POST -H 'Content-Type: application/json' -d '{"on":true}' http://127.0.0.1:8765/api/read
 curl -s -X POST -H 'Content-Type: application/json' -d '{"ocr":"english","fps":4}' http://127.0.0.1:8765/api/settings
 curl -s -X POST http://127.0.0.1:8765/api/stop
 ```
@@ -427,7 +439,8 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 | `--tail-frames N` | `10` | စာကြောင်းပြီးမပြီး မသေချာရင် ဘယ်နှ frame ထိန်းမလဲ |
 | `--stable N` | `2` | Queue မတင်ခင် ဘယ်နှ frame တည်ငြိမ်ရမလဲ |
 | `--idle-after S` / `--idle-interval S` | `10` / `2` | Idle mode (0 = ပိတ်) |
-| `--start-delay S` | `0` | စပြီး ဘယ်နှစက္ကန့်နောက်မှ OCR စမလဲ (panel က `10` ပေးတယ်) |
+| `--start-paused` | off | Frame ပြပြီး ရပ်ထားမယ် — stdin က `read on` ရောက်မှ OCR စတယ် (panel တွေ သုံးတယ်) |
+| `--start-delay S` | `0` | စပြီး ဘယ်နှစက္ကန့်နောက်မှ OCR စမလဲ (legacy — panel တွေ မသုံးတော့) |
 | `--count N` | `0` | N frame ပြီးရင် ရပ် (0 = မရပ်ဘူး) |
 
 အခြား: `capture.py --select` / `capture.py --region X,Y,W,H` (rectangle ရွေး/သတ်မှတ်) ·
@@ -439,17 +452,17 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 75 tests ... OK   (model မလို၊ ~3 s)
+# → Ran 91 tests ... OK   (model မလို၊ ~3.5 s)
 ```
 
 - `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines
 - `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic (fake NSEvent)
-- `test_gui_parse.py` — panel stdout parsing, `build_args`, `[my]` translated line
+- `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`), `[gate]` lines → READ state, `[my]` translated line
 - `test_tts_english.py` — English number verbalization
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
-- `test_speaker.py` — tank keeps English, translate once per line, volatile output no repeats, fallback, 3-failure disable, spoken style applied before TTS, `_grace_wait`
+- `test_speaker.py` — tank keeps English, translate once per line, volatile output no repeats, fallback, 3-failure disable, spoken style applied before TTS, `_stdin_control` gate (`read off`/`read on`, last command wins, EOF keeps state), `_grace_wait`
 - `test_spoken_style.py` — `သည်။` → random `ပါတယ်။` / `တယ်။`, `ပါသည်။` never doubled, multi-sentence lines, other endings untouched
-- `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), HTTP API 200/400/403/404, READ AS fixed, `[delay]` countdown, `PanelState` resets
+- `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), READ toggle (start paused, `/api/read` on/off, restarts keep READ state), HTTP API 200/400/403/404/409, READ AS fixed, `[gate]` status lines, `PanelState` resets
 
 ---
 
@@ -458,6 +471,7 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 | ပြဿနာ | စစ်ရမယ့်အရာ / ဖြေရှင်းနည်း |
 |---|---|
 | Frame မပေါ်ဘူး / မရွှေ့နိုင်ဘူး | Rectangle အတွင်းပိုင်း နှိပ်ပြီး ဆွဲပါ (cursor က လက်ပုံဖြစ်လာတယ်); အရွယ်ပြောင်းရင် handle ဆွဲပါ။ Frame ပျောက်နေရင် cursor ကို အဲဒီနေရာပေါ် ရွှေ့ပြီး ပြန်နှိုးပါ။ Monitor များစွာရှိရင် ဘယ် monitor မဆို ဆွဲရွှေ့လို့ရတယ်။ |
+| Start နှိပ်ပြီး ဘာမှမဖတ်ဘူး | Start က watcher ကို `PAUSED — READ is off` နဲ့ စတယ် — ညာဘက်အောက်က **READ** popup (သို့) `R` key ကို ဖွင့်မှ ဖတ်တယ်။ Log ထဲမှာ `[gate] reading on` ရှိမရှိ စစ်ပါ။ |
 | OCR က panel စာသားတွေ ဖတ်နေတယ် | Frame ကို web page/panel ပေါ် မထားပါနဲ့ — video စာတန်းနေရာပေါ် ရွှေ့ပါ။ |
 | စာတန်းဖတ်တာ မရဘူး / Screen မမြင်ဘူး | System Settings → Privacy & Security → **Screen Recording** မှာ Terminal/IDE ကို ခွင့်ပြုပြီး app ကို ပြန်စပါ။ |
 | `translate: OFF (…)` | `vendor/voxnexus-mt/bin/voxnexus-mt-cli` (သို့) `models/voxnexus-mt/VoxNexus-MT-0.6B-Q4_0.gguf` မရှိ/မအလုပ်လုပ် — "AI models" section အတိုင်း ပြင်ပါ။ |
@@ -511,6 +525,8 @@ Log ဖိုင်များ: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` 
 - **မပြင်သင့်တဲ့ design ဆုံးဖြတ်ချက်များ** (bug fix မဟုတ်ရင် မပြောင်းပါနဲ့):
   - Translation ကို Text Tank **နောက်ပိုင်း** (TTS မတင်ခင်) မှာပဲ လုပ်ရမယ် — tank ရှေ့မှာလုပ်ရင် ထပ်ခါထပ်ခါ ဖတ်တတ်တယ်။
   - READ AS control / `--engine auto` ကို ပြန်မထည့်ရ။
+  - Start နှိပ်ရင် watcher ကို **READ OFF** နဲ့ စရမယ် (frame ချက်ချင်းပေါ်၊ OCR မလုပ်) — READ popup/R key (သို့) `/api/read`
+    ကို ဖွင့်မှ ဖတ်ရမယ်။ 10 စက္ကန့် countdown ကို ပြန်မထည့်ရ။
   - Overlay frame အတွင်းပိုင်းက 6/255 tint ကို ချန်ထားရမယ် — အဲဒါက rectangle ကို mouse လက်ခံပြီး drag ရွှေ့လို့ရစေတာပါ။
     ပျောက်နေချိန် (alpha 0) မှာတော့ fill ကို ချန်ပြီး click တွေ video ဆီ ဖြတ်သွားစေရမယ်။
 

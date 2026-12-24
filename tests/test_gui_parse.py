@@ -31,6 +31,9 @@ def make_app():
     app.renders = 0
     app._set_status = lambda *a, **k: app.status.append(a)
     app._render_tank = lambda: setattr(app, "renders", app.renders + 1)
+    app._read_on = False
+    app.read_var = _Var()
+    app.read_chk = type("_Chk", (), {"config": lambda self, **k: None})()
     return app
 
 
@@ -102,13 +105,26 @@ class GuiParseTests(unittest.TestCase):
         self.assertEqual(args[args.index("--engine") + 1], "vision")
         self.assertEqual(args[args.index("--lang") + 1], "en-US")
         self.assertIn("--translate", args)  # English mode translates to Burmese by default
-        self.assertEqual(args[args.index("--start-delay") + 1], "10")  # START grace period
-        self.assertNotIn("--start-delay", app.build_args(start_delay=0))  # restart: read at once
+        self.assertIn("--start-paused", args)  # START press -> frame on screen, reading paused
+        self.assertNotIn("--start-delay", args)
+        self.assertNotIn("--start-paused", app.build_args(start_paused=False))  # restart: keep reading
         app.settings["ocr"] = "burmese"
         args = app.build_args()
         self.assertEqual(args[args.index("--engine") + 1], "burmese")
         self.assertNotIn("--lang", args)
         self.assertNotIn("--translate", args)
+
+    def test_gate_lines_update_status_and_read_var(self):
+        app = make_app()
+        app._handle_line("watching: x=1 y=2 w=300 h=100  |  interval: 0.250s  |  engine: vision")
+        app._handle_line("  [gate] reading paused")
+        self.assertEqual(app.status[-1][0], "PAUSED — READ is off")
+        self.assertFalse(app._read_on)
+        self.assertFalse(app.read_var.value)
+        app._handle_line("  [gate] reading on")
+        self.assertEqual(app.status[-1][0], "ON AIR — listening")
+        self.assertTrue(app._read_on)
+        self.assertTrue(app.read_var.value)
 
     def test_build_args_translate_cannot_be_switched_off(self):
         # READ AS is fixed to Burmese: even a stale translate=False must not drop --translate
