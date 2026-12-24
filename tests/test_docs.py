@@ -1,0 +1,62 @@
+"""Tests for the docs/ landing page (GitHub Pages) — content, links and local assets."""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DOCS = ROOT / "docs"
+HTML = DOCS / "index.html"
+PAGES_URL = "https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/"
+RELEASE_URL = "https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest"
+
+
+class LandingPageTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = HTML.read_text(encoding="utf-8")
+
+    def test_sections_and_nav_anchors(self):
+        for marker in ('id="guide"', 'id="shots"', 'id="how"', 'id="download"', 'id="faq"',
+                       'id="support"', 'id="licences"', 'href="#guide"', 'href="#download"',
+                       'href="#faq"', 'href="#support"'):
+            self.assertIn(marker, self.html)
+
+    def test_bilingual_toggle_and_meta(self):
+        for marker in ('<body class="lang-my">', 'id="langMy"', 'id="langEn"',
+                       'class="my"', 'class="en"', 'rmsv.landing.lang',
+                       'rel="canonical"', PAGES_URL, "og:image", "twitter:card"):
+            self.assertIn(marker, self.html)
+
+    def test_download_and_support_links(self):
+        for marker in (RELEASE_URL, "RMSV-1.0.0.dmg", "e6316a3c", "Open Anyway",
+                       "https://donate-win.netlify.app/", "Ko Win Htike",
+                       "https://github.com/kowinhtike", "tiktok.com/@itbywinhtikeofficial",
+                       "youtube.com/@itbywinhtikeofficial", "facebook.com/share/19mqnRka3D",
+                       "t.me/winailab", "Powered by VoxNexus", "MIT © 2026 Ko Win Htike",
+                       "CC BY-NC-SA 4.0"):
+            self.assertIn(marker, self.html)
+
+    def test_guide_and_faq_content(self):
+        self.assertGreaterEqual(self.html.count("<details"), 7)  # FAQ entries
+        for marker in ("Screen Recording", "OCR engine", "Latest Subtitle", "removable volume",
+                       "Allow Screen Recording", "Re-check", "README", "PLATFORMS.md"):
+            self.assertIn(marker, self.html)
+
+    def test_local_images_exist(self):
+        refs = set(re.findall(r'(?:src|href)="([^"#:]+\.(?:png|jpg|jpeg|svg|webp))"', self.html))
+        for shot in ("icon.png", "shot-panel.jpg", "shot-guide.jpg", "shot-about.jpg"):
+            self.assertIn(shot, refs)
+        for ref in refs:
+            self.assertTrue((DOCS / ref).is_file(), f"missing docs/{ref}")
+
+    def test_self_contained_no_external_scripts(self):
+        self.assertNotIn("<script src=", self.html)
+        self.assertNotIn("@import", self.html)
+        self.assertNotIn("fonts.googleapis", self.html)
+
+
+if __name__ == "__main__":
+    unittest.main()
