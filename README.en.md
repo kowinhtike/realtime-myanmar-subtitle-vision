@@ -476,7 +476,7 @@ vendor/
 ### `toggle.json` (floating READ container: position + RECT switch)
 
 ```json
-{"pos": [1318, -252], "rect": true, "updated": "2026-12-24T18:37:28"}
+{"pos": [1318, -250], "rect": true, "updated": "2026-12-24T18:37:28"}
 ```
 
 `[x, y]` — top-left corner of the floating container in screen pixels (Quartz top-left); saved whenever it is

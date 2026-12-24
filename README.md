@@ -477,7 +477,7 @@ vendor/
 ### `toggle.json` (floating READ container: position + RECT switch)
 
 ```json
-{"pos": [1318, -252], "rect": true, "updated": "2026-12-24T18:37:28"}
+{"pos": [1318, -250], "rect": true, "updated": "2026-12-24T18:37:28"}
 ```
 
 `[x, y]` — floating container ရဲ့ ဘယ်အပေါ်ထောင့်၊ screen pixels (Quartz top-left)။ ဆွဲရွှေ့တိုင်း auto-save ဖြစ်တယ်။
