@@ -10,7 +10,10 @@ permissions:
 
 jobs:
   unittest:
-    runs-on: macos-14
+    # macOS 15 Intel runner: the unit tests are pure Python (fake watcher/CLI/NSEvent), so they
+    # run on x86_64 too; the app itself targets Apple Silicon. macos-14 arm64 is not available
+    # to private repos on the free plan (the job is cancelled with "configuration not supported").
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
