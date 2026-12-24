@@ -1,0 +1,125 @@
+#!/bin/zsh
+# mysub — one-command launcher for Realtime Myanmar Subtitle Vision (RMSV)
+#
+#   mysub                 start the web panel server (autostart) and open the browser
+#   mysub --no-open       start without opening the browser
+#   mysub --port 8800     start on another port (any other flag is passed to web_gui.py)
+#   mysub stop            stop the panel server (and its watcher child)
+#   mysub status          show whether the server is running and what it is doing
+#   mysub --help          show this help
+#
+# Works from any directory. Installed as a symlink on PATH:
+#   ln -sf "$PWD/mysub" ~/.local/bin/mysub
+# The project root is resolved from the real script location, not the symlink.
+
+emulate -L zsh
+set -e
+
+ROOT="${0:A:h}"
+PY="$ROOT/.venv/bin/python"
+PORT=8765
+
+usage() {
+  cat <<'EOF'
+mysub — Realtime Myanmar Subtitle Vision (RMSV) launcher
+
+  mysub                 Start the web panel server (watcher autostart) and open the browser
+  mysub --no-open       Start the server without opening the browser
+  mysub --port 8800     Start on another port (any other flag is passed to web_gui.py)
+  mysub stop            Stop the server and its watcher
+  mysub status          Show whether the server is running and its current state
+  mysub --help          Show this help
+
+Panel URL: http://127.0.0.1:8765/   ·   settings: radio.json   ·   logs: /tmp/web_gui.log, /tmp/frame.log
+EOF
+}
+
+panel_up() {
+  curl -sf -m 1 "http://127.0.0.1:${PORT}/api/state" >/dev/null 2>&1
+}
+
+panel_regex() {
+  print -r -- "(^\.venv/bin/python -u web_gui\.py|${ROOT}/\.venv/bin/python -u .*web_gui\.py|${ROOT}/web_gui\.py)"
+}
+
+panel_pids() {
+  pgrep -f "$(panel_regex)" 2>/dev/null || true
+}
+
+stop_panel() {
+  local pids i pat
+  pat="$(panel_regex)"
+  pids="$(pgrep -f "$pat" 2>/dev/null || true)"
+  if [[ -z "$pids" ]]; then
+    print -r -- "mysub: not running"
+    return 0
+  fi
+  pkill -f "$pat" 2>/dev/null || true
+  for i in {1..50}; do
+    [[ -z "$(panel_pids)" ]] && { print -r -- "mysub: stopped"; return 0; }
+    sleep 0.1
+  done
+  print -r -- "mysub: still stopping (pid: $(panel_pids | tr '\n' ' '))" >&2
+  return 1
+}
+
+status_panel() {
+  if ! panel_up; then
+    print -r -- "mysub: not running  (start with: mysub)"
+    return 0
+  fi
+  "$PY" - "$PORT" "$ROOT" <<'EOF'
+import json, sys, urllib.request
+port, root = sys.argv[1], sys.argv[2]
+d = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=2))
+s = d["settings"]
+region = d.get("region") or ""
+if not region:
+    try:
+        saved = json.load(open(root + "/region.json", encoding="utf-8")).get("region")
+        region = f"{saved} (saved)" if saved else "(none)"
+    except Exception:
+        region = "(none)"
+print(f"url      : http://127.0.0.1:{port}/")
+print(f"status   : {d['status']}  (running: {d['running']}, tone: {d['tone']})")
+print(f"settings : speed {s['speed']} | fps {s['fps']} | ocr {s['ocr']} | idle {s['idle']} | translate {s['translate']}")
+print(f"region   : {region}")
+if d.get("speak") and d["speak"] != "—":
+    print(f"speaking : {d['speak']}")
+EOF
+}
+
+cmd="${1:-}"
+case "$cmd" in
+  -h|--help|help) usage; exit 0 ;;
+  stop) stop_panel; exit $? ;;
+  status) status_panel; exit 0 ;;
+esac
+
+if [[ ! -x "$PY" ]]; then
+  print -r -- "mysub: Python venv not found: $PY" >&2
+  print -r -- "  create it first: python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt" >&2
+  exit 1
+fi
+
+# honour --port in the arguments so the "already running" check looks at the right port
+args=("$@")
+no_open=0
+for ((i = 1; i <= ${#args}; i++)); do
+  if [[ "${args[$i]}" == "--port" && $((i + 1)) -le ${#args} ]]; then
+    PORT="${args[$((i + 1))]}"
+  elif [[ "${args[$i]}" == "--port="* ]]; then
+    PORT="${args[$i]#--port=}"
+  elif [[ "${args[$i]}" == "--no-open" ]]; then
+    no_open=1
+  fi
+done
+
+if panel_up; then
+  print -r -- "mysub: already running → http://127.0.0.1:${PORT}/"
+  (( no_open )) || open "http://127.0.0.1:${PORT}/"
+  exit 0
+fi
+
+cd "$ROOT"
+exec .venv/bin/python -u web_gui.py --autostart "$@"

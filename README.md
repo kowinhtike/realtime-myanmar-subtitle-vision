@@ -99,6 +99,8 @@ python3.13 -m venv .venv
 .venv/bin/python -u web_gui.py --autostart
 ```
 
+- **Terminal ကနေ တစ်ချက်တည်း**: `ln -sf "$PWD/mysub" ~/.local/bin/mysub` (တစ်ခါပဲ) → ပြီးရင် ဘယ်နေရာကမဆို
+  `mysub` လို့ ရိုက်ရုံနဲ့ server စပြီး browser ပွင့်တယ် (အသေးစိတ် → [Terminal command — `mysub`](#6-terminal-command--mysub))။
 - Finder ကနေ double-click လုပ်ချင်ရင် **`Start Subtitle Radio Web.command`** ကို နှိပ်ပါ (web panel + autostart)။
 - Browser ကို မဖွင့်စေချင်ရင် `--no-open`၊ တခြား port လိုရင် `--port 8800`၊ phone ကနေ ထိန်းချုပ်ချင်ရင်
   `--host 0.0.0.0` (LAN URL ကို print လုပ်တယ်)။
@@ -180,6 +182,29 @@ Status pill မှာ မြင်ရနိုင်တဲ့ စကားလု
 Web panel နဲ့ တူတူ logic — status pill, START/STOP, speech speed, OCR rate, OCR ENGINE (Burmese / English),
 "Slow OCR when no subtitle (10s → 2s)" toggle, TEXT TANK, TRANSLATED → BURMESE, FRAME info။ Settings ကို `radio.json`
 တူတူ သိမ်းတယ်။ Web panel နဲ့ တစ်ပြိုင်နက် မဖွင့်ပါနဲ့။
+
+### 6. Terminal command — `mysub`
+
+Project ထဲက `mysub` launcher ကို `~/.local/bin` (PATH ထဲမှာ ရှိပြီးသား) မှာ symlink ချိတ်ထားလို့ **ဘယ် directory
+ကမဆို** `mysub` လို့ ရိုက်ရုံနဲ့ web panel server ကို စနိုင်တယ်:
+
+```bash
+ln -sf "$PWD/mysub" ~/.local/bin/mysub    # တစ်ခါပဲ (project folder ထဲမှာ)
+mysub                                     # server စ + browser ဖွင့် (http://127.0.0.1:8765/)
+```
+
+| Command | ဘာလုပ်လဲ |
+|---|---|
+| `mysub` | Server စ (watcher autostart) + browser ဖွင့်။ Server run နေပြီးသားဆိုရင် browser ကို ပဲ ပြန်ဖွင့်တယ် |
+| `mysub --no-open` | Browser မဖွင့်ဘဲ server စ |
+| `mysub --port 8800` | တခြား port နဲ့ စ (`--host 0.0.0.0` စတဲ့ တခြား `web_gui.py` flag တွေလည်း ပေးလို့ရ) |
+| `mysub stop` | Server နဲ့ watcher child ကို ရပ် |
+| `mysub status` | Run နေလား၊ status, settings, region ကို ပြ |
+| `mysub --help` | အသုံးပြုနည်း |
+
+- `mysub` က foreground မှာ run တယ် — terminal မှာ **Ctrl+C** နှိပ်ရင် (သို့) window ပိတ်ရင် server + watcher ပိတ်သွားတယ်။
+  တခြား terminal ကနေ ရပ်ချင်ရင် `mysub stop` ကို သုံးပါ။
+- `mysub` ကို ဘယ် folder ကမဆို ရိုက်လို့ရအောင် symlink က project ရဲ့ တကယ့် path ကို resolve လုပ်တယ်။
 
 ---
 
@@ -309,6 +334,7 @@ vendor/
 | `tests/` | 75 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent သုံးတယ်) |
 | `requirements.txt` | Python dependencies |
 | `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
+| `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub --help` (symlink into `~/.local/bin`) |
 | `radio.json` · `region.json` | Run-time state — auto-created, gitignored |
 
 ---

@@ -99,6 +99,8 @@ python3.13 -m venv .venv
 .venv/bin/python -u web_gui.py --autostart
 ```
 
+- **From any terminal**: `ln -sf "$PWD/mysub" ~/.local/bin/mysub` (once) → then just type `mysub` from anywhere to
+  start the server and open the browser (details → [Terminal command — `mysub`](#6-terminal-command--mysub)).
 - From Finder, double-click **`Start Subtitle Radio Web.command`** (web panel + autostart).
 - `--no-open` skips the browser; `--port 8800` uses another port; `--host 0.0.0.0` exposes the panel to your
   phone on the same Wi-Fi (prints the LAN URL).
@@ -175,6 +177,29 @@ Status pill values:
 Same logic as the web panel: status pill, START/STOP, speech speed, OCR rate, OCR ENGINE (Burmese / English),
 "Slow OCR when no subtitle (10s → 2s)" toggle, TEXT TANK, TRANSLATED → BURMESE, FRAME info. It shares
 `radio.json`. Do not run it at the same time as an autostarted web panel.
+
+### 6. Terminal command — `mysub`
+
+The project's `mysub` launcher is symlinked into `~/.local/bin` (already on PATH), so typing `mysub` from **any
+directory** starts the web panel server:
+
+```bash
+ln -sf "$PWD/mysub" ~/.local/bin/mysub    # once (inside the project folder)
+mysub                                     # start the server + open the browser (http://127.0.0.1:8765/)
+```
+
+| Command | What it does |
+|---|---|
+| `mysub` | Start the server (watcher autostart) and open the browser. If the server is already running, just opens the browser |
+| `mysub --no-open` | Start without opening the browser |
+| `mysub --port 8800` | Start on another port (any other `web_gui.py` flag such as `--host 0.0.0.0` is passed through) |
+| `mysub stop` | Stop the server and its watcher child |
+| `mysub status` | Show whether it is running, plus status, settings and region |
+| `mysub --help` | Usage |
+
+- `mysub` runs in the foreground — **Ctrl+C** in that terminal (or closing the window) stops the server and the
+  watcher. From another terminal use `mysub stop`.
+- The symlink resolves to the real project path, so `mysub` works from any directory.
 
 ---
 
@@ -304,6 +329,7 @@ vendor/
 | `tests/` | 75 stdlib unittest cases (no models — fake watcher/CLI/NSEvent) |
 | `requirements.txt` | Python dependencies |
 | `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
+| `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub --help` (symlink into `~/.local/bin`) |
 | `radio.json` · `region.json` | Run-time state — auto-created, gitignored |
 
 ---
