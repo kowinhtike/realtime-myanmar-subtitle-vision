@@ -379,7 +379,7 @@ vendor/
 | `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
 | `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | How to contribute · Contributor Covenant 2.1 · how to report a vulnerability privately |
-| `.github/` | Issue templates (bug / feature), PR template, and the `tests` workflow (macOS, Python 3.13) |
+| `.github/` | Issue templates (bug / feature), PR template, and a manual `tests` workflow (`workflow_dispatch`, macOS, Python 3.13) |
 | `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
 | `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub --help` (symlink into `~/.local/bin`) |
 | `radio.json` · `region.json` · `toggle.json` | Run-time state — auto-created, gitignored |
@@ -573,8 +573,8 @@ Log files: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` (web server), `/tmp/ra
 
 - Issues and PRs are welcome — in English or Burmese. The short guide is [CONTRIBUTING.md](CONTRIBUTING.md);
   everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
-- Before sending a change, run `-W error::ResourceWarning -m unittest discover -s tests` (the `tests` workflow in
-  `.github/workflows/` runs the same command on macOS).
+- Before sending a change, run `-W error::ResourceWarning -m unittest discover -s tests`. A manual GitHub Actions
+  workflow (`.github/workflows/tests.yml`, run from the Actions tab) runs the same command on macOS if you want it.
 - **Design decisions to keep** (do not change unless fixing a bug):
   - Translation must stay **after** the Text Tank (right before TTS) — translating before the tank causes
     repeated speech.

@@ -1,9 +1,10 @@
 name: tests
 
+# Manual only: run it from the Actions tab (tests -> Run workflow) or with `gh workflow run tests`.
+# It is not triggered on push/PR because GitHub Actions is not available on every account
+# (a private repo with a billing/spending-limit problem would show a red X on every commit).
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,8 +12,7 @@ permissions:
 jobs:
   unittest:
     # macOS 15 Intel runner: the unit tests are pure Python (fake watcher/CLI/NSEvent), so they
-    # run on x86_64 too; the app itself targets Apple Silicon. macos-14 arm64 is not available
-    # to private repos on the free plan (the job is cancelled with "configuration not supported").
+    # run on x86_64 too; the app itself targets Apple Silicon.
     runs-on: macos-15-intel
     timeout-minutes: 15
     steps:

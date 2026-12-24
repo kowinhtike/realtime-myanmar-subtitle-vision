@@ -380,7 +380,7 @@ vendor/
 | `requirements.txt` | Python dependencies (macOS Apple Silicon ပေါ် Python 3.13) |
 | `LICENSE` | MIT license — project code အတွက်ပဲ (model တွေက သီးခြား license) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | ပါဝင်နည်း · Contributor Covenant 2.1 · security ပြဿနာကို လျှို့ဝှက်စွာ တင်ပြနည်း |
-| `.github/` | Issue template (bug / feature), PR template နဲ့ `tests` workflow (macOS, Python 3.13) |
+| `.github/` | Issue template (bug / feature), PR template နဲ့ manual `tests` workflow (`workflow_dispatch`, macOS, Python 3.13) |
 | `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
 | `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub --help` (symlink into `~/.local/bin`) |
 | `radio.json` · `region.json` · `toggle.json` | Run-time state — auto-created, gitignored |
@@ -569,8 +569,8 @@ Log ဖိုင်များ: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` 
 
 - Issue / PR ကြိုဆိုပါတယ် — မြန်မာ သို့မဟုတ် English နဲ့ ရေးနိုင်ပါတယ်။ အတိုချုပ် လမ်းညွှန်က [CONTRIBUTING.md](CONTRIBUTING.md)၊
   ပါဝင်သူအားလုံး [Code of Conduct](CODE_OF_CONDUCT.md) ကို လိုက်နာရပါမယ်။
-- ပြင်ဆင်တဲ့အခါ `-W error::ResourceWarning -m unittest discover -s tests` ကို အရင် run ပါ (`.github/workflows/` ထဲက
-  `tests` workflow က အဲဒီ command ကိုပဲ macOS ပေါ်မှာ run တယ်)။
+- ပြင်ဆင်တဲ့အခါ `-W error::ResourceWarning -m unittest discover -s tests` ကို အရင် run ပါ။ GitHub Actions သုံးချင်ရင်
+  `.github/workflows/tests.yml` (manual `workflow_dispatch`) က အဲဒီ command ကိုပဲ macOS ပေါ်မှာ run တယ်။
 - **မပြင်သင့်တဲ့ design ဆုံးဖြတ်ချက်များ** (bug fix မဟုတ်ရင် မပြောင်းပါနဲ့):
   - Translation ကို Text Tank **နောက်ပိုင်း** (TTS မတင်ခင်) မှာပဲ လုပ်ရမယ် — tank ရှေ့မှာလုပ်ရင် ထပ်ခါထပ်ခါ ဖတ်တတ်တယ်။
   - READ AS control / `--engine auto` ကို ပြန်မထည့်ရ။

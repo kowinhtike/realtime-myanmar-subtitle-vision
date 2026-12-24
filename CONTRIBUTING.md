@@ -26,7 +26,8 @@ python3.13 -m venv .venv
   .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests
   ```
 
-  Expected: `Ran 130 tests ... OK` in a few seconds. CI runs the same command on macOS.
+  Expected: `Ran 130 tests ... OK` in a few seconds. A manual GitHub Actions workflow
+  (`.github/workflows/tests.yml`, Actions tab → *tests* → *Run workflow*) runs the same command on macOS.
 - Running the app itself (OCR, translation, TTS) needs the model files and the built translator engine — see
   *AI models & engines* in the [README](README.md) / [README.en.md](README.en.md).
 
