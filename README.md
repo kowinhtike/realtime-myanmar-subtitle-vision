@@ -326,6 +326,7 @@ vendor/
 | `panel_core.py` | Web/Tk နှစ်ခုလုံး share လုပ်တဲ့ logic — `DEFAULTS`, `START_DELAY`, `load_settings`/`save_settings`, `build_args`, `PanelState` |
 | `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, screen-fit, always-on-top) |
 | `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-delay` |
+| `spoken_style.py` | Spoken-style Burmese for TTS — `သည်။` → `ပါတယ်။` / `တယ်။` (random 50/50), `ပါသည်။` → `ပါတယ်။`; all listening-style rules live here |
 | `watcher_frame.py` | Overlay frame (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade) |
 | `capture.py` | Screen capture (`mss`), `region.json` load/save, region selection helper |
 | `region_picker.py` | တစ်ခါတည်း rectangle ရွေးတဲ့ overlay (`watch.py --select` / `capture.py --select`) |
@@ -446,7 +447,8 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 - `test_gui_parse.py` — panel stdout parsing, `build_args`, `[my]` translated line
 - `test_tts_english.py` — English number verbalization
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
-- `test_speaker.py` — tank keeps English, translate once per line, volatile output no repeats, fallback, 3-failure disable, `_grace_wait`
+- `test_speaker.py` — tank keeps English, translate once per line, volatile output no repeats, fallback, 3-failure disable, spoken style applied before TTS, `_grace_wait`
+- `test_spoken_style.py` — `သည်။` → random `ပါတယ်။` / `တယ်။`, `ပါသည်။` never doubled, multi-sentence lines, other endings untouched
 - `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), HTTP API 200/400/403/404, READ AS fixed, `[delay]` countdown, `PanelState` resets
 
 ---

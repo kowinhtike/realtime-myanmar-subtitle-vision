@@ -11,7 +11,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from text_tank import TextTank  # noqa: E402
-from watch import Speaker, _grace_wait, spoken_style  # noqa: E402
+from watch import Speaker, _grace_wait  # noqa: E402
 
 
 class FakeTTS:
@@ -96,32 +96,16 @@ class SpeakerTests(unittest.TestCase):
             return "ဒါက ကောင်းသည်။ ဒါက မကောင်းပါသည်။"
 
         tank, tts, _speaker, done, _played = self.make_speaker(translate, expect=1)
-        with unittest.mock.patch("watch.random.choice", return_value="ပါတယ်။"):
+        with unittest.mock.patch("spoken_style.random.choice", return_value="ပါတယ်။"):
             tank.feed("This is good. This is not good.", trusted=True)
             self.assertTrue(done.wait(5))
         self.assertEqual(tts.spoken, ["ဒါက ကောင်းပါတယ်။ ဒါက မကောင်းပါတယ်။"])
 
         tank, tts, _speaker, done, _played = self.make_speaker(translate, expect=1)
-        with unittest.mock.patch("watch.random.choice", return_value="တယ်။"):
+        with unittest.mock.patch("spoken_style.random.choice", return_value="တယ်။"):
             tank.feed("This is good. This is not good.", trusted=True)
             self.assertTrue(done.wait(5))
         self.assertEqual(tts.spoken, ["ဒါက ကောင်းတယ်။ ဒါက မကောင်းပါတယ်။"])
-
-    def test_spoken_style_rules(self):
-        polite = spoken_style("သူက သွားသည်။", chooser=lambda: "ပါတယ်။")
-        plain = spoken_style("သူက သွားသည်။", chooser=lambda: "တယ်။")
-        self.assertEqual(polite, "သူက သွားပါတယ်။")
-        self.assertEqual(plain, "သူက သွားတယ်။")
-        # stem already ends with ပါ -> always ပါတယ်။ (never ပါပါတယ်။ / ပါတယ်။)
-        self.assertEqual(spoken_style("ဖြစ်ပါသည်။", chooser=lambda: "တယ်။"), "ဖြစ်ပါတယ်။")
-        self.assertEqual(spoken_style("ဘယ်ကိုသွားမှာလဲ။"), "ဘယ်ကိုသွားမှာလဲ။")  # unchanged
-        self.assertEqual(spoken_style("သူက သွားသည်။ ငါက နေသည်။", chooser=lambda: "တယ်။"),
-                         "သူက သွားတယ်။ ငါက နေတယ်။")
-
-    def test_spoken_style_alternates_both_endings(self):
-        # random choice: over many lines both "ပါတယ်။" and "တယ်။" must show up
-        seen = {spoken_style("သူက သွားသည်။") for _ in range(60)}
-        self.assertEqual(seen, {"သူက သွားပါတယ်။", "သူက သွားတယ်။"})
 
     def test_three_failures_disable_translator(self):
         calls = {"n": 0}

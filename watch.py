@@ -25,7 +25,6 @@ import json
 import math
 import os
 import queue
-import random
 import re
 import signal
 import subprocess
@@ -38,28 +37,11 @@ from PIL import Image
 
 import capture
 import ocr
+from spoken_style import spoken_style  # listening style for Burmese TTS (သည်။ -> ပါတယ်။ / တယ်။)
 
 
 def normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
-
-
-# Spoken style right before TTS: the translator often ends sentences with the literary
-# marker "သည်။" (e.g. "ဖြစ်သည်။"), which sounds like reading a book aloud. Rewrite it
-# into spoken Burmese, choosing at random between the polite "ပါတယ်။" and the plain
-# "တယ်။" ("ဖြစ်ပါတယ်။" / "ဖြစ်တယ်။") so repeated lines do not sound monotonous.
-# "ပါသည်။" already has the polite "ပါ" in its stem, so it always becomes "ပါတယ်။"
-# (otherwise it would turn into "ပါပါတယ်။").
-_SPOKEN_POLITE = re.compile(r"ပါသည်\s*။")
-_SPOKEN_LITERARY = re.compile(r"သည်\s*။")
-_SPOKEN_CHOICES = ("ပါတယ်။", "တယ်။")
-
-
-def spoken_style(text: str, chooser=None) -> str:
-    """Rewrite literary "သည်။" endings into spoken Burmese ("ပါတယ်။" or "တယ်။" at random)."""
-    pick = chooser if chooser is not None else (lambda: random.choice(_SPOKEN_CHOICES))
-    text = _SPOKEN_POLITE.sub("ပါတယ်။", text)
-    return _SPOKEN_LITERARY.sub(lambda _match: pick(), text)
 
 
 def fit_region_to_monitors(region, monitors, margin: int = 48):
