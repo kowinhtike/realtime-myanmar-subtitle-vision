@@ -2,7 +2,7 @@
 
 **Realtime screen subtitles read aloud in Burmese — on macOS**
 
-![Tests: 259 passed](https://img.shields.io/badge/tests-259%20passed-brightgreen.svg)
+![Tests: 260 passed](https://img.shields.io/badge/tests-260%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -16,6 +16,10 @@ subtitle text appears there (movie, YouTube, Telegram, Zoom — any app), keeps 
 English text **once** to Burmese right before TTS, and speaks every line with a natural **Burmese voice**
 (Nara Mini v1, `shoon`). You control it from a **web panel** (`http://127.0.0.1:8765/`) or the **Tk panel**
 ("Subtitle Radio"). Everything runs locally on your Mac — no account, no cloud.
+
+![RMSV in real use — the rectangle sits over the video subtitle and the floating pill (OCR engine · READ · RECT · Latest Subtitle) is on the right](docs/shot-real.jpg)
+
+*Real usage — the rectangle is placed over the subtitle line and READ is switched on from the floating pill on the right. More → [Website (Burmese/English)](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/)*
 
 ```
 screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
@@ -69,7 +73,7 @@ Python, all models and the translator engine are bundled inside the app — no i
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | how to run the 259 tests |
+| [Tests](#-tests) | how to run the 260 tests |
 | [Troubleshooting](#-troubleshooting) | symptom → fix table |
 | [Privacy & security](#-privacy--security) | local-only, LAN caveat |
 | [Limitations & roadmap](#-limitations--roadmap) | what is not done yet |
@@ -112,7 +116,7 @@ Python, all models and the translator engine are bundled inside the app — no i
   from Hugging Face (asking for a token for the gated VoxNexus-MT), builds the translator engine, checks Screen
   Recording and runs a self-test (`demo.py`, translator, Apple Vision, GGUF checksum). `mysub check` prints a
   read-only status report at any time.
-- **259 automated tests** — stdlib unittest suite that runs without models.
+- **260 automated tests** — stdlib unittest suite that runs without models.
 
 ---
 
@@ -166,7 +170,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (this also stops the watcher child).
 - Tk panel instead: `.venv/bin/python -u radio_gui.py --autostart` (do not autostart both at the same time —
   you would get two watchers).
-- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 259 tests OK.
+- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 260 tests OK.
 
 ---
 
@@ -446,7 +450,7 @@ vendor/
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
 | `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
-| `tests/` | 259 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
+| `tests/` | 260 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
 | `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
 | `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | How to contribute · Contributor Covenant 2.1 · how to report a vulnerability privately |
@@ -591,7 +595,7 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 259 tests ... OK   (no models needed, ~5 s)
+# → Ran 260 tests ... OK   (no models needed, ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing

@@ -11,11 +11,11 @@
 <meta property="og:url" content="https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/">
 <meta property="og:title" content="RMSV — Realtime Myanmar Subtitle Vision">
 <meta property="og:description" content="Screen subtitles → OCR → English→Burmese translation → natural Burmese voice. Free, on-device, macOS.">
-<meta property="og:image" content="https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/shot-panel.jpg">
+<meta property="og:image" content="https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/shot-real.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="RMSV — Realtime Myanmar Subtitle Vision">
 <meta name="twitter:description" content="Screen subtitles read aloud in Burmese — free, 100% on-device for macOS.">
-<meta name="twitter:image" content="https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/shot-panel.jpg">
+<meta name="twitter:image" content="https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/shot-real.jpg">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
@@ -91,7 +91,7 @@
   .btn small { font-weight: 600; opacity: 0.72; font-size: 11.5px; }
   .hero-note { margin: 14px 0 0; font-size: 12.5px; color: var(--muted); }
 
-  .stage { position: relative; padding: 0 0 30px; }
+  .stage { position: relative; padding: 0; }
   .stage::before {
     content: ""; position: absolute; inset: 6% 0 4% 0; z-index: 0; border-radius: 40px;
     background: radial-gradient(closest-side, rgba(0, 224, 138, 0.20), transparent 72%); filter: blur(10px);
@@ -106,28 +106,22 @@
   .win-bar { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; background: #0e141c; border-bottom: 1px solid var(--border-soft); }
   .tl { width: 11px; height: 11px; border-radius: 50%; flex: none; }
   .tl.r { background: #ff5f57; } .tl.y { background: #febc2e; } .tl.g { background: #28c840; }
-  .win-title { flex: 1; text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; margin-right: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .win-title { flex: 1; min-width: 0; text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; margin-right: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .win img { display: block; width: 100%; height: auto; }
 
-  .pill {
-    position: absolute; z-index: 2; right: -8px; bottom: 0; width: 150px; padding: 7px 8px 6px;
-    border-radius: 13px; background: #0f1620; border: 1px solid #26374a;
-    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6); font-size: 10.5px; line-height: 1.2;
-  }
-  .pill-ocr { display: flex; gap: 3px; margin-bottom: 5px; }
-  .pill-ocr span { flex: 1; text-align: center; padding: 3px 0; border-radius: 6px; font-weight: 700; font-size: 9.5px; color: var(--muted); background: #0b1119; border: 1px solid #1d2a39; }
-  .pill-ocr span.on { color: var(--accent-ink); background: var(--accent); border-color: transparent; }
-  .pill-row { display: flex; align-items: center; gap: 5px; padding: 4px 2px; border-top: 1px solid #182330; color: var(--text-2); font-weight: 700; }
-  .pill-row .lbl { color: var(--text); letter-spacing: 0.02em; }
-  .pill-row .sub { font-weight: 600; color: var(--accent); font-size: 9px; margin-left: auto; }
-  .pill-row .sw { margin-left: auto; width: 24px; height: 13px; border-radius: 999px; background: var(--accent); position: relative; flex: none; }
-  .pill-row .sw::after { content: ""; position: absolute; right: 1.5px; top: 1.5px; width: 10px; height: 10px; border-radius: 50%; background: #06130d; }
-  .pill-row.last { justify-content: center; color: var(--text-2); }
+  /* real-usage legend under the hero window */
+  .legend { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 14px; margin-top: 14px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .legend > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend i { font-style: normal; width: 16px; height: 16px; border-radius: 5px; display: inline-grid; place-items: center; font-size: 9px; flex: none; }
+  .legend .lg-rect { border: 1.5px solid var(--accent); background: rgba(0, 224, 138, 0.10); }
+  .legend .lg-pill { border: 1px solid #2d4054; background: var(--surface-3); }
+  .legend .lg-voice { color: var(--accent); background: rgba(0, 224, 138, 0.10); }
+  .real-tag { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; color: var(--accent); background: rgba(0, 224, 138, 0.10); border: 1px solid rgba(0, 224, 138, 0.32); }
+  .real-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(0, 224, 138, 0.18); }
   @media (max-width: 920px) {
-    .hero { grid-template-columns: 1fr; padding: 36px 0 22px; gap: 30px; }
+    .hero { grid-template-columns: minmax(0, 1fr); padding: 36px 0 22px; gap: 30px; }
     .hero h1 { font-size: 34px; }
-    .stage { order: 2; max-width: 620px; }
-    .pill { right: 4px; width: 136px; }
+    .stage { order: 2; max-width: 680px; }
   }
 
   /* ---------- stats strip ---------- */
@@ -307,14 +301,14 @@
     </div>
     <div class="stage">
       <div class="win">
-        <div class="win-bar"><span class="tl r"></span><span class="tl y"></span><span class="tl g"></span><span class="win-title">RMSV — Realtime Myanmar Subtitle Vision</span></div>
-        <a href="shot-panel.jpg" target="_blank" rel="noopener" aria-label="RMSV control panel screenshot"><img src="shot-panel.jpg" alt="RMSV control panel: Now reading, Controls and Text Tank" width="1280" height="900"></a>
+        <div class="win-bar"><span class="tl r"></span><span class="tl y"></span><span class="tl g"></span><span class="win-title">RMSV in real use — subtitle frame + floating pill</span></div>
+        <a href="shot-real.jpg" target="_blank" rel="noopener" aria-label="RMSV in real use — screenshot"><img src="shot-real.jpg" alt="RMSV in real use: a green rectangle around the video subtitle &quot;Ugh, not again.&quot; Leader thought., and the floating pill (READ on, RECT, Latest Subtitle, OCR engine) on the right" width="1920" height="1080"></a>
       </div>
-      <div class="pill" aria-hidden="true">
-        <div class="pill-ocr"><span>မြန်မာ</span><span class="on">English</span></div>
-        <div class="pill-row"><span class="lbl">READ</span><span class="sub">ON</span><span class="sw"></span></div>
-        <div class="pill-row"><span class="lbl">RECT</span><span class="sw"></span></div>
-        <div class="pill-row last"><span class="lbl">Latest Subtitle</span></div>
+      <div class="legend">
+        <b class="real-tag"><i></i><span class="my">REAL USAGE · တကယ်သုံးနေစဉ်</span><span class="en">REAL USAGE</span></b>
+        <span><i class="lg-rect"></i><span class="my">Rectangle = subtitle နေရာ</span><span class="en">Rectangle = subtitle area</span></span>
+        <span><i class="lg-pill"></i><span class="my">Pill = READ · RECT · OCR</span><span class="en">Pill = READ · RECT · OCR</span></span>
+        <span><i class="lg-voice">♪</i><span class="my">အသံ = မြန်မာ</span><span class="en">Voice = Burmese</span></span>
       </div>
     </div>
   </div>
@@ -357,7 +351,7 @@
       <div class="sec-head rv">
         <div class="sec-kicker">02 · Screenshots</div>
         <h2><span class="my">App ကို လှမ်းကြည့်ပါ</span><span class="en">A look inside the app</span></h2>
-        <p class="sub"><span class="my">App window ထဲက control panel, မြန်မာလို Guide နဲ့ About &amp; licences — ပုံကို နှိပ်ရင် ကြီးကြီး ကြည့်နိုင်တယ်။</span><span class="en">The control panel inside the app window, the Burmese Guide, and About &amp; licences — click an image to open it full size.</span></p>
+        <p class="sub"><span class="my">အပေါ်က ပုံက <b>တကယ့်အသုံးပြုနေစဉ်</b> (video subtitle ပေါ် rectangle + ညာဘက်က floating pill)။ အောက်က ပုံတွေကတော့ App window ထဲက control panel, မြန်မာလို Guide နဲ့ About &amp; licences — ပုံကို နှိပ်ရင် ကြီးကြီး ကြည့်နိုင်တယ်။</span><span class="en">The picture above is <b>real usage</b> (the rectangle over the video subtitle, the floating pill on the right). Below: the control panel inside the app window, the Burmese Guide, and About &amp; licences — click an image to open it full size.</span></p>
       </div>
       <div class="gallery rv">
         <a class="shot" href="shot-panel.jpg" target="_blank" rel="noopener">

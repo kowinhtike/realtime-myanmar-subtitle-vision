@@ -39,6 +39,12 @@ class LandingPageTests(unittest.TestCase):
                        "CC BY-NC-SA 4.0"):
             self.assertIn(marker, self.html)
 
+    def test_real_usage_screenshot(self):
+        self.assertIn("shot-real.jpg", self.html)
+        self.assertIn("REAL USAGE", self.html)
+        self.assertIn("တကယ်သုံးနေစဉ်", self.html)
+        self.assertIn("shot-real.jpg", self.html.split("</head>")[0])  # og:image / twitter:image
+
     def test_guide_and_faq_content(self):
         self.assertGreaterEqual(self.html.count("<details"), 7)  # FAQ entries
         for marker in ("Screen Recording", "OCR engine", "Latest Subtitle", "removable volume",
@@ -47,7 +53,7 @@ class LandingPageTests(unittest.TestCase):
 
     def test_local_images_exist(self):
         refs = set(re.findall(r'(?:src|href)="([^"#:]+\.(?:png|jpg|jpeg|svg|webp))"', self.html))
-        for shot in ("icon.png", "shot-panel.jpg", "shot-guide.jpg", "shot-about.jpg"):
+        for shot in ("icon.png", "shot-real.jpg", "shot-panel.jpg", "shot-guide.jpg", "shot-about.jpg"):
             self.assertIn(shot, refs)
         for ref in refs:
             self.assertTrue((DOCS / ref).is_file(), f"missing docs/{ref}")
