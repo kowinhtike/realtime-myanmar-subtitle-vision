@@ -1,0 +1,145 @@
+"""Regression tests for the panel's watcher-output parser (RadioApp._handle_line)."""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import panel_core  # noqa: E402
+import radio_gui  # noqa: E402
+
+
+class _Var:
+    def __init__(self):
+        self.value = ""
+
+    def set(self, v):
+        self.value = v
+
+
+def make_app():
+    app = radio_gui.RadioApp.__new__(radio_gui.RadioApp)
+    app.state = panel_core.PanelState()
+    app.heard_var = _Var()
+    app.translated_var = _Var()
+    app.speak_var = _Var()
+    app.hint_var = _Var()
+    app.tank_state = {}
+    app.status = []
+    app.renders = 0
+    app._set_status = lambda *a, **k: app.status.append(a)
+    app._render_tank = lambda: setattr(app, "renders", app.renders + 1)
+    return app
+
+
+class GuiParseTests(unittest.TestCase):
+    def test_two_line_ocr_block_joined(self):
+        app = make_app()
+        for line in ("[12:00:00] line one", "line two  | scores 0.98 0.96", ""):
+            app._handle_line(line)
+        self.assertEqual(app.heard_var.value, "line one / line two")
+        self.assertFalse(app.state._heard_open)
+
+    def test_single_line_block(self):
+        app = make_app()
+        for line in ("[12:00:01] only line  | scores 0.90", ""):
+            app._handle_line(line)
+        self.assertEqual(app.heard_var.value, "only line")
+        self.assertFalse(app.state._heard_open)
+
+    def test_new_block_replaces_previous(self):
+        app = make_app()
+        for line in ("[12:00:00] first  | scores 0.9", "", "[12:00:02] second  | scores 0.9", ""):
+            app._handle_line(line)
+        self.assertEqual(app.heard_var.value, "second")
+
+    def test_no_text_closes_block(self):
+        app = make_app()
+        app._handle_line("[12:00:05] (no text)")
+        self.assertFalse(app.state._heard_open)
+        self.assertEqual(app.heard_var.value, "")
+
+    def test_tank_json_updates_state_and_renders(self):
+        app = make_app()
+        payload = '{"pending": "hold", "stable": 2, "queue": ["a", "b"], "spoken": ["z"], "dropped": 0, "synth": "a", "play": "a"}'
+        app._handle_line("  [tank] " + payload)
+        self.assertEqual(app.tank_state["queue"], ["a", "b"])
+        self.assertEqual(app.tank_state["pending"], "hold")
+        self.assertEqual(app.renders, 1)
+
+    def test_watching_line_sets_status_and_hint(self):
+        app = make_app()
+        app._handle_line("watching: x=-19 y=-640 w=1256 h=239  |  interval: 0.250s  |  engine: burmese")
+        self.assertEqual(app.hint_var.value, "x=-19 y=-640 w=1256 h=239")
+        self.assertIn("ON AIR", app.status[-1][0])
+
+    def test_tank_and_speak_lines_update_speak_text(self):
+        app = make_app()
+        app._handle_line("  -> tank: မင်္ဂလာပါ  (queue 1)")
+        self.assertEqual(app.speak_var.value, "မင်္ဂလာပါ")
+        app._handle_line("  >> speak: မင်္ဂလာပါ")
+        self.assertEqual(app.speak_var.value, "မင်္ဂလာပါ")
+        self.assertIn("speaking", app.status[-1][0])
+
+    def test_error_line_marks_error(self):
+        app = make_app()
+        app._handle_line("Traceback (most recent call last):")
+        self.assertIn("ERROR", app.status[-1][0])
+
+    def test_vision_two_line_block_without_scores_joined(self):
+        app = make_app()
+        for line in ("[12:00:00] line one", "line two", ""):
+            app._handle_line(line)
+        self.assertEqual(app.heard_var.value, "line one / line two")
+        self.assertFalse(app.state._heard_open)
+
+    def test_build_args_follows_ocr_engine_setting(self):
+        app = make_app()
+        app.settings = {"speed": 1.4, "fps": 4, "idle": True, "ocr": "english"}
+        args = app.build_args()
+        self.assertEqual(args[args.index("--engine") + 1], "vision")
+        self.assertEqual(args[args.index("--lang") + 1], "en-US")
+        self.assertIn("--translate", args)  # English mode translates to Burmese by default
+        self.assertEqual(args[args.index("--start-delay") + 1], "10")  # START grace period
+        self.assertNotIn("--start-delay", app.build_args(start_delay=0))  # restart: read at once
+        app.settings["ocr"] = "burmese"
+        args = app.build_args()
+        self.assertEqual(args[args.index("--engine") + 1], "burmese")
+        self.assertNotIn("--lang", args)
+        self.assertNotIn("--translate", args)
+
+    def test_build_args_translate_cannot_be_switched_off(self):
+        # READ AS is fixed to Burmese: even a stale translate=False must not drop --translate
+        app = make_app()
+        app.settings = {"speed": 1.4, "fps": 4, "idle": True, "ocr": "english", "translate": False}
+        args = app.build_args()
+        self.assertEqual(args[args.index("--engine") + 1], "vision")
+        self.assertIn("--translate", args)
+
+    def test_translated_line_stays_until_next_translation(self):
+        app = make_app()
+        for line in ("[12:00:00] Where are you going?", "  [my] မင်း ဘယ်သွားနေတာလဲ။", ""):
+            app._handle_line(line)
+        self.assertEqual(app.heard_var.value, "Where are you going?")
+        self.assertEqual(app.translated_var.value, "မင်း ဘယ်သွားနေတာလဲ။")
+        self.assertFalse(app.state._heard_open)
+        # translation now happens at TTS time: a new OCR block (next subtitle appearing
+        # while the previous line is still being read) must not clear it
+        app._handle_line("[12:00:02] Next subtitle")
+        self.assertEqual(app.translated_var.value, "မင်း ဘယ်သွားနေတာလဲ။")
+        # ... it changes only when the next line is translated for TTS
+        app._handle_line("  [my] နောက်တစ်ကြောင်း။")
+        self.assertEqual(app.translated_var.value, "နောက်တစ်ကြောင်း။")
+
+    def test_translate_engine_lines_are_ignored_by_ocr_block(self):
+        app = make_app()
+        for line in ("[12:00:00] line one", "line two", "  [my] မြန်မာ", ""):
+            app._handle_line(line)
+        self.assertEqual(app.heard_var.value, "line one / line two")
+        self.assertEqual(app.translated_var.value, "မြန်မာ")
+
+
+if __name__ == "__main__":
+    unittest.main()

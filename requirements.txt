@@ -1,0 +1,20 @@
+mss>=10.0
+pillow>=10.0
+pyobjc-framework-Vision>=10.0
+pyobjc-framework-Quartz>=10.0
+pyobjc-framework-AVFoundation>=10.0
+paddlepaddle==3.2.0
+opencv-python-headless
+pyyaml
+pyclipper
+shapely
+scikit-image
+requests
+tqdm
+setuptools
+onnxruntime>=1.23.2
+phonemizer-fork==3.3.2
+espeakng-loader==0.2.4
+# misaki 0.9.4 (pinned by the model card) needs Python <3.13; tts_nara.py normalises the return shape
+misaki==0.7.4
+num2words>=0.5.14

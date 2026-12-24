@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="color-scheme" content="dark">
+<title>Subtitle Radio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300e08a'/%3E%3Crect x='6' y='13' width='4' height='6' rx='2' fill='%2304150e'/%3E%3Crect x='12' y='8' width='4' height='16' rx='2' fill='%2304150e'/%3E%3Crect x='18' y='5' width='4' height='22' rx='2' fill='%2304150e'/%3E%3Crect x='24' y='11' width='4' height='10' rx='2' fill='%2304150e'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0b0f14;
+    --surface: #111822;
+    --surface-2: #151d29;
+    --surface-3: #1c2736;
+    --border: #22303f;
+    --border-soft: #1a2532;
+    --text: #e9eff6;
+    --text-2: #a7b6c8;
+    --muted: #71839a;
+    --accent: #00e08a;
+    --accent-strong: #1bf2a2;
+    --accent-ink: #03150d;
+    --accent-soft: rgba(0, 224, 138, 0.10);
+    --danger: #ff5d6c;
+    --warn: #ffb454;
+    --radius: 16px;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", Arial,
+            "Myanmar Sangam MN", "Noto Sans Myanmar", "Padauk", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body {
+    min-height: 100dvh;
+    background:
+      radial-gradient(1100px 560px at 10% -12%, rgba(0, 224, 138, 0.075), transparent 60%),
+      radial-gradient(900px 520px at 100% 0%, rgba(86, 140, 255, 0.06), transparent 55%),
+      var(--bg);
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+  }
+  button { font-family: inherit; }
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  code { font-family: var(--mono); }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(11, 15, 20, 0.82);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .topbar-inner {
+    max-width: 1120px; margin: 0 auto; padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 11px; flex: none;
+    background: linear-gradient(135deg, #19f2a2, #00a868);
+    display: grid; place-items: center;
+    box-shadow: 0 6px 18px rgba(0, 224, 138, 0.20);
+  }
+  .brand-text { min-width: 0; }
+  h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
+  .brand-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; margin-top: 1px; }
+  .topbar-actions { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+  .status {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 36px; padding: 0 14px 0 12px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--border);
+    font-size: 12.5px; font-weight: 600; color: var(--text-2);
+    max-width: 100%; min-width: 0;
+  }
+  .status .dot { width: 8px; height: 8px; border-radius: 50%; background: #3d4b5c; flex: none; }
+  #statusText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status[data-tone="ok"] { color: var(--accent); border-color: rgba(0, 224, 138, 0.32); background: rgba(0, 224, 138, 0.075); }
+  .status[data-tone="ok"] .dot { background: var(--accent); animation: breath 2.4s ease-in-out infinite; }
+  .status[data-tone="warn"] { color: var(--warn); border-color: rgba(255, 180, 84, 0.32); background: rgba(255, 180, 84, 0.075); }
+  .status[data-tone="warn"] .dot { background: var(--warn); animation: blink 1s ease-in-out infinite; }
+  .status[data-tone="danger"] { color: var(--danger); border-color: rgba(255, 93, 108, 0.38); background: rgba(255, 93, 108, 0.085); }
+  .status[data-tone="danger"] .dot { background: var(--danger); }
+  @keyframes breath { 0%, 100% { box-shadow: 0 0 0 0 rgba(0, 224, 138, 0.35); } 50% { box-shadow: 0 0 0 5px rgba(0, 224, 138, 0.0); } }
+  @keyframes blink { 50% { opacity: 0.35; } }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 24px; padding: 0 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; color: var(--text-2);
+    background: var(--surface-2); border: 1px solid var(--border-soft);
+    white-space: nowrap;
+  }
+  .chip.mono { font-family: var(--mono); font-size: 11px; color: var(--accent); background: rgba(0, 224, 138, 0.08); border-color: rgba(0, 224, 138, 0.2); }
+  .chip.subtle { color: var(--muted); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 38px; padding: 0 16px; border-radius: 10px; border: 1px solid transparent;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.01em; cursor: pointer;
+    white-space: nowrap; transition: filter 0.12s, transform 0.06s, background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn .ic { width: 13px; height: 13px; flex: none; }
+  .btn .short { display: none; }
+  .btn-primary[data-mode="start"] { background: linear-gradient(180deg, #17f0a2, #00c878); color: var(--accent-ink); box-shadow: 0 6px 18px rgba(0, 224, 138, 0.22); }
+  .btn-primary[data-mode="stop"] { background: linear-gradient(180deg, #ff6e7c, #e84656); color: #1a0508; box-shadow: 0 6px 18px rgba(255, 93, 108, 0.22); }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.07); }
+  .btn[data-mode="start"] .ic-stop { display: none; }
+  .btn[data-mode="stop"] .ic-start { display: none; }
+
+  /* ---------- page ---------- */
+  .page { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .banner {
+    margin: 14px 0 0; padding: 10px 14px; border-radius: 12px;
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255, 93, 108, 0.10); border: 1px solid rgba(255, 93, 108, 0.35);
+    color: #ffc1c7; font-size: 12.5px; font-weight: 600;
+  }
+  .banner svg { width: 15px; height: 15px; flex: none; }
+
+  .layout {
+    padding: 20px 0 10px;
+    display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: 16px; align-items: start;
+  }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset, 0 14px 34px rgba(0, 0, 0, 0.22);
+    overflow: hidden; min-width: 0;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    min-height: 46px; padding: 10px 18px; border-bottom: 1px solid var(--border-soft);
+    flex-wrap: wrap;
+  }
+  .card-title { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  .card-body { padding: 16px 18px 18px; }
+
+  /* ---------- now reading ---------- */
+  .label {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .label svg { width: 13px; height: 13px; flex: none; opacity: 0.85; }
+  .label.accent { color: var(--accent); }
+  .speak {
+    margin-top: 8px; font-size: 22px; line-height: 1.42; font-weight: 600; color: var(--text);
+    min-height: 2.84em; word-break: break-word;
+  }
+  .placeholder { color: var(--muted) !important; font-weight: 500 !important; }
+  .pipeline {
+    margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-soft);
+    display: grid; grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr); gap: 10px; align-items: start;
+  }
+  .pipe-block { min-width: 0; }
+  .pipe-arrow { display: flex; align-items: center; justify-content: center; padding-top: 20px; color: var(--muted); }
+  .pipe-arrow svg { width: 16px; height: 16px; }
+  .heard, .translated { margin-top: 6px; font-size: 14px; line-height: 1.5; word-break: break-word; min-height: 1.5em; }
+  .heard { color: var(--text-2); }
+  .translated { color: var(--accent); font-weight: 500; }
+
+  /* ---------- controls ---------- */
+  .ctrl-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 0; border-bottom: 1px solid var(--border-soft);
+  }
+  .ctrl-row:first-child { padding-top: 2px; }
+  .ctrl-row:last-child { border-bottom: 0; padding-bottom: 2px; }
+  .ctrl-info { min-width: 0; }
+  .ctrl-name { font-size: 13.5px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ctrl-desc { margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+  .val {
+    font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--accent);
+    background: rgba(0, 224, 138, 0.10); border: 1px solid rgba(0, 224, 138, 0.2);
+    padding: 1px 7px; border-radius: 6px; line-height: 1.5;
+  }
+  .seg { display: inline-flex; flex: none; background: #0c1219; border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button {
+    appearance: none; border: 0; background: transparent; color: var(--text-2);
+    font-size: 12.5px; font-weight: 600; padding: 7px 13px; border-radius: 7px; cursor: pointer;
+    white-space: nowrap; transition: background 0.12s, color 0.12s, opacity 0.12s;
+  }
+  .seg button:hover:not(.on) { color: var(--text); background: rgba(255, 255, 255, 0.045); }
+  .seg button.on { background: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 8px rgba(0, 224, 138, 0.25); }
+  .seg button.on:hover { background: var(--accent-strong); }
+  .seg button.pending { opacity: 0.55; }
+  .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .switch { position: relative; display: inline-flex; flex: none; cursor: pointer; }
+  .switch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+  .switch .track {
+    width: 42px; height: 24px; border-radius: 999px; position: relative;
+    background: var(--surface-3); border: 1px solid var(--border); transition: background 0.15s, border-color 0.15s;
+  }
+  .switch .track::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+    background: #8597ac; transition: transform 0.15s, background 0.15s;
+  }
+  .switch input:checked + .track { background: rgba(0, 224, 138, 0.22); border-color: rgba(0, 224, 138, 0.45); }
+  .switch input:checked + .track::after { transform: translateX(18px); background: var(--accent); }
+  .switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- tank ---------- */
+  .badges { display: flex; gap: 6px; }
+  .badge {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+    background: rgba(0, 224, 138, 0.10); color: var(--accent); border: 1px solid rgba(0, 224, 138, 0.22); white-space: nowrap;
+  }
+  .badge.hold { background: rgba(255, 180, 84, 0.08); color: var(--warn); border-color: rgba(255, 180, 84, 0.22); }
+  .badge.zero { background: var(--surface-2); color: var(--muted); border-color: var(--border-soft); }
+  .tank { display: flex; flex-direction: column; gap: 14px; }
+  .t-head {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+  }
+  .t-head .line { flex: 1; height: 1px; background: var(--border-soft); }
+  .t-list { display: flex; flex-direction: column; gap: 4px; }
+  .t-item {
+    font-size: 13.5px; line-height: 1.5; padding: 5px 9px; border-radius: 8px;
+    color: var(--text-2); word-break: break-word;
+  }
+  .t-item.next { background: var(--accent-soft); color: var(--text); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+  .t-item.hold { background: rgba(255, 180, 84, 0.08); color: #ffd39a; box-shadow: inset 3px 0 0 var(--warn); }
+  .t-item.dim { color: var(--muted); }
+  .t-item .idx { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-right: 7px; }
+  .t-item.next .idx { color: var(--accent); }
+  .t-item.hold .idx { color: var(--warn); }
+  .t-item .meta { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-left: 7px; white-space: nowrap; }
+  .t-empty { font-size: 13px; color: var(--muted); padding: 3px 9px; }
+
+  /* ---------- log ---------- */
+  .log-tools { display: flex; align-items: center; gap: 10px; }
+  .check { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .check input { accent-color: var(--accent); margin: 0; }
+  .btn-ghost {
+    appearance: none; background: transparent; border: 1px solid var(--border); color: var(--text-2);
+    font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 7px; cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+  }
+  .btn-ghost:hover { background: var(--surface-3); color: var(--text); }
+  .log-wrap { position: relative; }
+  .log {
+    height: 264px; overflow: auto; padding: 12px 16px; background: #080c11;
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.6; color: #9db0c5;
+    white-space: pre-wrap; word-break: break-word;
+    scrollbar-width: thin; scrollbar-color: #2b394a transparent;
+  }
+  .log::-webkit-scrollbar { width: 8px; }
+  .log::-webkit-scrollbar-thumb { background: #2b394a; border-radius: 8px; }
+  .log .l-my { color: var(--accent); }
+  .log .l-speak { color: #f3f7fb; font-weight: 600; }
+  .log .l-tank { color: #c2d0df; }
+  .log .l-synth { color: #7fd0ff; }
+  .log .l-dim { color: #5a6a7d; }
+  .log .l-sys { color: #ffcf8f; }
+  .log .l-err { color: var(--danger); }
+  .log .log-empty { color: var(--muted); font-family: var(--sans); font-size: 12.5px; }
+  .log-jump {
+    position: absolute; right: 14px; bottom: 12px;
+    appearance: none; border: 1px solid var(--border); background: var(--surface-3); color: var(--text);
+    font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  }
+  .log-jump:hover { background: #243245; }
+
+  /* ---------- footer ---------- */
+  .footer {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
+    padding: 4px 0 38px; font-size: 11.5px; color: var(--muted);
+  }
+  .foot-item { display: inline-flex; align-items: center; gap: 6px; }
+  .foot-item svg { width: 13px; height: 13px; }
+  .footer code {
+    font-size: 11px; color: var(--text-2); background: var(--surface-2);
+    border: 1px solid var(--border-soft); padding: 2px 6px; border-radius: 6px;
+  }
+
+  /* ---------- toast ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 12px;
+    background: #1b2532; border: 1px solid var(--border); color: var(--text);
+    font-size: 12.5px; font-weight: 600; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); z-index: 100;
+  }
+  .toast.error { border-color: rgba(255, 93, 108, 0.5); color: #ffc1c7; }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 920px) {
+    .layout { grid-template-columns: minmax(0, 1fr); padding-top: 14px; gap: 14px; }
+    .col { gap: 14px; }
+    .page { padding: 0 14px; }
+    .topbar-inner { padding: 10px 14px; gap: 10px; }
+    .speak { font-size: 19px; }
+    .log { height: 210px; }
+  }
+  @media (max-width: 760px) {
+    .topbar-inner { flex-wrap: wrap; }
+    .topbar-actions { width: 100%; }
+    .status { flex: 1 1 auto; }
+    .btn { padding: 0 14px; }
+    .btn .long { display: none; }
+    .btn .short { display: inline; }
+    .ctrl-row { flex-direction: column; align-items: stretch; gap: 10px; }
+    .ctrl-row.switch-row { flex-direction: row; align-items: center; justify-content: space-between; }
+    .ctrl-row .seg { display: flex; }
+    .ctrl-row .seg button { flex: 1 1 0; padding: 9px 8px; }
+    .pipeline { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .pipe-arrow { display: none; }
+    .brand-sub { display: none; }
+    .card-head { padding: 10px 14px; }
+    .card-body { padding: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 22 22" fill="none">
+          <rect x="2" y="9" width="3" height="4" rx="1.5" fill="#03150d"/>
+          <rect x="7" y="5" width="3" height="12" rx="1.5" fill="#03150d"/>
+          <rect x="12" y="2" width="3" height="18" rx="1.5" fill="#03150d"/>
+          <rect x="17" y="7" width="3" height="8" rx="1.5" fill="#03150d"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Subtitle Radio</h1>
+        <div class="brand-sub">Live subtitle reader</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="chip mono" id="uptime" hidden title="Time on air">00:00</span>
+      <div class="status" id="statusWrap" data-tone="muted" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="statusText">Connecting…</span>
+      </div>
+      <button id="toggleBtn" class="btn btn-primary" type="button" disabled data-mode="start">
+        <svg class="ic ic-start" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 2.7v10.6a.6.6 0 0 0 .92.5l8.3-5.3a.6.6 0 0 0 0-1L5.52 2.2a.6.6 0 0 0-.92.5Z" fill="currentColor"/></svg>
+        <svg class="ic ic-stop" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor"/></svg>
+        <span class="long" id="toggleLabelLong">Start listening</span>
+        <span class="short" id="toggleLabelShort">Start</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+  <div id="offline" class="banner" role="alert" hidden>
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.2 14.6 13.6H1.4L8 2.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.4v3.2M8 11.7v.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <span>Connection to the panel server lost — retrying every half second…</span>
+  </div>
+
+  <main class="layout">
+    <section class="col">
+      <article class="card">
+        <div class="card-head">
+          <h2 class="card-title">Now reading</h2>
+          <span class="chip" id="engineChip">—</span>
+        </div>
+        <div class="card-body">
+          <div class="label">Speaking</div>
+          <div id="speak" class="speak placeholder">Connecting to the panel server…</div>
+          <div class="pipeline">
+            <div class="pipe-block">
+              <div class="label">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.6C4.7 3.6 2.1 6.2 1.2 8c.9 1.8 3.5 4.4 6.8 4.4s5.9-2.6 6.8-4.4C13.9 6.2 11.3 3.6 8 3.6Zm0 6.9a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z" fill="currentColor"/></svg>
+                Heard by OCR
+              </div>
+              <div id="heard" class="heard placeholder">—</div>
+            </div>
+            <div class="pipe-arrow" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M2.5 8h10m0 0-3.2-3.2M12.5 8l-3.2 3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div class="pipe-block">
+              <div class="label accent">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.2h7M5.5 2.6v1.6M8 4.2c-.4 2.8-2.3 5.2-5 6.4M4 6.3c.8 1.7 2.3 3.1 4.1 3.9M9.5 13.4l2.4-5.8 2.4 5.8M10.3 11.6h3.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+                Spoken in Burmese
+              </div>
+              <div id="translated" class="translated placeholder">—</div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2 class="card-title">Controls</h2>
+          <span class="chip subtle">Applied instantly</span>
+        </div>
+        <div class="card-body">
+          <div class="ctrl-row">
+            <div class="ctrl-info">
+              <div class="ctrl-name">Speech speed <span class="val" id="speedVal">—</span></div>
+              <div class="ctrl-desc">How fast the voice reads each subtitle</div>
+            </div>
+            <div class="seg" id="speedSeg" role="group" aria-label="Speech speed"></div>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-info">
+              <div class="ctrl-name">OCR rate</div>
+              <div class="ctrl-desc">Frames read per second</div>
+            </div>
+            <div class="seg" id="fpsSeg" role="group" aria-label="OCR rate"></div>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-info">
+              <div class="ctrl-name">OCR engine</div>
+              <div class="ctrl-desc" id="engineNote">—</div>
+            </div>
+            <div class="seg" id="ocrSeg" role="group" aria-label="OCR engine"></div>
+          </div>
+          <div class="ctrl-row switch-row">
+            <div class="ctrl-info">
+              <div class="ctrl-name">Slow OCR when idle</div>
+              <div class="ctrl-desc">When no subtitle changes for 10 s, OCR drops to one frame every 2 s until text returns</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="idleChk" aria-label="Slow OCR when idle">
+              <span class="track" aria-hidden="true"></span>
+            </label>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="col">
+      <article class="card">
+        <div class="card-head">
+          <h2 class="card-title">Text tank</h2>
+          <div class="badges">
+            <span class="badge zero" id="badgeReady">0 ready</span>
+            <span class="badge hold zero" id="badgeHold">0 hold</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="tank" class="tank"></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2 class="card-title">Watcher log</h2>
+          <div class="log-tools">
+            <label class="check"><input type="checkbox" id="hideTank" checked><span>Hide [tank]</span></label>
+            <button class="btn-ghost" id="copyLog" type="button" title="Copy the visible log">Copy</button>
+          </div>
+        </div>
+        <div class="log-wrap">
+          <div id="log" class="log" tabindex="0" aria-label="Watcher output"></div>
+          <button id="logJump" class="log-jump" type="button" hidden>↓ Latest</button>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span class="foot-item">
+      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 5V3.5A1.5 1.5 0 0 1 3.5 2H5M11 2h1.5A1.5 1.5 0 0 1 14 3.5V5M14 11v1.5a1.5 1.5 0 0 1-1.5 1.5H11M5 14H3.5A1.5 1.5 0 0 1 2 12.5V11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      Frame <code id="region">—</code>
+    </span>
+    <span class="foot-item">Space = start / stop</span>
+    <span class="foot-item">Settings saved to <code>radio.json</code></span>
+  </footer>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toastText"></span></div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  const SEGMENTS = [
+    { id: "speedSeg", key: "speed", options: [[1.2, "1.2×"], [1.3, "1.3×"], [1.4, "1.4×"], [1.5, "1.5×"], [1.6, "1.6×"]] },
+    { id: "fpsSeg", key: "fps", options: [[4, "4 fps"], [3, "3 fps"], [2, "2 fps"]] },
+    { id: "ocrSeg", key: "ocr", options: [["burmese", "Burmese"], ["english", "English"]] },
+  ];
+  const ENGINE_NOTES = {
+    burmese: "BurVision-Lite (PP-OCRv6) reads Myanmar subtitles directly.",
+    english: "Apple Vision (en-US) reads English subtitles; each line is translated to Burmese (VoxNexus-MT) just before it is spoken.",
+  };
+  const ENGINE_CHIPS = { burmese: "Burmese OCR", english: "English OCR" };
+
+  let state = null;
+  let busy = false;
+  let offline = false;
+  let lastTankJson = "";
+  let lastLogRev = -1;
+  let visibleLog = [];
+  let upBase = 0;
+  let upAt = 0;
+  let toastTimer = null;
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function sameValue(a, b) {
+    if (typeof a === "number" || typeof b === "number") return Math.abs(Number(a) - Number(b)) < 1e-6;
+    return a === b;
+  }
+  function fmtUptime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    const p = (n) => String(n).padStart(2, "0");
+    return h > 0 ? h + ":" + p(m) + ":" + p(r) : p(m) + ":" + p(r);
+  }
+  function toast(msg, kind) {
+    const t = $("toast");
+    $("toastText").textContent = msg;
+    t.classList.toggle("error", kind === "error");
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+  }
+
+  /* ---- segmented controls ---- */
+  for (const seg of SEGMENTS) {
+    const box = $(seg.id);
+    for (const [value, label] of seg.options) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.dataset.value = JSON.stringify(value);
+      b.addEventListener("click", () => {
+        if (busy || !state || offline) return;
+        const v = JSON.parse(b.dataset.value);
+        if (state.settings && sameValue(state.settings[seg.key], v)) return;
+        post("api/settings", { [seg.key]: v }, b);
+      });
+      box.appendChild(b);
+    }
+  }
+
+  /* ---- connection state ---- */
+  function setOffline(on) {
+    if (on === offline) return;
+    offline = on;
+    $("offline").hidden = !on;
+    if (on) {
+      $("statusText").textContent = "Offline — reconnecting…";
+      $("statusWrap").dataset.tone = "danger";
+    }
+    refreshToggle();
+  }
+  function refreshToggle() {
+    const btn = $("toggleBtn");
+    btn.disabled = busy || !state || offline;
+  }
+
+  /* ---- state -> DOM ---- */
+  function apply(st) {
+    state = st;
+    const s = st.settings || {};
+    const ocr = s.ocr === "english" ? "english" : "burmese";
+
+    $("statusText").textContent = st.status || (st.running ? "On air" : "Off air");
+    $("statusWrap").dataset.tone = st.tone || "muted";
+
+    const btn = $("toggleBtn");
+    btn.dataset.mode = st.running ? "stop" : "start";
+    $("toggleLabelLong").textContent = st.running ? "Stop listening" : "Start listening";
+    $("toggleLabelShort").textContent = st.running ? "Stop" : "Start";
+    refreshToggle();
+
+    const speaking = st.speak && st.speak !== "—" ? st.speak : "";
+    const speakEl = $("speak");
+    if (speaking) {
+      speakEl.textContent = speaking;
+      speakEl.classList.remove("placeholder");
+    } else {
+      speakEl.textContent = st.running ? "Listening for subtitles…" : "Not listening — press Start listening";
+      speakEl.classList.add("placeholder");
+    }
+    setText("heard", st.heard);
+    setText("translated", st.translated);
+
+    $("region").textContent = st.region || "unknown";
+    $("engineChip").textContent = ENGINE_CHIPS[ocr];
+    $("engineNote").textContent = ENGINE_NOTES[ocr];
+    $("speedVal").textContent = Number(s.speed).toFixed(2) + "×";
+
+    for (const seg of SEGMENTS) {
+      for (const b of $(seg.id).children) {
+        const on = sameValue(s[seg.key], JSON.parse(b.dataset.value));
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+    }
+    const idle = $("idleChk");
+    if (document.activeElement !== idle) idle.checked = !!s.idle;
+
+    upBase = Number(st.uptime) || 0;
+    upAt = performance.now();
+
+    const tankJson = JSON.stringify(st.tank || {});
+    if (tankJson !== lastTankJson) {
+      lastTankJson = tankJson;
+      renderTank(st.tank || {});
+    }
+    if (st.log_rev !== lastLogRev) {
+      lastLogRev = st.log_rev;
+      renderLog(st.log || []);
+    }
+    document.title = (st.running ? "● " : "") + "Subtitle Radio";
+  }
+  function setText(id, value) {
+    const node = $(id);
+    const has = value && value !== "—";
+    node.textContent = has ? value : "—";
+    node.classList.toggle("placeholder", !has);
+  }
+
+  /* ---- tank ---- */
+  function renderTank(t) {
+    const queue = Array.isArray(t.queue) ? t.queue : [];
+    const pending = t.pending || "";
+    const spoken = Array.isArray(t.spoken) ? t.spoken : [];
+    const synth = t.synth || "";
+    const play = t.play || "";
+    const one = (x) => String(x).replace(/\n/g, " / ");
+
+    const readyBadge = $("badgeReady"), holdBadge = $("badgeHold");
+    readyBadge.textContent = queue.length + " ready";
+    readyBadge.classList.toggle("zero", queue.length === 0);
+    holdBadge.textContent = (pending ? 1 : 0) + " hold";
+    holdBadge.classList.toggle("zero", !pending);
+
+    const box = $("tank");
+    box.replaceChildren();
+    const section = (title) => {
+      const sec = el("div", "t-sec");
+      const head = el("div", "t-head");
+      head.appendChild(el("span", "", title));
+      head.appendChild(el("span", "line"));
+      sec.appendChild(head);
+      const list = el("div", "t-list");
+      sec.appendChild(list);
+      box.appendChild(sec);
+      return list;
+    };
+    const item = (list, cls, idx, text, meta) => {
+      const row = el("div", "t-item " + cls);
+      if (idx) row.appendChild(el("span", "idx", idx));
+      row.appendChild(document.createTextNode(text));
+      if (meta) row.appendChild(el("span", "meta", meta));
+      list.appendChild(row);
+    };
+
+    let list = section("Ready to read");
+    if (queue.length) {
+      queue.slice(0, 6).forEach((text, i) => item(list, i === 0 ? "next" : "norm", String(i + 1), one(text)));
+      if (queue.length > 6) list.appendChild(el("div", "t-empty", "… +" + (queue.length - 6) + " more"));
+    } else {
+      list.appendChild(el("div", "t-empty", "Nothing waiting"));
+    }
+
+    list = section("Holding");
+    if (pending) {
+      const stable = Number(t.stable || 0);
+      item(list, "hold", "·", one(pending), "[" + stable + " frame" + (stable !== 1 ? "s" : "") + "]");
+    } else {
+      list.appendChild(el("div", "t-empty", "—"));
+    }
+
+    list = section("Playing / next up");
+    if (play) item(list, "next", "▶", one(play));
+    if (synth && synth !== play) item(list, "norm", "⇢", one(synth));
+    if (!play && !synth) list.appendChild(el("div", "t-empty", "—"));
+
+    list = section("Spoken");
+    if (spoken.length) spoken.slice(-2).forEach((text) => item(list, "dim", "✓", one(text)));
+    else list.appendChild(el("div", "t-empty", "—"));
+  }
+
+  /* ---- log ---- */
+  function logClass(line) {
+    const s = line.trim();
+    if (s.includes("[my]")) return "l-my";
+    if (s.includes(">> speak:")) return "l-speak";
+    if (s.includes("-> tank:")) return "l-tank";
+    if (s.includes(".. synth:")) return "l-synth";
+    if (s.startsWith("[tank]")) return "l-dim";
+    if (/Traceback|Error|error:/.test(s)) return "l-err";
+    if (s.startsWith("translate:") || s.startsWith("watching:") || s.startsWith("tts error")) return "l-sys";
+    if (s.startsWith("[delay]")) return "l-sys";
+    return "";
+  }
+  function renderLog(lines) {
+    const hide = $("hideTank").checked;
+    const box = $("log");
+    const prevTop = box.scrollTop;
+    const atBottom = box.scrollHeight <= box.clientHeight + 4 ||
+      box.scrollTop + box.clientHeight >= box.scrollHeight - 28;
+    visibleLog = lines.filter((l) => !(hide && l.trim().startsWith("[tank]"))).slice(-200);
+    box.replaceChildren();
+    if (!visibleLog.length) {
+      box.appendChild(el("div", "log-empty", state && state.running
+        ? "Waiting for watcher output…"
+        : "No watcher output yet. Press Start listening to begin."));
+    } else {
+      for (const line of visibleLog) {
+        const cls = logClass(line);
+        box.appendChild(el("div", "l" + (cls ? " " + cls : ""), line));
+      }
+    }
+    if (atBottom) box.scrollTop = box.scrollHeight;
+    else box.scrollTop = prevTop;
+    updateJump();
+  }
+  function updateJump() {
+    const box = $("log");
+    const overflow = box.scrollHeight > box.clientHeight + 8;
+    const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 28;
+    $("logJump").hidden = !overflow || atBottom;
+  }
+  async function copyLog() {
+    const text = visibleLog.join("\n");
+    if (!text) {
+      toast("Nothing to copy yet");
+      return;
+    }
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch (e) {
+      ok = false;
+    }
+    if (!ok) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      ta.remove();
+    }
+    toast(ok ? "Log copied to clipboard" : "Could not copy the log", ok ? "info" : "error");
+  }
+
+  /* ---- network ---- */
+  async function post(path, body, btn) {
+    if (busy) return null;
+    busy = true;
+    refreshToggle();
+    if (btn) {
+      btn.classList.add("pending");
+      btn.disabled = true;
+    }
+    try {
+      const r = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {}),
+        cache: "no-store",
+      });
+      let data = null;
+      try { data = await r.json(); } catch (e) { data = null; }
+      if (!r.ok) {
+        toast((data && data.error) || ("Request failed (" + r.status + ")"), "error");
+      }
+      if (data && data.settings) {
+        setOffline(false);
+        apply(data);
+      }
+      return data;
+    } catch (e) {
+      setOffline(true);
+      toast("Cannot reach the panel server", "error");
+      return null;
+    } finally {
+      busy = false;
+      if (btn) {
+        btn.classList.remove("pending");
+        btn.disabled = false;
+      }
+      refreshToggle();
+    }
+  }
+  function toggle() {
+    if (!state || busy || offline) return;
+    post("api/toggle");
+  }
+
+  async function poll() {
+    try {
+      const r = await fetch("api/state", { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const st = await r.json();
+      setOffline(false);
+      apply(st);
+    } catch (e) {
+      setOffline(true);
+    }
+    setTimeout(poll, 500);
+  }
+
+  /* ---- events ---- */
+  $("toggleBtn").addEventListener("click", toggle);
+  $("idleChk").addEventListener("change", (e) => post("api/settings", { idle: e.target.checked }));
+  $("hideTank").addEventListener("change", () => { if (state) renderLog(state.log || []); });
+  $("copyLog").addEventListener("click", copyLog);
+  $("log").addEventListener("scroll", updateJump);
+  $("logJump").addEventListener("click", () => {
+    const box = $("log");
+    box.scrollTop = box.scrollHeight;
+    updateJump();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.code !== "Space" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target;
+    if (t && t.closest && t.closest("input, textarea, select, button, a, [contenteditable='true']")) return;
+    e.preventDefault();
+    toggle();
+  });
+
+  setInterval(() => {
+    const chip = $("uptime");
+    if (!state || !state.running) {
+      chip.hidden = true;
+      return;
+    }
+    chip.hidden = false;
+    chip.textContent = fmtUptime(upBase + (performance.now() - upAt) / 1000);
+  }, 500);
+
+  poll();
+})();
+</script>
+</body>
+</html>

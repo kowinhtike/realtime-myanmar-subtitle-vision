@@ -1,0 +1,319 @@
+"""Tests for the web control panel (web_gui.py): controller lifecycle + HTTP API.
+
+No models are loaded: the watcher child is replaced by a tiny script that prints the
+watcher stdout protocol and sleeps until it is terminated.
+"""
+import json
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import panel_core  # noqa: E402
+import web_gui  # noqa: E402
+
+FAKE_WATCHER = r'''
+import sys, time
+print("watching: x=1 y=2 w=300 h=100  |  interval: 0.250s  |  engine: vision", flush=True)
+print("translate: English -> Burmese at TTS with VoxNexus-MT (fake)", flush=True)
+print("[12:00:00] Hello there", flush=True)
+print("  -> tank: Hello there  (queue 1)", flush=True)
+print("  [my] ဟယ်လို", flush=True)
+print("  .. synth: ဟယ်လို  (tank 0)", flush=True)
+print("  >> speak: ဟယ်လို", flush=True)
+print('  [tank] {"pending": "", "stable": 0, "queue": ["next line"], "spoken": ["Hello there"], "dropped": 0, "synth": "", "play": ""}', flush=True)
+time.sleep(30)
+'''
+
+
+def wait_for(predicate, timeout=6.0, step=0.05):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        value = predicate()
+        if value:
+            return value
+        time.sleep(step)
+    return predicate()
+
+
+class _PanelCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.tmpdir = Path(self.tmp.name)
+        self.settings_path = self.tmpdir / "radio.json"
+        self.settings_path.write_text(
+            json.dumps({"speed": 1.3, "fps": 4, "idle": True, "ocr": "english", "translate": True}),
+            encoding="utf-8",
+        )
+        self.fake_watch = self.tmpdir / "fake_watch.py"
+        self.fake_watch.write_text(FAKE_WATCHER, encoding="utf-8")
+        self.panel = web_gui.WebPanel(settings_path=self.settings_path, log_path=self.tmpdir / "frame.log")
+
+    def tearDown(self):
+        self.panel.shutdown()
+        self.tmp.cleanup()
+
+
+class PanelControllerTests(_PanelCase):
+    def test_build_args_uses_shared_panel_core(self):
+        args = self.panel.build_args()
+        self.assertEqual(args[args.index("--engine") + 1], "vision")
+        self.assertEqual(args[args.index("--lang") + 1], "en-US")
+        self.assertIn("--translate", args)
+        self.assertEqual(args[args.index("--speed") + 1], "1.30")
+        self.assertEqual(args[args.index("--interval") + 1], "0.250")
+        self.assertEqual(args[args.index("--tail-frames") + 1], "24")
+        # START grace period: reading begins 10 s after the Start press
+        self.assertEqual(args[args.index("--start-delay") + 1], "10")
+        self.assertEqual(panel_core.START_DELAY, 10.0)
+        self.assertNotIn("--start-delay", panel_core.build_args(self.panel.settings, start_delay=0))
+
+    def test_start_press_has_grace_period_but_restarts_do_not(self):
+        seen = []
+
+        def fake_args(start_delay=None):
+            seen.append(start_delay)
+            return [sys.executable, "-u", str(self.fake_watch)]
+
+        self.panel.build_args = fake_args
+        self.panel.start()  # like pressing Start in the web GUI -> default grace period
+        self.assertTrue(wait_for(lambda: self.panel.proc is not None))
+        self.panel.update_settings({"fps": 2})  # restart on a settings change -> no extra wait
+        self.assertTrue(wait_for(lambda: len(seen) >= 2))
+        self.panel.stop()
+        self.assertIsNone(seen[0])  # None -> panel_core.START_DELAY (10 s)
+        self.assertEqual(seen[1], 0)
+
+    def test_start_feeds_state_from_watcher_stdout_and_stop_resets(self):
+        self.panel.build_args = lambda *a, **k: [sys.executable, "-u", str(self.fake_watch)]
+        self.panel.start()
+        snap = wait_for(lambda: (lambda s: s if s["translated"] != "—" and s["tank"] else None)(self.panel.snapshot()))
+        self.assertIsNotNone(snap, "fake watcher output was not parsed in time")
+        self.assertTrue(snap["running"])
+        self.assertEqual(snap["status"], "ON AIR — speaking")
+        self.assertEqual(snap["tone"], "ok")
+        self.assertEqual(snap["speak"], "ဟယ်လို")
+        self.assertEqual(snap["heard"], "Hello there")
+        self.assertEqual(snap["translated"], "ဟယ်လို")
+        self.assertEqual(snap["tank"]["queue"], ["next line"])
+        self.assertTrue(any("-> tank: Hello there" in line for line in snap["log"]))
+        self.assertIn("x=1 y=2 w=300 h=100", snap["hint"])
+
+        self.panel.stop()
+        snap = self.panel.snapshot()
+        self.assertFalse(snap["running"])
+        self.assertEqual(snap["status"], "OFF AIR")
+        self.assertEqual(snap["tank"], {})
+        self.assertEqual(snap["translated"], "—")
+
+    def test_update_settings_validates_and_persists(self):
+        self.panel.update_settings({"ocr": "burmese"})
+        self.assertEqual(self.panel.settings["ocr"], "burmese")
+        saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["ocr"], "burmese")
+        self.assertNotIn("--translate", self.panel.build_args())
+        with self.assertRaises(ValueError):
+            self.panel.update_settings({"ocr": "klingon"})
+        with self.assertRaises(ValueError):
+            self.panel.update_settings({"speed": 99})
+        with self.assertRaises(ValueError):
+            self.panel.update_settings({"fps": "fast"})
+        self.assertEqual(self.panel.settings["ocr"], "burmese")  # bad patch changed nothing
+
+    def test_read_as_is_fixed_to_burmese(self):
+        # READ AS is hidden from the UI and fixed to Burmese: a stale "translate": false is ignored
+        self.settings_path.write_text(
+            json.dumps({"speed": 1.3, "fps": 4, "idle": True, "ocr": "english", "translate": False}),
+            encoding="utf-8",
+        )
+        loaded = panel_core.load_settings(self.settings_path)
+        self.assertTrue(loaded["translate"])
+        self.assertIn("--translate", panel_core.build_args(loaded))
+        self.assertTrue(self.panel.settings["translate"])
+        self.assertIn("--translate", self.panel.build_args())
+        with self.assertRaises(ValueError):
+            self.panel.update_settings({"translate": False})
+        self.assertTrue(self.panel.settings["translate"])
+        self.assertIn("--translate", self.panel.build_args())
+
+    def test_setting_change_restarts_running_watcher(self):
+        self.panel.build_args = lambda *a, **k: [sys.executable, "-u", str(self.fake_watch)]
+        self.panel.start()
+        self.assertTrue(wait_for(lambda: self.panel.proc is not None))
+        first = self.panel.proc
+        self.panel.update_settings({"fps": 2})
+        # the restart is synchronous: the old watcher is gone and a new one is already running
+        self.assertIsNotNone(self.panel.proc)
+        self.assertIsNot(self.panel.proc, first)
+        self.assertIsNotNone(first.poll())  # old watcher was terminated
+        self.assertIsNone(self.panel.proc.poll())
+        snap = self.panel.snapshot()
+        self.assertTrue(snap["running"])
+        self.assertEqual(snap["settings"]["fps"], 2)
+
+    def test_stop_and_start_are_serialised(self):
+        self.panel.build_args = lambda *a, **k: [sys.executable, "-u", str(self.fake_watch)]
+        self.panel.start()
+        self.assertTrue(wait_for(lambda: self.panel.proc is not None))
+        # concurrent toggles must not leave an orphan watcher behind
+        threads = [threading.Thread(target=self.panel.toggle) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=6)
+        snap = self.panel.snapshot()
+        if snap["running"]:
+            self.panel.stop()
+        self.assertFalse(self.panel.snapshot()["running"])
+        self.assertEqual(self.panel.snapshot()["status"], "OFF AIR")
+        # no orphaned fake watcher left behind
+        left = subprocess.run(["pgrep", "-f", str(self.fake_watch)], capture_output=True, text=True)
+        self.assertEqual(left.stdout.strip(), "", f"orphan watcher processes: {left.stdout}")
+
+
+class HttpApiTests(_PanelCase):
+    def setUp(self):
+        super().setUp()
+        self.panel.build_args = lambda *a, **k: [sys.executable, "-u", str(self.fake_watch)]
+        self.server = web_gui.make_server(self.panel, "127.0.0.1", 0)
+        self.port = self.server.server_address[1]
+        self.base = f"http://127.0.0.1:{self.port}"
+        self.thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        try:
+            self.server.shutdown()
+        finally:
+            self.server.server_close()
+            self.thread.join(timeout=3)
+        super().tearDown()
+
+    def _request(self, path, method="GET", body=None, headers=None):
+        data = None
+        hdrs = dict(headers or {})
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+            hdrs.setdefault("Content-Type", "application/json")
+        req = urllib.request.Request(self.base + path, data=data, method=method, headers=hdrs)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return resp.status, resp.headers.get("Content-Type", ""), resp.read()
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.headers.get("Content-Type", ""), exc.read()
+
+    def _json(self, path, method="GET", body=None, headers=None):
+        code, _ctype, raw = self._request(path, method, body, headers)
+        return code, json.loads(raw.decode("utf-8"))
+
+    def test_index_page_served(self):
+        code, ctype, raw = self._request("/")
+        self.assertEqual(code, 200)
+        self.assertIn("text/html", ctype)
+        html = raw.decode("utf-8")
+        self.assertIn("Subtitle Radio", html)
+        self.assertIn("api/state", html)
+        self.assertNotIn("Read as", html)  # READ AS is fixed to Burmese and hidden from the UI
+        self.assertNotIn("trSeg", html)
+
+    def test_state_start_toggle_stop(self):
+        code, st = self._json("/api/state")
+        self.assertEqual(code, 200)
+        self.assertFalse(st["running"])
+        self.assertEqual(st["settings"]["ocr"], "english")
+        self.assertIn("tank", st)
+        self.assertIn("log", st)
+
+        code, st = self._json("/api/start", "POST", {})
+        self.assertEqual(code, 200)
+        self.assertTrue(st["running"])
+        self.assertTrue(wait_for(lambda: self.panel.snapshot()["translated"] == "ဟယ်လို"))
+
+        code, st = self._json("/api/toggle", "POST", {})
+        self.assertEqual(code, 200)
+        self.assertFalse(st["running"])
+        self.assertEqual(st["status"], "OFF AIR")
+
+    def test_settings_endpoint_and_errors(self):
+        code, st = self._json("/api/settings", "POST", {"ocr": "burmese", "speed": 1.5, "idle": False})
+        self.assertEqual(code, 200)
+        self.assertEqual(st["settings"]["ocr"], "burmese")
+        self.assertEqual(st["settings"]["speed"], 1.5)
+        self.assertFalse(st["settings"]["idle"])
+        saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["ocr"], "burmese")
+
+        code, body = self._json("/api/settings", "POST", {"ocr": "klingon"})
+        self.assertEqual(code, 400)
+        self.assertIn("error", body)
+        self.assertEqual(body["settings"]["ocr"], "burmese")
+
+        code, body = self._json("/api/settings", "POST", {"translate": False})
+        self.assertEqual(code, 400)
+        self.assertIn("read-as", body["error"])
+        self.assertTrue(body["settings"]["translate"])
+
+    def test_cross_origin_post_rejected(self):
+        code, body = self._json("/api/start", "POST", {}, headers={"Origin": "http://evil.example"})
+        self.assertEqual(code, 403)
+        self.assertFalse(self.panel.snapshot()["running"])
+
+    def test_unknown_route_is_404(self):
+        code, _ctype, _raw = self._request("/api/nope")
+        self.assertEqual(code, 404)
+        code, _ctype, _raw = self._request("/api/nope", "POST", {})
+        self.assertEqual(code, 404)
+
+
+class PanelStateResetTests(unittest.TestCase):
+    def test_reset_for_start_and_stop(self):
+        st = panel_core.PanelState()
+        st.feed("  -> tank: hello  (queue 1)")
+        st.feed("  [my] ဟယ်လို")
+        st.feed('  [tank] {"queue": ["hello"]}')
+        self.assertEqual(st.speak, "hello")
+        st.reset_for_stop()
+        self.assertEqual(st.status_text, "OFF AIR")
+        self.assertEqual(st.translated, "—")
+        self.assertEqual(st.speak, "—")
+        self.assertEqual(st.heard, "—")
+        self.assertEqual(st.tank_state, {})
+        st.reset_for_start()
+        self.assertEqual(st.status_text, "STARTING…")
+        self.assertEqual(st.status_tone, "warn")
+        self.assertEqual(st.speak, "—")
+        self.assertEqual(st.heard, "—")
+
+    def test_start_grace_period_countdown_status(self):
+        st = panel_core.PanelState()
+        st.reset_for_start()
+        st.feed("watching: x=1 y=2 w=300 h=100  |  interval: 0.250s  |  engine: vision")
+        self.assertEqual(st.status_text, "ON AIR — listening")
+        self.assertEqual(st.hint, "x=1 y=2 w=300 h=100")
+        st.feed("  [delay] 9 s until reading starts — switch to your video")
+        self.assertEqual(st.status_text, "WAITING 9 s — switch to your video")
+        self.assertEqual(st.status_tone, "warn")
+        self.assertEqual(st.hint, "x=1 y=2 w=300 h=100")  # frame rect stays visible
+        self.assertEqual(st.heard, "—")  # nothing read yet
+        st.feed("  [delay] 3 s until reading starts")
+        self.assertEqual(st.status_text, "WAITING 3 s — switch to your video")
+        st.feed("  [delay] reading now")
+        self.assertEqual(st.status_text, "ON AIR — listening")
+        self.assertEqual(st.status_tone, "ok")
+        # a delay line must not be mistaken for OCR text or a continuation of an OCR block
+        st.feed("[12:00:00] Hello there")
+        st.feed("  [delay] 1 s until reading starts")
+        self.assertEqual(st.heard, "Hello there")
+
+
+if __name__ == "__main__":
+    unittest.main()

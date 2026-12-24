@@ -1,0 +1,517 @@
+# Realtime Myanmar Subtitle Vision
+
+**မျက်နှာပြင်ပေါ်က စာတန်း (subtitle) တွေကို မြန်မာအသံနဲ့ အချိန်နဲ့တပြေးညီ ဖတ်ပေးတဲ့ macOS app**
+
+![Tests: 75 passed](https://img.shields.io/badge/tests-75%20passed-brightgreen.svg)
+![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
+![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
+![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
+![UI: Web + Tk](https://img.shields.io/badge/UI-Web%20%2B%20Tk-orange.svg)
+
+**English:** [README.en.md](README.en.md)
+
+**Realtime Myanmar Subtitle Vision** (အတိုကောက် **RMSV**) က movie, YouTube, Telegram, Zoom စတဲ့
+ဘယ် app မဆိုရဲ့ မျက်နှာပြင်ပေါ်မှာပေါ်နေတဲ့ စာတန်းတွေကို rectangle တစ်ခုအတွင်း ဖမ်းယူပြီး —
+OCR ဖတ် → Text Tank ထဲ သိမ်း → (English စာတန်းဆိုရင်) မြန်မာလို **တစ်ခါပဲ** ဘာသာပြန် → **မြန်မာအသံ** နဲ့
+ဖတ်ပေးတဲ့ realtime system ပါ။ Control panel ကို **web browser** (http://127.0.0.1:8765/) ဒါမှမဟုတ်
+**Tk panel** ("Subtitle Radio") ကနေ ထိန်းချုပ်နိုင်ပြီး အားလုံး သင့် Mac ပေါ်မှာပဲ run တယ် — account မလို၊ cloud မတင်။
+
+```
+screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
+  (overlay frame)   (2 engines)  (dedupe)  (VoxNexus-MT)   (Nara Mini v1 · shoon)
+```
+
+---
+
+## 📖 မာတိကာ
+
+| အပိုင်း | ဘာကို ဖတ်ရမလဲ |
+|---|---|
+| [ဘာကြောင့် ထူးခြားလဲ](#-ဘာကြောင့်-ထူးခြားလဲ-highlights) | feature ၈ ချက် |
+| [လိုအပ်ချက်များ](#-လိုအပ်ချက်များ-requirements) | macOS, Python, disk, permission |
+| [တစ်ချက်တည်း Run](#-တစ်ချက်တည်း-run-quick-start) | install → models → run |
+| [အသုံးပြုနည်း](#-အသုံးပြုနည်း-usage) | frame, web panel, OCR engine, grace period |
+| [ဘယ်လိုအလုပ်လုပ်လဲ](#-ဘယ်လိုအလုပ်လုပ်လဲ-how-it-works) | pipeline အသေးစိတ် |
+| [AI Models နဲ့ Engine များ](#-ai-models-နဲ့-engine-များ) | download/build လုပ်နည်း၊ license |
+| [Project ဖွဲ့စည်းပုံ](#-project-ဖွဲ့စည်းပုံ-project-structure) | ဖိုင်တစ်ခုချင်း တာဝန် |
+| [Configuration](#-configuration) | `radio.json`, `region.json` |
+| [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/settings` … |
+| [CLI Reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
+| [Tests](#-tests) | 75 tests ဘယ်လိုမောင်းမလဲ |
+| [Troubleshooting](#-troubleshooting) | ပြဿနာဖြစ်ရင် ဘာစစ်မလဲ |
+| [Privacy](#-privacy--security) | local-only, LAN သတိထားရမယ့်အချက် |
+| [ကန့်သတ်ချက်များ / Roadmap](#-ကန့်သတ်ချက်များနဲ့-roadmap) | လက်ရှိ မလုပ်ရသေးတာ |
+| [License & Credits](#-license--credits) | third-party license အားလုံး |
+
+---
+
+## ✨ ဘာကြောင့် ထူးခြားလဲ (Highlights)
+
+- **Screen ပေါ်က ဘယ်စာတန်းမဆို** — browser, video player, Telegram, Zoom ဘာမဆို။ App ကို မခိုးဝင်ဘဲ
+  သင်ရွေးထားတဲ့ rectangle ကိုပဲ ဖတ်တယ်။
+- **အမြဲ မြန်မာအသံ** — English စာတန်းတွေကို VoxNexus-MT-0.6B နဲ့ မြန်မာလို ပြန်ဆိုပြီး Nara Mini v1
+  (`shoon` voice) နဲ့ ဖတ်တယ်။ မြန်မာစာတန်းတွေကို တိုက်ရိုက်ဖတ်တယ်။ READ AS ကို မြန်မာ ပုံသေထားပြီး
+  panel တွေကနေ ဖျောက်ထားတယ်။
+- **OCR engine နှစ်မျိုး** — English: **Apple Vision** (`en-US`, ~60 ms, တိကျမှုမြင့်) · မြန်မာ:
+  **BurVision-Lite PP-OCRv6** (PaddleOCR, 268-character Burmese + English dictionary)။ Panel ထဲက ရွေးတယ်။
+- **ထပ်မဖတ်အောင် Text Tank** — OCR စာသားကို stability/dedupe စစ်ပြီး စာကြောင်းတစ်ကြောင်းကို တစ်ခါပဲ
+  ဖတ်တယ်။ စာသားတိုတဲ့ subtitle တွေကို `tail-frames` (~6 s) ထိန်းထားပြီး စာကြောင်းပြည့်မှ ဖတ်တယ်။
+- **10 စက္ကန့် grace period** — Start နှိပ်ပြီးရင် frame ချက်ချင်းပေါ်ပေမယ့် OCR ကို ၁၀ စက္ကန့်နောက်မှ
+  စတင်တယ်။ Video ကို ပြန်သွားဖို့ အချိန်ရအောင်။
+- **Web control panel** — production UI (status pill, Now reading, Controls, Text tank, Watcher log)၊
+  phone ကနေလည်း ထိန်းချုပ်နိုင်တယ် (`--host 0.0.0.0`)။ Tk panel ("Subtitle Radio") လည်း ရနိုင်တယ် —
+  နှစ်ခုလုံး `radio.json` နဲ့ `panel_core.py` ကို share လုပ်တယ်။
+- **ခံနိုင်ရည်** — watcher crash ဖြစ်ရင် auto-restart (3 ကြိမ်အထိ)၊ parent watchdog (orphan process မကျန်)၊
+  SIGTERM နဲ့ 0.1 s အတွင်း ပိတ်တယ်၊ settings ပြောင်းရင် watcher ကို sync restart လုပ်တယ်။
+- **100% local** — model တွေ download ပြီးရင် internet မလိုဘဲ အလုပ်လုပ်တယ်။ စာသား/အသံ ဘယ်သူ့ဆီမှ မပို့ဘူး။
+- **75 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
+
+---
+
+## 📋 လိုအပ်ချက်များ (Requirements)
+
+| အရာ | လိုအပ်ချက် |
+|---|---|
+| **OS** | macOS on **Apple Silicon** (arm64) — macOS 27.2 (arm64) ပေါ်မှာ စမ်းသပ်ထားတယ် |
+| **Python** | 3.13 (project ရဲ့ `.venv` က 3.13.12) |
+| **Disk** | ~2 GB — models ~0.7 GB + `.venv` ~0.9 GB + built translator engine ~0.3 GB (source ကို build ပြီးရင် ဖျက်နိုင်တယ်) |
+| **System permission** | **Screen Recording** — System Settings → Privacy & Security → Screen Recording မှာ Terminal (သို့) သင်သုံးတဲ့ IDE ကို ခွင့်ပြုပါ |
+| **Tools (build only)** | `cmake`, `ninja` (`brew install cmake ninja`) — translator engine ကို build လုပ်ဖို့ပဲ |
+| **Internet** | model download လုပ်ချိန်မှာပဲ လိုတယ်; run ပြီးရင် မလို |
+
+---
+
+## 🚀 တစ်ချက်တည်း Run (Quick start)
+
+```bash
+# 1) clone + virtualenv + dependencies
+git clone https://github.com/kowinhtike/realtime-myanmar-subtitle-vision.git
+cd realtime-myanmar-subtitle-vision
+python3.13 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -r requirements.txt
+
+# 2) models + translator engine (တစ်ခါပဲ — အသေးစိတ် အောက်က "AI models" section မှာ)
+#    models/burvision/ · models/PaddleOCR/ · models/nara-mini-v1/ ·
+#    models/voxnexus-mt/VoxNexus-MT-0.6B-Q4_0.gguf · vendor/voxnexus-mt/bin/voxnexus-mt-cli
+
+# 3) run — web panel ပွင့်လာမယ် → http://127.0.0.1:8765/
+.venv/bin/python -u web_gui.py --autostart
+```
+
+- Finder ကနေ double-click လုပ်ချင်ရင် **`Start Subtitle Radio Web.command`** ကို နှိပ်ပါ (web panel + autostart)။
+- Browser ကို မဖွင့်စေချင်ရင် `--no-open`၊ တခြား port လိုရင် `--port 8800`၊ phone ကနေ ထိန်းချုပ်ချင်ရင်
+  `--host 0.0.0.0` (LAN URL ကို print လုပ်တယ်)။
+- ရပ်ချင်ရင် — page ထဲက **Stop** နှိပ်ပါ၊ ဒါမှမဟုတ် server ကို ပိတ်ရင်:
+  `pkill -f "^\.venv/bin/python -u web_gui.py"` (watcher child ပါ ပိတ်သွားတယ်)။
+- Tk panel သုံးချင်ရင်: `.venv/bin/python -u radio_gui.py --autostart` (web panel နဲ့ တစ်ချိန်တည်း autostart
+  မလုပ်ပါနဲ့ — watcher နှစ်ခု ဖြစ်သွားမယ်)။
+- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 75 tests OK။
+
+---
+
+## 🖥 အသုံးပြုနည်း (Usage)
+
+### 1. Overlay frame (rectangle)
+
+- Start နှိပ်ရင် မျက်နှာပြင်ပေါ်မှာ ဘောင်တစ်ခု ပေါ်လာတယ်။ ဘောင်အတွင်းပိုင်းက mouse ကို ဖြတ်သွားစေတယ်
+  (pass-through) — video ကို နှိပ်လို့ရနေတယ်။
+- **ရွှေ့ချင်ရင်**: ဘောင်စွန်းပေါ် mouse တင်ထားပါ ~1 စက္ကန့် → ဘောင်လိုင်း ထူလာပြီး armed ဖြစ်တယ် → ဆွဲရွှေ့ပါ။
+- **အရွယ်ပြောင်းချင်ရင်**: ထောင့်/အစွန်း handle တွေကို ဆွဲပါ။
+- **Esc** = watcher ကို ရပ်တယ်။ ရွှေ့/ပြောင်းတိုင်း `region.json` မှာ သိမ်းတယ် (နောက်တစ်ခါ ပြန်သုံးတယ်)။
+  Monitor များစွာရှိရင် ဘယ် monitor မဆို ရွှေ့လို့ရတယ်၊ app တွေ ပြောင်းလည်း frame က ပေါ်နေတယ်။
+- ⚠️ Frame ကို **video စာတန်းရှိတဲ့ နေရာ** ပေါ်မှာပဲ ထားပါ။ Web panel page ပေါ် ရောက်နေရင် panel ရဲ့ စာသားတွေကို
+  OCR ဖတ်သွားမယ်။
+
+### 2. Web panel (http://127.0.0.1:8765/)
+
+| အပိုင်း | ဘာလုပ်လဲ |
+|---|---|
+| **Top bar** | Status pill (အရောင် + စကားလုံး), uptime, **Start / Stop** button (Space key လည်း ရ) |
+| **Now reading** | SPEAKING (အခုဖတ်နေတဲ့ စာသား), **HEARD BY OCR** (OCR ဖတ်လိုက်တာ), **SPOKEN IN BURMESE** (မြန်မာလို ပြန်ဆိုထား) |
+| **Controls** | Speech speed (1.2×–1.6×, API နဲ့ 0.5–3.0) · OCR rate (1–10 fps) · OCR engine (**Burmese** / **English**) · Slow OCR when idle |
+| **Text tank** | Ready to read · Holding · Playing / next up · Spoken — ဘယ်စာကြောင်း ဘယ်အဆင့်မှာ ရှိလဲ |
+| **Watcher log** | watcher output (အရောင်ခွဲထားတယ်) · Hide `[tank]` · Copy · ↓ Latest |
+| **Footer** | Frame rectangle, "Space = start / stop", settings `radio.json` မှာ သိမ်းတယ် |
+
+Status pill မှာ မြင်ရနိုင်တဲ့ စကားလုံးများ:
+
+- `OFF AIR` — မလုပ်နေဘူး
+- `STARTING…` → `WAITING 10 s — switch to your video` → `… 1 s` — grace period (အောက်ကို ကြည့်ပါ)
+- `ON AIR — listening` / `ON AIR — queued` / `ON AIR — speaking` — အလုပ်လုပ်နေပြီ
+- `ON AIR — idle (OCR 2s)` — စာတန်းမထွက်တာ 10 စက္ကန့်ကြာလို့ OCR ကို 2 စက္ကန့်တစ်ခါ နှေးထားတယ် (စာသားပြန်ပေါ်ရင်
+  အလိုလို `listening` ပြန်ဖြစ်တယ်)
+- `STOPPING…` → `OFF AIR` — Stop နှိပ်ပြီး watcher ပိတ်နေတယ်
+
+**Phone / တခြား device ကနေ ထိန်းချုပ်ချင်ရင်:**
+
+```bash
+.venv/bin/python -u web_gui.py --host 0.0.0.0 --autostart
+# print ဖြစ်တဲ့ "phone / other device on the same Wi-Fi: http://192.168.x.x:8765/" ကို phone browser မှာ ဖွင့်ပါ
+```
+
+> LAN ပေါ်က အခြားသူတွေလည်း panel ကို ရောက်နိုင်တယ် (login မရှိ)။ ယုံကြည်ရတဲ့ Wi-Fi မှာပဲ သုံးပါ။
+
+### 3. OCR engine ရွေးချယ်ခြင်း
+
+| OCR engine | ဘာသုံးလဲ | ဖတ်ပြီးရင် ဘာဖြစ်လဲ |
+|---|---|---|
+| **English** | Apple Vision (`--engine vision --lang en-US`) | VoxNexus-MT နဲ့ မြန်မာလို ပြန်ဆို → `shoon` voice နဲ့ ဖတ် |
+| **Burmese** | BurVision-Lite PP-OCRv6 (`--engine burmese`) | မြန်မာစာကို တိုက်ရိုက် ဖတ် |
+
+- Panel ထဲက **OCR ENGINE** ကနေပဲ ရွေးရတယ် (auto-detect မရှိဘူး — တမင် မထည့်ထားပါ)။
+- English mode မှာ `--translate` ကို **အမြဲ** ပေးတယ်။ READ AS ကို မြန်မာ ပုံသေထားလို့ `radio.json` ထဲက
+  `"translate": false` ကို လျစ်လျူရှုတယ်၊ `POST /api/settings {"translate": false}` ကို HTTP 400 နဲ့ ပယ်တယ်။
+- Apple Vision က မြန်မာစာ မဖတ်နိုင်ဘူး; BurVision က English မှာ အားနည်းတယ် — ဒါကြောင့် ကိုယ်ဖတ်မယ့် စာတန်း
+  ဘာသာစကားအလိုက် ရွေးပါ။
+
+### 4. 10 စက္ကန့် grace period
+
+- **Start** နှိပ်တိုင်း (web button, Space, `/api/start`, `/api/toggle`, Tk START, `--autostart`) watcher ကို
+  `--start-delay 10` နဲ့ ဖွင့်တယ်။ Frame က ချက်ချင်းပေါ်တယ်၊ status pill က `WAITING n s — switch to your video`
+  ဆိုပြီး ရေတွက်ပြတယ်၊ log ထဲမှာ `[delay] n s until reading starts` → `[delay] reading now` ထွက်တယ်။
+- ဒီ ၁၀ စက္ကန့်အတွင်း စာတန်းမဖတ်ဘူး၊ အသံမထွက်ဘူး — video ကို ပြန်သွားဖို့ အချိန်ရတယ်။ Model load လုပ်တဲ့
+  အချိန်လည်း ၁၀ စက္ကန့်ထဲ ပါတယ်။
+- Run နေစဉ် setting ပြောင်းလို့ (သို့) crash ဖြစ်လို့ restart ဖြစ်ရင် **grace period ထပ်မစောင့်ဘူး** — ချက်ချင်း ဆက်ဖတ်တယ်။
+- ကာလ ပြောင်းချင်ရင် `panel_core.py` ထဲက `START_DELAY = 10.0` ကို ပြင်ပါ။
+
+### 5. Tk panel (`.venv/bin/python -u radio_gui.py --autostart`)
+
+Web panel နဲ့ တူတူ logic — status pill, START/STOP, speech speed, OCR rate, OCR ENGINE (Burmese / English),
+"Slow OCR when no subtitle (10s → 2s)" toggle, TEXT TANK, TRANSLATED → BURMESE, FRAME info။ Settings ကို `radio.json`
+တူတူ သိမ်းတယ်။ Web panel နဲ့ တစ်ပြိုင်နက် မဖွင့်ပါနဲ့။
+
+---
+
+## ⚙️ ဘယ်လိုအလုပ်လုပ်လဲ (How it works)
+
+```
+┌─ web_gui.py ──────────────────────────┐     ┌─ radio_gui.py (Tk) ──────┐
+│  HTTP server + web/index.html          │     │  "Subtitle Radio"        │
+│  http://127.0.0.1:8765/                │     │                          │
+└──────────────┬─────────────────────────┘     └────────────┬────────────┘
+               └─────────────────┬──────────────────────────┘
+                                 ▼
+                     panel_core.py  (radio.json · build_args · PanelState)
+                                 │  subprocess:
+                                 ▼
+   .venv/bin/python -u watch.py --engine vision|burmese --speak --frame
+                                 │
+   ┌─────────────────────────────┼──────────────────────────────┐
+   ▼                             ▼                              ▼
+WatcherFrame               capture (mss)                    Speaker
+(overlay, region.json)     → OCR → TextTank             (synth thread + play thread)
+                                                        translate ONCE → TTS → play
+```
+
+1. **Capture** — `capture.py` (mss) က `region.json` rectangle ကို frame တစ်ခုချင်း ဖမ်းတယ် (default 3 fps)။
+2. **OCR** — `ocr.py` (Apple Vision, English) သို့ `ocr_burmese.py` (BurVision-Lite PP-OCRv6, မြန်မာ)။
+3. **Text Tank** (`text_tank.py`) — OCR စာသားကို သန့်ရှင်းရေး + duplicate/stability စစ်တယ်။ စာကြောင်းတစ်ကြောင်း
+   တည်ငြိမ်မှ (`stable` 2 frames) ရှိမှ၊ ဒါမှမဟုတ် English စာကြောင်း `. ! ? …` နဲ့ ဆုံးမှ queue ထဲ ထည့်တယ်။
+   စာကြောင်းပြီးမပြီး မသေချာတဲ့အခါ `tail-frames` (~6 s) ထိန်းထားတယ်။
+4. **Translate at TTS** (`translator.py` + `Speaker._speech_text()`) — **tank ထဲမှာ OCR စာသားကိုပဲ သိမ်းတယ်**။
+   Speaker က queue ထဲက စာကြောင်းတစ်ကြောင်းကို ယူတိုင်း **တစ်ခါပဲ** VoxNexus-MT-0.6B (eng_Latn → mya_Mymr)
+   နဲ့ မြန်မာလို ပြန်ဆိုပြီး TTS ဆီ ပို့တယ်။
+   *ဘာကြောင့် tank ရှေ့မှာ မပြန်ဆိုတာလဲ?* — MT output က တစ်ခါတစ်ရံ နည်းနည်းပြောင်းတတ်လို့ OCR က စာသားအသစ်လို့
+   ထင်ပြီး ထပ်ခါထပ်ခါ ဖတ်မိတတ်တယ်။ Tank ကို OCR စာသားနဲ့ ထိန်းပြီး TTS မတင်ခင် တစ်ဆင့်မှာပဲ ဘာသာပြန်ခြင်းက
+   အဲဒီပြဿနာကို ရှင်းတယ်။
+5. **TTS** (`tts_nara.py`) — Nara Mini v1 ONNX (`models/nara-mini-v1/onnx/shoon/`), voice `shoon`, speed 0.5–3.0,
+   AVFoundation နဲ့ ဖွင့်တယ်။ English/Latin စာသားအတွက် num2words, မြန်မာဂဏန်းအတွက် my_numbers သုံးတယ်။
+6. **Panel protocol** — `watch.py` က stdout ပေါ်မှာ line protocol နဲ့ ရေးတယ် (`watching:`, `[HH:MM:SS] OCR text`,
+   `[my] မြန်မာ`, `>> speak:`, `[tank] {json}`, `[delay] …`); `panel_core.PanelState.feed(line)` က ဖတ်ပြီး
+   status/heard/translated/speak/tank ကို update လုပ်တယ်။ Web panel က `/api/state` နဲ့ 0.5 s တစ်ခါ poll လုပ်တယ်။
+
+---
+
+## 🧠 AI models နဲ့ Engine များ
+
+Model ဖိုင်တွေ (နဲ့ build လုပ်ထားတဲ့ translator engine) က ကြီးလွန်းတာရော license သီးခြားရှိတာရောကြောင့် git ထဲ
+မထည့်ထားပါ (`.gitignore` ထဲမှာ `models/`, `vendor/`)။ အောက်က လမ်းညွှန်အတိုင်း ကိုယ်တိုင် ဆွဲချ/build လုပ်ပါ။
+
+| Component | Folder | Source | License |
+|---|---|---|---|
+| **BurVision-Lite PP-OCRv6 v0.1** (မြန်မာ OCR) | `models/burvision/` | HF [`htoomyattun/BurVision-Lite-PPOCRv6-v0.1`](https://huggingface.co/htoomyattun/BurVision-Lite-PPOCRv6-v0.1) | **CC-BY-NC-SA-4.0** (non-commercial) |
+| **PaddleOCR** (ppocr code) | `models/PaddleOCR/` | [`PaddlePaddle/PaddleOCR`](https://github.com/PaddlePaddle/PaddleOCR) | Apache-2.0 |
+| **Nara Mini v1** (TTS, `shoon`) | `models/nara-mini-v1/` | HF [`YeeNyunn/nara-mini-v1`](https://huggingface.co/YeeNyunn/nara-mini-v1) | Apache-2.0 (Kokoro + VoxCPM2 attribution) |
+| **VoxNexus-MT-0.6B Q4_0** (EN→MY) | `models/voxnexus-mt/` | HF [`voxnexusai/VoxNexus-MT-0.6B-GGUF`](https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B-GGUF) — **gated** | VoxNexus MT Community License 1.0 + Gemma Terms |
+| **voxnexus-mt.cpp v0.1.3** (engine) | `vendor/voxnexus-mt/` | [`VoxNexusAI/voxnexus-mt.cpp`](https://github.com/VoxNexusAI/voxnexus-mt.cpp) | MIT |
+
+### Setup (တစ်ခါပဲ)
+
+```bash
+.venv/bin/pip install -U "huggingface_hub[cli]"     # hf command
+.venv/bin/hf auth login                              # VoxNexus repo က gated — HF page မှာ terms လက်ခံထားရမယ်
+
+# 1) BurVision OCR (မြန်မာ)  → models/burvision/
+.venv/bin/hf download htoomyattun/BurVision-Lite-PPOCRv6-v0.1 --local-dir models/burvision
+
+# 2) PaddleOCR code → models/PaddleOCR/  (ocr_burmese.py က sys.path နဲ့ import လုပ်တယ်)
+git clone --depth 1 https://github.com/PaddlePaddle/PaddleOCR.git models/PaddleOCR
+
+# 3) Nara Mini v1 TTS → models/nara-mini-v1/
+.venv/bin/hf download YeeNyunn/nara-mini-v1 --local-dir models/nara-mini-v1
+
+# 4) VoxNexus-MT GGUF (gated) → models/voxnexus-mt/
+.venv/bin/hf download voxnexusai/VoxNexus-MT-0.6B-GGUF VoxNexus-MT-0.6B-Q4_0.gguf --local-dir models/voxnexus-mt
+#   LICENSE · NOTICE · GEMMA_TERMS · SHA256SUMS တို့ကိုလည်း ထို folder ထဲ ကူးထည့်ပါ (HF repo ထဲမှာ ရှိတယ်)
+
+# 5) voxnexus-mt.cpp v0.1.3 engine → vendor/voxnexus-mt/bin + lib
+brew install cmake ninja
+git clone https://github.com/VoxNexusAI/voxnexus-mt.cpp.git vendor/voxnexus-mt.cpp
+cd vendor/voxnexus-mt.cpp && git checkout v0.1.3
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_CURL=OFF
+cmake --build build --target voxnexus-mt-cli
+mkdir -p ../voxnexus-mt/bin ../voxnexus-mt/lib
+cp build/bin/voxnexus-mt-cli ../voxnexus-mt/bin/
+cp build/bin/libvoxnexus-mt*.dylib build/bin/libllama*.dylib build/bin/libggml*.dylib ../voxnexus-mt/lib/
+install_name_tool -add_rpath @loader_path/../lib ../voxnexus-mt/bin/voxnexus-mt-cli
+cd ../..   # vendor/voxnexus-mt.cpp source+build ကို ဖျက်ချင်ရင် ဖျက်နိုင်တယ် (bin+lib ပဲ လိုတယ်)
+```
+
+> **အရေးကြီး:** VoxNexus-MT GGUF က T5Gemma 2 အခြေခံဖြစ်လို့ **upstream llama.cpp / Ollama / LM Studio တို့
+> မဖွင့်နိုင်ပါ** — `voxnexus-mt.cpp` engine ကိုပဲ သုံးရတယ်။
+> Translator မရှိရင် (သို့) model မရှိရင် watcher က `translate: OFF (…)` လို့ print ပြီး English စာသားကို
+> English အသံနဲ့ပဲ ဖတ်မယ် (ကျန်တာ ဆက်အလုပ်လုပ်တယ်)။
+
+### Model ဖိုင်တွေ ဘယ်မှာရှိရမလဲ (အတိုချုပ်)
+
+```
+models/
+├── burvision/        v6small_w1280.yml · best_accuracy.pdparams · my_dict_v1_268.txt · config.json
+├── PaddleOCR/        ppocr/ (PaddleOCR source — sys.path import)
+├── nara-mini-v1/     synthesize.py · frontend/ · onnx/shoon/{encoder.onnx, decoder.onnx, voice.json}
+└── voxnexus-mt/      VoxNexus-MT-0.6B-Q4_0.gguf (362,850,848 bytes) · LICENSE · NOTICE · GEMMA_TERMS
+vendor/
+└── voxnexus-mt/      bin/voxnexus-mt-cli · lib/libvoxnexus-mt*.dylib, libllama*.dylib, libggml*.dylib
+```
+
+---
+
+## 🗂 Project ဖွဲ့စည်းပုံ (Project structure)
+
+| ဖိုင် | တာဝန် |
+|---|---|
+| `web_gui.py` | Web panel server (stdlib `ThreadingHTTPServer`, JSON API, watcher process controller, crash auto-restart, log) |
+| `web/index.html` | Single-file production UI (embedded CSS/JS, CDN မလို) |
+| `panel_core.py` | Web/Tk နှစ်ခုလုံး share လုပ်တဲ့ logic — `DEFAULTS`, `START_DELAY`, `load_settings`/`save_settings`, `build_args`, `PanelState` |
+| `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, screen-fit, always-on-top) |
+| `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-delay` |
+| `watcher_frame.py` | Overlay frame (AppKit/NSWindow, all Spaces, pass-through interior, hover-arm drag, resize handles) |
+| `capture.py` | Screen capture (`mss`), `region.json` load/save, region selection helper |
+| `region_picker.py` | တစ်ခါတည်း rectangle ရွေးတဲ့ overlay (`watch.py --select` / `capture.py --select`) |
+| `ocr.py` | English OCR — Apple Vision framework (pyobjc) |
+| `ocr_burmese.py` | မြန်မာ + English OCR — BurVision-Lite PP-OCRv6 (PaddleOCR) |
+| `text_tank.py` | Text Tank — clean, dedupe, stability, queue cap, English punctuation rules, trusted lines |
+| `translator.py` | VoxNexus-MT persistent CLI client (`eng_Latn` → `mya_Mymr`), 30 s timeout, restart retry |
+| `tts_nara.py` | Nara Mini v1 ONNX TTS (`shoon`), English/Burmese g2p, number verbalization, playback |
+| `demo.py` | Offline check: `tests/fixtures/subtitle_sample.png` → BurVision OCR → Nara TTS → `demo_speech.wav` |
+| `tests/` | 75 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent သုံးတယ်) |
+| `requirements.txt` | Python dependencies |
+| `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
+| `radio.json` · `region.json` | Run-time state — auto-created, gitignored |
+
+---
+
+## 🔧 Configuration
+
+### `radio.json` (settings — panel က သိမ်းတယ်)
+
+| Key | Default | တန်ဖိုး | အဓိပ္ပာယ် |
+|---|---|---|---|
+| `speed` | `1.4` | 0.5 – 3.0 | TTS အသံအမြန်နှုန်း |
+| `fps` | `3` | 1 – 10 | OCR rate (တစ်စက္ကန့် ဘယ်နှခါ ဖတ်မလဲ) |
+| `idle` | `true` | bool | စာတန်းမထွက် 10 s ကြာရင် OCR ကို 2 s တစ်ခါ နှေးမလား |
+| `ocr` | `"burmese"` | `"burmese"` \| `"english"` | OCR engine |
+| `translate` | `true` | အမြဲ `true` | READ AS မြန်မာ ပုံသေ — `false` ကို လျစ်လျူရှုတယ် |
+
+### `region.json` (frame rectangle)
+
+```json
+{"region": [162, 602, 967, 153], "updated": "2026-12-24T14:28:06"}
+```
+
+`[x, y, w, h]` — screen pixels (Quartz top-left)။ Frame ကို ရွှေ့/resize လုပ်တိုင်း auto-save ဖြစ်တယ်။
+
+---
+
+## 🔌 Web API
+
+Default: `http://127.0.0.1:8765` · POST body = JSON (`Content-Type: application/json`) · POST ရဲ့ `Origin` က
+`Host` နဲ့ မကိုက်ရင် **403** (တခြား website ကနေ watcher ကို မမောင်းနိုင်အောင်)။
+
+| Method | Path | ဘာလုပ်လဲ |
+|---|---|---|
+| `GET` | `/` | Web panel page |
+| `GET` | `/api/state` | `{running, status, tone, heard, translated, speak, hint, tank, settings, log, log_rev, region, uptime, server_time}` |
+| `POST` | `/api/start` | Watcher စ (10 s grace period ပါ) |
+| `POST` | `/api/stop` | Watcher ရပ် (transcript ရှင်း) |
+| `POST` | `/api/toggle` | Running ဆိုရင် stop, မဟုတ်ရင် start |
+| `POST` | `/api/settings` | `{speed?, fps?, idle?, ocr?, translate?}` patch — save + running ဆိုရင် sync restart (grace မပါ) |
+
+```bash
+curl -s http://127.0.0.1:8765/api/state | python3 -m json.tool
+curl -s -X POST http://127.0.0.1:8765/api/start
+curl -s -X POST -H 'Content-Type: application/json' -d '{"ocr":"english","fps":4}' http://127.0.0.1:8765/api/settings
+curl -s -X POST http://127.0.0.1:8765/api/stop
+```
+
+- တန်ဖိုးမမှန်ရင် **400** `{"error": "…"}` (ဥပမာ `speed` 0.5–3.0 ပြင်ပ, `ocr` မမှန်)။
+- `{"translate": false}` → **400** `{"error": "read-as is fixed to Burmese"}`။ `{"translate": true}` က no-op အနေနဲ့ လက်ခံတယ်။
+- Port 8765 မရရင် 8765–8784 အတွင်း နောက် port ကို auto ရွေးတယ်။
+
+---
+
+## ⌨️ CLI Reference
+
+### `web_gui.py`
+
+| Flag | Default | အဓိပ္ပာယ် |
+|---|---|---|
+| `--autostart` | off | Server နဲ့အတူ watcher ကို ချက်ချင်း စ |
+| `--no-open` | off | Browser ကို မဖွင့်ပါနဲ့ |
+| `--port N` | `8765` | Port |
+| `--host H` | `127.0.0.1` | `0.0.0.0` = LAN/phone ကနေ ရောက်နိုင် |
+
+### `radio_gui.py`
+
+| Flag | အဓိပ္ပာယ် |
+|---|---|
+| `--autostart` | Panel ပွင့်ပြီးရင် watcher ကို စ |
+
+### `watch.py` (panel က ဒါကို spawn လုပ်တယ်; တိုက်ရိုက်လည်း မောင်းနိုင်တယ်)
+
+| Flag | Default | အဓိပ္ပာယ် |
+|---|---|---|
+| `--engine vision\|burmese` | `vision` | OCR engine |
+| `--lang en-US` | – | Vision recognition language |
+| `--translate` | off | English OCR → မြန်မာ (VoxNexus-MT) — `--speak` နဲ့ တွဲရမယ် |
+| `--speak` | off | Nara Mini v1 နဲ့ ဖတ် |
+| `--frame` | off | Overlay frame ပြ (drag/resize; `region.json` သိမ်း) |
+| `--region X,Y,W,H` | – | Rectangle ကို ကိုယ်တိုင်သတ်မှတ် |
+| `--select` | off | စတင်ချိန် rectangle ရွေး |
+| `--display N` | auto | ဘယ် monitor မှာ frame ပြမလဲ (auto = mouse ရှိတဲ့ monitor) |
+| `--interval S` | `1.0` | OCR အကြား စက္ကန့် (`1/fps`) |
+| `--speed X` | `1.3` | TTS speed |
+| `--tail-frames N` | `10` | စာကြောင်းပြီးမပြီး မသေချာရင် ဘယ်နှ frame ထိန်းမလဲ |
+| `--stable N` | `2` | Queue မတင်ခင် ဘယ်နှ frame တည်ငြိမ်ရမလဲ |
+| `--idle-after S` / `--idle-interval S` | `10` / `2` | Idle mode (0 = ပိတ်) |
+| `--start-delay S` | `0` | စပြီး ဘယ်နှစက္ကန့်နောက်မှ OCR စမလဲ (panel က `10` ပေးတယ်) |
+| `--count N` | `0` | N frame ပြီးရင် ရပ် (0 = မရပ်ဘူး) |
+
+အခြား: `capture.py --select` / `capture.py --region X,Y,W,H` (rectangle ရွေး/သတ်မှတ်) ·
+`demo.py [--image path] [--no-speak]` (offline OCR → TTS check)။
+
+---
+
+## 🧪 Tests
+
+```bash
+.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
+# → Ran 75 tests ... OK   (model မလို၊ ~3 s)
+```
+
+- `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines
+- `test_watcher_frame.py` — frame arm/pass-through/fade logic (fake NSEvent)
+- `test_gui_parse.py` — panel stdout parsing, `build_args`, `[my]` translated line
+- `test_tts_english.py` — English number verbalization
+- `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
+- `test_speaker.py` — tank keeps English, translate once per line, volatile output no repeats, fallback, 3-failure disable, `_grace_wait`
+- `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), HTTP API 200/400/403/404, READ AS fixed, `[delay]` countdown, `PanelState` resets
+
+---
+
+## 🩺 Troubleshooting
+
+| ပြဿနာ | စစ်ရမယ့်အရာ / ဖြေရှင်းနည်း |
+|---|---|
+| Frame မပေါ်ဘူး / မရွှေ့နိုင်ဘူး | Border ပေါ် 1 s တင်ထားပြီး ထူလာမှ ဆွဲပါ။ Monitor အများရှိရင် mouse ရှိတဲ့ monitor မှာ စပေါ်တယ်။ |
+| OCR က panel စာသားတွေ ဖတ်နေတယ် | Frame ကို web page/panel ပေါ် မထားပါနဲ့ — video စာတန်းနေရာပေါ် ရွှေ့ပါ။ |
+| စာတန်းဖတ်တာ မရဘူး / Screen မမြင်ဘူး | System Settings → Privacy & Security → **Screen Recording** မှာ Terminal/IDE ကို ခွင့်ပြုပြီး app ကို ပြန်စပါ။ |
+| `translate: OFF (…)` | `vendor/voxnexus-mt/bin/voxnexus-mt-cli` (သို့) `models/voxnexus-mt/VoxNexus-MT-0.6B-Q4_0.gguf` မရှိ/မအလုပ်လုပ် — "AI models" section အတိုင်း ပြင်ပါ။ |
+| မြန်မာ OCR error / model မတွေ့ | `models/burvision/` နဲ့ `models/PaddleOCR/` ရှိမရှိ စစ်ပါ; ဒါမှမဟုတ် OCR ENGINE = **English** ကို ခဏသုံးပါ။ |
+| အသံမထွက်ဘူး | Log ထဲ `tts error:` / `audio error:` ရှိမရှိ ကြည့်ပါ; output device စစ်ပါ; `models/nara-mini-v1/onnx/shoon/` ရှိမရှိ စစ်ပါ။ |
+| `WATCHER EXITED — restarting (n/3)…` | Watcher crash ဖြစ်တယ် — `/tmp/frame.log` နဲ့ panel log ကို ကြည့်ပါ။ 3 ကြိမ်ဆက်တိုက်ဆိုရင် `STOPPED` မှာ ရပ်တယ်။ |
+| Port 8765 သုံးမရဘူး | Panel က 8765–8784 ကို auto စမ်းတယ်; ဒါမှမဟုတ် `--port 8800` ပေးပါ။ |
+| Web panel မပွင့်ဘူး | Terminal မှာ print ဖြစ်တဲ့ URL ကို ကိုယ်တိုင်ဖွင့်ပါ; server run နေပြီးသားလား `curl -s http://127.0.0.1:8765/api/state` နဲ့ စစ်ပါ။ |
+| Tk panel မပေါ်ဘူး | Panel ကို ပြန် restart လုပ်ပါ (`pkill -f radio_gui.py` → ပြန်မောင်း)။ |
+
+Log ဖိုင်များ: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` (web server), `/tmp/radio.log` (Tk panel)။
+
+---
+
+## 🔒 Privacy & Security
+
+- **အားလုံး local** — capture, OCR, translation, TTS အားလုံး သင့် Mac ပေါ်မှာပဲ run တယ်။ Runtime မှာ ဘယ်မှ data မပို့ဘူး။
+- Web panel က default အနေနဲ့ `127.0.0.1` (သင့် Mac ထဲကပဲ ရောက်တယ်)။
+- `--host 0.0.0.0` ပေးရင် LAN ပေါ်က device တွေ panel ကို ရောက်နိုင်တယ် — **login မရှိ**၊ ယုံကြည်ရတဲ့ Wi-Fi မှာပဲ သုံးပါ။
+- POST requests တွေမှာ `Origin` == `Host` ကို စစ်တယ် (403) — တခြား website က သင့် watcher ကို မောင်းနိုင်မယ့် CSRF ကို ကာကွယ်တယ်။
+
+---
+
+## 🗺 ကန့်သတ်ချက်များနဲ့ Roadmap
+
+**လက်ရှိ ကန့်သတ်ချက်**
+
+- macOS Apple Silicon ပေါ်မှာပဲ စမ်းထားတယ် (Windows/Linux မရသေး)။
+- English OCR စာသားကို **မြန်မာအသံ** နဲ့ပဲ ဖတ်တယ် — READ AS ကို မြန်မာ ပုံသေထားတယ်၊ GUI မှာ control မရှိ။
+- OCR engine ကို ကိုယ်တိုင်ရွေးရတယ် — auto-detect မရှိဘူး (တမင် မထည့်ထားပါ)။
+- Voice က `shoon` ပဲ (Nara Mini v1 မှာ voice ၄ မျိုးရှိပေမယ့် UI မှာ မရွေးရသေး)။
+- BurVision-Lite က **CC-BY-NC-SA-4.0 (non-commercial)**; VoxNexus-MT က community license — commercial သုံးချင်ရင်
+  သက်ဆိုင်ရာ license သတ်မှတ်ချက်တွေ လိုက်နာရမယ် (အောက်က License section)။
+- Subtitle history/export, auto-update, `.app` packaging တို့ မပါသေး။
+
+**ဖြစ်နိုင်တဲ့ နောက်ထပ် အဆင့်များ**
+
+- [ ] UI/launcher ကို project အမည် (RMSV) နဲ့ အပြည့်အဝ ညှိခြင်း (လက်ရှိ panel brand က "Subtitle Radio")
+- [ ] Voice ရွေးစရာ (Nara Mini v1 voice ၄ မျိုး) / speed preset များ
+- [ ] အခြား ဘာသာစကား / ဘာသာပြန် direction များ
+- [ ] Subtitle transcript သိမ်း/export (SRT/TXT)
+- [ ] `py2app`/`.dmg` packaging, launchd auto-start
+- [ ] Screenshot/GIF များ README ထဲ ထည့်ခြင်း
+
+---
+
+## 🤝 Contributing
+
+- Issue / PR ကြိုဆိုပါတယ် (repo public ဖြစ်လာချိန်မှာ)။
+- ပြင်ဆင်တဲ့အခါ `-W error::ResourceWarning -m unittest discover -s tests` ကို အရင် run ပါ။
+- **မပြင်သင့်တဲ့ design ဆုံးဖြတ်ချက်များ** (bug fix မဟုတ်ရင် မပြောင်းပါနဲ့):
+  - Translation ကို Text Tank **နောက်ပိုင်း** (TTS မတင်ခင်) မှာပဲ လုပ်ရမယ် — tank ရှေ့မှာလုပ်ရင် ထပ်ခါထပ်ခါ ဖတ်တတ်တယ်။
+  - READ AS control / `--engine auto` ကို ပြန်မထည့်ရ။
+  - Overlay frame အတွင်းပိုင်းမှာ fill မထည့်ရ (mouse pass-through ပျက်မယ်)။
+
+---
+
+## 📜 License & Credits
+
+### Project code
+
+**License ကို public မလုပ်ခင် ရွေးချယ်ရဦးမယ်** (recommend: MIT — ဒီ author ရဲ့ `myanmar-live-translator` နဲ့ တူတူ)။
+လက်ရှိ repo မှာ `LICENSE` ဖိုင် မထည့်ရသေးပါ — open source လုပ်တဲ့အခါ `LICENSE` ထည့်ပြီး ဒီ section ကို update လုပ်ပါ။
+
+### Third-party models & engines (သီးခြား license တွေ)
+
+| အရာ | License | အဓိက သတ်မှတ်ချက် |
+|---|---|---|
+| **BurVision-Lite PP-OCRv6 v0.1** (htoomyattun) | CC-BY-NC-SA-4.0 | **Non-commercial** ပဲ; derivative ကိုလည်း CC-BY-NC-SA-4.0 နဲ့ပဲ ဖြန့်ရမယ် |
+| **VoxNexus-MT-0.6B** (CYBERNEXUS) | VoxNexus MT Community License 1.0 + Gemma Terms of Use | Personal/eval/non-commercial free; commercial ≤ USD 1M revenue ဆိုရင် registration လိုတယ်; product မှာ **"Powered by VoxNexus"** ဖော်ပြရမယ်; > $1M ဆိုရင် Enterprise License |
+| **Nara Mini v1** (YeeNyunn) | Apache-2.0 | Redistribute လုပ်ရင် attribution + NOTICE ထည့်ရမယ် (Kokoro — hexgrad; VoxCPM2 — OpenBMB; Nara contributors / naraaudio.app) |
+| **PaddleOCR** | Apache-2.0 | Code သုံးတဲ့အခါ license/NOTICE ထိန်းသိမ်းရမယ် |
+| **voxnexus-mt.cpp** (voxnexus-mt.cpp, llama.cpp/ggml အခြေခံ) | MIT | Copyright notice ထိန်းသိမ်းရမယ် |
+| **Apple Vision framework** | macOS system framework | Apple ရဲ့ OS terms အတိုင်း |
+
+- ဒီ project က Apple, VoxNexus, Nara Audio, htoomyattun သို့ PaddlePaddle တို့နဲ့ တရားဝင် ဆက်စပ်မှု မရှိပါ။
+- Commercial use စီစဉ်ရင် အထက်ပါ model license တွေကို အရင်စစ်ပါ (ဒါက legal advice မဟုတ်ပါ)။
+
+### Credits
+
+- **VoxNexus-MT** — [voxnexusai/VoxNexus-MT-0.6B-GGUF](https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B-GGUF) · [voxnexus-mt.cpp](https://github.com/VoxNexusAI/voxnexus-mt.cpp)
+- **Nara Mini v1** — [YeeNyunn/nara-mini-v1](https://huggingface.co/YeeNyunn/nara-mini-v1) · [naraaudio.app](https://naraaudio.app) (Kokoro · VoxCPM2)
+- **BurVision-Lite** — [htoomyattun/BurVision-Lite-PPOCRv6-v0.1](https://huggingface.co/htoomyattun/BurVision-Lite-PPOCRv6-v0.1) · PaddleOCR
+- Libraries: `mss`, `pyobjc`, `onnxruntime`, `paddlepaddle`, `numpy`, `num2words`, `phonemizer-fork`, `espeakng-loader`, `misaki`, `opencv-python-headless`, `pillow`, `pyclipper`, `shapely`, `scikit-image`, `pyyaml`
+- Sibling project: [myanmar-live-translator](https://github.com/kowinhtike/myanmar-live-translator) — realtime English ⇄ Burmese speech translation
+
+---
+
+**Realtime Myanmar Subtitle Vision** · မျက်နှာပြင်ပေါ်က စာတန်းတွေကို မြန်မာအသံနဲ့ ဖတ်ပေးတဲ့ macOS app

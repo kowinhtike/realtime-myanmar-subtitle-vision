@@ -1,0 +1,139 @@
+"""Speaker tests: the tank holds OCR text, translation happens once per line right before TTS."""
+import sys
+import threading
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from text_tank import TextTank  # noqa: E402
+from watch import Speaker, _grace_wait  # noqa: E402
+
+
+class FakeTTS:
+    def __init__(self):
+        self.spoken = []
+
+    def speak(self, text, play=False, speed=1.0):
+        self.spoken.append(text)
+        return "/tmp/realtime-vision-fake.wav"
+
+
+class SpeakerTests(unittest.TestCase):
+    def make_speaker(self, translate=None, expect=1):
+        tank = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        tts = FakeTTS()
+        done = threading.Event()
+        played = []
+
+        def play(_path):
+            played.append(True)
+            if len(played) >= expect:
+                done.set()
+
+        speaker = Speaker(tts, tank, speed=1.3, play_audio=play, translate=translate)
+        speaker.start()
+        return tank, tts, speaker, done, played
+
+    def test_tank_keeps_english_and_translation_runs_once_per_queued_line(self):
+        calls = []
+
+        def translate(text):
+            calls.append(text)
+            return "မြန်မာ " + text
+
+        tank, tts, speaker, done, _played = self.make_speaker(translate, expect=2)
+        line = "Where are you going?"
+        for _ in range(6):  # OCR repeats the same subtitle every frame
+            tank.feed(line, trusted=True)
+        tank.feed("Don't move.", trusted=True)
+        self.assertTrue(done.wait(5), "speaker did not speak both lines")
+        # each queued line was translated exactly once (not once per OCR frame)
+        self.assertEqual(calls, [line, "Don't move."])
+        self.assertEqual(tts.spoken, ["မြန်မာ Where are you going?", "မြန်မာ Don't move."])
+        # the tank itself still holds the English source text
+        self.assertEqual(speaker.synth_text, "Don't move.")
+        self.assertEqual(tank.snapshot()["queue"], [])
+
+    def test_volatile_translations_do_not_cause_repeats(self):
+        # a translator whose output differs a little every call: the English tank text is
+        # deduplicated first, so the line is still spoken only once
+        counter = {"n": 0}
+
+        def wobbly(text):
+            counter["n"] += 1
+            return f"မြန်မာ {text} ({counter['n']})"
+
+        tank, tts, _speaker, done, _played = self.make_speaker(wobbly, expect=1)
+        for _ in range(5):
+            tank.feed("I never thought it would end like this.", trusted=True)
+        self.assertTrue(done.wait(5))
+        self.assertEqual(len(tts.spoken), 1)
+        self.assertEqual(counter["n"], 1)
+
+    def test_translation_failure_falls_back_to_original_text(self):
+        def broken(_text):
+            raise RuntimeError("engine down")
+
+        tank, tts, _speaker, done, _played = self.make_speaker(broken, expect=1)
+        tank.feed("Run!", trusted=True)
+        self.assertTrue(done.wait(5))
+        self.assertEqual(tts.spoken, ["Run!"])
+
+    def test_without_translator_text_is_spoken_as_is(self):
+        tank, tts, _speaker, done, _played = self.make_speaker(None, expect=1)
+        tank.feed("Thank you for everything.", trusted=True)
+        self.assertTrue(done.wait(5))
+        self.assertEqual(tts.spoken, ["Thank you for everything."])
+
+    def test_three_failures_disable_translator(self):
+        calls = {"n": 0}
+
+        def broken(_text):
+            calls["n"] += 1
+            raise RuntimeError("engine down")
+
+        tank, tts, speaker, done, _played = self.make_speaker(broken, expect=3)
+        for line in ("Run!", "Wait for me!", "Don't move."):
+            tank.feed(line, trusted=True)
+        self.assertTrue(done.wait(5))
+        self.assertEqual(tts.spoken, ["Run!", "Wait for me!", "Don't move."])
+        self.assertIsNone(speaker._translate)
+        self.assertEqual(calls["n"], 3)
+
+
+class GraceWaitTests(unittest.TestCase):
+    """--start-delay: the watcher waits before its first OCR read (time to switch to the video)."""
+
+    def test_waits_the_remaining_time_then_returns_true(self):
+        t0 = time.monotonic()
+        ok = _grace_wait(0.3, t0, threading.Event())
+        elapsed = time.monotonic() - t0
+        self.assertTrue(ok)
+        self.assertGreaterEqual(elapsed, 0.28)
+        self.assertLess(elapsed, 1.5)
+
+    def test_model_loading_time_counts_towards_the_grace_period(self):
+        # started_at was 10 s ago: nothing left to wait, returns immediately
+        t0 = time.monotonic()
+        self.assertTrue(_grace_wait(10.0, t0 - 10.0, threading.Event()))
+        self.assertLess(time.monotonic() - t0, 0.1)
+
+    def test_stop_during_the_wait_returns_false(self):
+        ev = threading.Event()
+        threading.Timer(0.1, ev.set).start()
+        t0 = time.monotonic()
+        self.assertFalse(_grace_wait(5.0, t0, ev))
+        self.assertLess(time.monotonic() - t0, 1.0)
+
+    def test_already_stopped_returns_false(self):
+        ev = threading.Event()
+        ev.set()
+        self.assertFalse(_grace_wait(5.0, time.monotonic(), ev))
+
+
+if __name__ == "__main__":
+    unittest.main()

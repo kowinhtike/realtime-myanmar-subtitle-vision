@@ -1,0 +1,475 @@
+#!/usr/bin/env python3
+"""Realtime loop: grab the region -> OCR -> print, and optionally speak from a text tank.
+
+Modes:
+    --frame              persistent watcher rectangle on screen: drag to move, handles to resize,
+                         capture follows the rectangle live (best for video subtitles)
+    --select             pick the rectangle once at startup
+    --region X,Y,W,H     set the rectangle by hand (or reuse region.json)
+    --translate          English OCR text -> Burmese with VoxNexus-MT-0.6B right before TTS.
+                         The tank always holds the English OCR text; each line is translated
+                         once, when it is taken for synthesis (logged as "  [my] <burmese>").
+
+Examples:
+    python watch.py --engine burmese --speak --frame
+    python watch.py --engine burmese --speak --frame --display 2
+    python watch.py --engine burmese --speak --select
+    python watch.py --engine burmese --region 212,-557,608,207 --count 5 --show-all
+    python watch.py --engine vision --lang en-US --speak --frame --translate
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import queue
+import re
+import signal
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime
+
+from PIL import Image
+
+import capture
+import ocr
+
+
+def normalize(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def fit_region_to_monitors(region, monitors, margin: int = 48):
+    """Keep a saved rectangle if it is usable on some monitor; nudge it fully inside that monitor.
+
+    Returns None when the rectangle is completely off every display.
+    """
+    x, y, w, h = (int(v) for v in region)
+    best, best_area = None, 0
+    for m in monitors:
+        ix = min(x + w, m["left"] + m["width"]) - max(x, m["left"])
+        iy = min(y + h, m["top"] + m["height"]) - max(y, m["top"])
+        if ix >= margin and iy >= margin and ix * iy > best_area:
+            best, best_area = m, ix * iy
+    if best is None:
+        return None
+    w = min(w, best["width"])
+    h = min(h, best["height"])
+    nx = min(max(x, best["left"]), best["left"] + best["width"] - w)
+    ny = min(max(y, best["top"]), best["top"] + best["height"] - h)
+    return nx, ny, w, h
+
+
+def monitor_under_mouse(sct) -> tuple[int, dict]:
+    """Return (mss_index, monitor) of the display under the mouse cursor (fallback: main display)."""
+    monitors = sct.monitors[1:]  # index 0 is the union of all displays
+    main_height = sct.monitors[1]["height"]
+    try:
+        from AppKit import NSEvent
+
+        loc = NSEvent.mouseLocation()
+        mx, my = float(loc.x), main_height - float(loc.y)  # Cocoa bottom-left -> mss top-left
+        for idx, cand in enumerate(monitors, start=1):
+            if cand["left"] <= mx < cand["left"] + cand["width"] and cand["top"] <= my < cand["top"] + cand["height"]:
+                return idx, cand
+    except Exception:
+        pass
+    return 1, monitors[0]
+
+
+class Speaker:
+    """Two-stage consumer for the text tank (runs in its own threads).
+
+    synth thread : pops the next unspoken line from the tank, optionally translates it
+                   (English tank line -> Burmese for TTS, right here, once per queued
+                   line) and renders it to a WAV — runs while the previous line is still
+                   being played, so the tank is drained continuously and audio does not
+                   stutter
+    play thread  : plays finished WAVs one after another with afplay (FIFO)
+
+    The tank always holds the original OCR text (English in English mode), so its
+    stability / duplicate rules run on the OCR source, not on a translation that can
+    differ slightly every time it is asked. Translation happens exactly once per line
+    that actually gets spoken.
+
+    Meanwhile the watcher/OCR loop keeps filling the tank, so capture, OCR,
+    synthesis and playback all overlap.
+    """
+
+    def __init__(self, tts, tank, speed: float = 1.0, play_audio=None, translate=None):
+        self.tts = tts
+        self.tank = tank
+        self.speed = speed
+        self._play_audio = play_audio
+        self._translate = translate  # callable(text) -> text for TTS; None = speak the tank text as is
+        self._translate_fails = 0
+        self._ready: queue.Queue = queue.Queue()
+        self.synth_text = ""  # last line taken from the tank (being synthesized / about to play)
+        self.play_text = ""  # last line started on the speakers
+        self._synth_thread = threading.Thread(target=self._synth_loop, name="tts-synth", daemon=True)
+        self._play_thread = threading.Thread(target=self._play_loop, name="tts-play", daemon=True)
+
+    def start(self) -> None:
+        self._synth_thread.start()
+        self._play_thread.start()
+
+    def _speech_text(self, text: str) -> str:
+        """Tank line -> the text TTS should say (translated if a translator is set)."""
+        if self._translate is None:
+            return text
+        try:
+            spoken = self._translate(text).strip()
+            self._translate_fails = 0
+        except Exception as exc:  # TranslationError: keep reading, fall back to the original text
+            self._translate_fails += 1
+            print(f"  [my] translation failed: {exc}", flush=True)
+            if self._translate_fails >= 3:
+                self._translate = None
+                print("translate: OFF (repeated failures)", flush=True)
+            return text
+        if not spoken:
+            return text
+        if spoken != text.strip():
+            # one line for the panel: lines of a 2-line subtitle joined with " / "
+            print("  [my] " + " / ".join(line.strip() for line in spoken.splitlines() if line.strip()), flush=True)
+        return spoken
+
+    def _synth_loop(self) -> None:
+        while True:
+            text = self.tank.take()
+            self.synth_text = text
+            spoken = self._speech_text(text)
+            print(f"  .. synth: {spoken}  (tank {self.tank.queue_size()})", flush=True)
+            try:
+                path = self.tts.speak(spoken, play=False, speed=self.speed)
+            except Exception as exc:  # keep the loop alive on TTS errors
+                print(f"tts error: {exc}", file=sys.stderr, flush=True)
+                continue
+            self._ready.put((text, spoken, path))
+
+    def _play_loop(self) -> None:
+        while True:
+            text, spoken, path = self._ready.get()
+            self.play_text = text
+            print(f"  >> speak: {spoken}", flush=True)
+            try:
+                if self._play_audio is not None:
+                    self._play_audio(path)
+                else:
+                    subprocess.run(["afplay", str(path)], check=False)
+            except Exception as exc:
+                print(f"audio error: {exc}", file=sys.stderr, flush=True)
+            finally:
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
+
+
+def _grace_wait(seconds: float, started_at: float, stop_event: threading.Event) -> bool:
+    """Wait until `seconds` have passed since the watcher started (time to switch back to the video).
+
+    The models are loaded first, so the wait is what is left of `seconds` after loading. Prints a
+    countdown line every second for the control panel ("  [delay] 9 s until reading starts").
+    Returns False when a stop was requested during the wait (run_loop then exits without reading).
+    """
+    remaining = seconds - (time.monotonic() - started_at)
+    if remaining <= 0.05:
+        return True
+    print(f"  [delay] {math.ceil(remaining)} s until reading starts — switch to your video\n", flush=True)
+    while remaining > 0.05:
+        if stop_event.wait(min(1.0, remaining)):
+            return False
+        remaining = seconds - (time.monotonic() - started_at)
+        if remaining > 0.05:
+            print(f"  [delay] {math.ceil(remaining)} s until reading starts\n", flush=True)
+    if stop_event.is_set():
+        return False
+    print("  [delay] reading now\n", flush=True)
+    return True
+
+
+def run_loop(args, get_region, stop_event: threading.Event) -> None:
+    started_at = time.monotonic()  # the grace period (--start-delay) is measured from here
+    with capture.new_session() as sct:
+        burmese_engine = None
+        if args.engine == "burmese":
+            import ocr_burmese
+
+            burmese_engine = ocr_burmese.BurVisionOCR()
+
+        translator = None
+        translate_error = ""
+        if args.translate:
+            if not args.speak:
+                translate_error = "needs --speak (translation runs right before TTS)"
+            else:
+                import translator as translator_mod
+
+                translator = translator_mod.VoxNexusTranslator(
+                    model=args.translate_model or None, threads=args.translate_threads or None)
+                try:
+                    translator.start()  # load the model while the first frames are captured
+                except translator_mod.TranslationError as exc:
+                    translate_error = str(exc)
+                    translator = None
+
+        tank = None
+        speaker = None
+        if args.speak:
+            import tts_nara
+            from text_tank import TextTank
+
+            tank = TextTank(stable_frames=args.stable, duplicate=args.similar, tail_frames=args.tail_frames)
+            speaker = Speaker(
+                tts_nara.NaraTTS(threads=args.tts_threads),
+                tank,
+                speed=args.speed,
+                play_audio=tts_nara.play_audio,
+                translate=translator.translate_lines if translator is not None else None,
+            )
+            speaker.start()
+
+        region = get_region()
+        print(
+            f"watching: x={region[0]} y={region[1]} w={region[2]} h={region[3]}  |  "
+            f"interval: {args.interval:g}s  |  engine: {args.engine}  |  "
+            f"speak: {'on' if tank else 'off'}  |  speed: {args.speed:g}  |  Ctrl+C to stop\n",
+            flush=True,
+        )
+        if args.translate:
+            if translator is not None:
+                print(f"translate: English -> Burmese at TTS with VoxNexus-MT ({translator.model.name})\n", flush=True)
+            else:
+                print(f"translate: OFF ({translate_error})\n", flush=True)
+
+        # Grace period after START: the frame is already on screen, but OCR (and therefore any
+        # speech) only begins after --start-delay seconds so the user can switch to their video.
+        if args.start_delay > 0 and not _grace_wait(args.start_delay, started_at, stop_event):
+            if translator is not None:
+                translator.close()
+            return
+
+        last_key: str | None = None
+        last_tank_key = None  # last printed [tank] snapshot (for the control panel's tank list)
+        frames = 0
+        next_t = time.monotonic()
+        last_new = time.monotonic()  # last time a new (different) subtitle text was seen
+        slow = False  # idle mode: no new text for a while -> OCR less often to save CPU
+        while not stop_event.is_set() and (args.count == 0 or frames < args.count):
+            if os.getppid() == 1:  # parent (control panel) is gone: never linger as an orphan
+                stop_event.set()
+                break
+            x, y, w, h = get_region()
+            rect = {"left": x, "top": y, "width": w, "height": h}
+
+            shot = sct.grab(rect)
+            img = Image.frombytes("RGB", shot.size, shot.rgb)
+            score_note = ""
+            if burmese_engine is not None:
+                lines = [l for l in burmese_engine.recognize_lines(img) if l.score >= args.min_score]
+                text = "\n".join(l.text for l in lines)
+                if lines:
+                    score_note = "  | scores " + " ".join(f"{l.score:.2f}" for l in lines)
+            else:
+                lines = ocr.recognize(img, languages=args.lang, fast=args.fast, min_confidence=args.min_conf)
+                text = ocr.lines_to_text(lines)
+            key = normalize(text)
+            frames += 1
+            is_new = bool(key) and key != last_key
+
+            if args.show_all or key != last_key:
+                stamp = datetime.now().strftime("%H:%M:%S")
+                print(f"[{stamp}] {text if text else '(no text)'}{score_note}\n", flush=True)
+                last_key = key
+
+            if tank is not None:
+                # The tank always gets the ORIGINAL OCR text (English in English mode): its
+                # stability / duplicate rules must run on the source, not on a translation
+                # that may differ slightly on every call. Translation happens once per
+                # queued line in Speaker._speech_text(), right before TTS synthesis.
+                # Vision (English) text is trusted like MT text: keep '$20', 'C#', '[music]'.
+                queued = tank.feed(
+                    text,
+                    scores=[l.score for l in lines] if burmese_engine is not None else None,
+                    trusted=burmese_engine is None,
+                )
+                if queued:
+                    print(f"  -> tank: {queued}  (queue {tank.queue_size()})\n", flush=True)
+                # full tank state for the control panel (printed only when it changes)
+                state = tank.snapshot()
+                state["synth"] = speaker.synth_text
+                state["play"] = speaker.play_text
+                state_key = (
+                    state["pending"], state["stable"], tuple(state["queue"]),
+                    state["synth"], state["play"], tuple(state["spoken"]),
+                )
+                if state_key != last_tank_key:
+                    last_tank_key = state_key
+                    print("  [tank] " + json.dumps(state, ensure_ascii=False), flush=True)
+
+            if is_new:
+                last_new = time.monotonic()
+            idle = args.idle_interval > 0 and (time.monotonic() - last_new) >= args.idle_after
+            if idle != slow:
+                slow = idle
+                if slow:
+                    print(
+                        f"  [idle] no new subtitle for {args.idle_after:g}s -> OCR every {args.idle_interval:g}s "
+                        "until text returns\n",
+                        flush=True,
+                    )
+                else:
+                    print(f"  [active] subtitle found -> OCR every {args.interval:g}s\n", flush=True)
+
+            interval = args.idle_interval if slow else args.interval
+            next_t += interval
+            delay = next_t - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            else:
+                next_t = time.monotonic()
+
+        if translator is not None:
+            translator.close()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Realtime screen OCR loop (capture -> OCR -> print/speak).")
+    parser.add_argument("--frame", action="store_true",
+                        help="keep a draggable/resizable watcher rectangle on screen; capture follows it")
+    parser.add_argument("--select", action="store_true", help="pick the rectangle once at startup")
+    parser.add_argument("--display", type=int, default=0,
+                        help="display to place the frame on: 0 = display under the mouse cursor (default), "
+                             "1 = main, 2 = second monitor; the frame can be dragged to any monitor afterwards")
+    parser.add_argument("--region", type=capture.parse_region, metavar="X,Y,W,H", help="rectangle in screen pixels")
+    parser.add_argument("--interval", type=float, default=1.0, help="seconds between OCR runs (default 1)")
+    parser.add_argument("--idle-after", type=float, default=10.0,
+                        help="seconds without new subtitle text before OCR slows down (default 10)")
+    parser.add_argument("--idle-interval", type=float, default=2.0,
+                        help="slow OCR interval while no new text appears (default 2.0; 0 disables idle mode)")
+    parser.add_argument("--lang", action="append", help="recognition language, e.g. en-US (repeatable)")
+    parser.add_argument("--engine", choices=("vision", "burmese"), default="vision",
+                        help="vision = Apple Vision (no Burmese); burmese = BurVision-Lite PP-OCRv6")
+    parser.add_argument("--fast", action="store_true", help="use the fast (less accurate) Vision model")
+    parser.add_argument("--min-conf", type=float, default=0.3, help="drop Vision lines below this confidence")
+    parser.add_argument("--min-score", type=float, default=0.5, help="drop BurVision lines below this score")
+    parser.add_argument("--speak", action="store_true", help="speak queued text with Nara Mini v1 (shoon voice)")
+    parser.add_argument("--translate", action="store_true",
+                        help="translate each queued line to Burmese with VoxNexus-MT-0.6B right before TTS "
+                             "(English OCR mode; the tank keeps the English text, the [my] line is what is spoken)")
+    parser.add_argument("--translate-model", help="VoxNexus GGUF path "
+                        "(default: models/voxnexus-mt/VoxNexus-MT-0.6B-Q4_0.gguf)")
+    parser.add_argument("--translate-threads", type=int, default=0,
+                        help="threads for the translator engine (default 0 = automatic)")
+    parser.add_argument("--tts-threads", type=int, default=4, help="ONNX CPU threads for TTS")
+    parser.add_argument("--speed", type=float, default=1.3,
+                        help="TTS speech speed factor: 1.0 normal, 1.3 = 30%% faster, 1.5 = 50%% faster (default 1.3)")
+    parser.add_argument("--stable", type=int, default=2,
+                        help="frames a subtitle must stay unchanged before it is queued (default 2)")
+    parser.add_argument("--similar", type=float, default=0.85,
+                        help="treat a queued line as a repeat if similarity is at least this (default 0.85)")
+    parser.add_argument("--tail-frames", type=int, default=10,
+                        help="frames a still-typing line must stay unchanged before it is read (default 10)")
+    parser.add_argument("--start-delay", type=float, default=0.0,
+                        help="seconds to wait after startup before the first OCR read (the frame is shown at "
+                             "once; time to switch back to the video; default 0 = read immediately)")
+    parser.add_argument("--show-all", action="store_true", help="print every frame, not only when text changes")
+    parser.add_argument("--count", type=int, default=0, help="stop after N frames, 0 = until Ctrl+C")
+    args = parser.parse_args(argv)
+
+    if args.interval <= 0:
+        raise SystemExit("--interval must be greater than 0")
+    if args.idle_interval < 0 or args.idle_after < 0:
+        raise SystemExit("--idle-interval and --idle-after must not be negative")
+    if args.start_delay < 0:
+        raise SystemExit("--start-delay must not be negative")
+    if args.idle_interval and args.idle_interval < args.interval:
+        args.idle_interval = args.interval
+
+    stop_event = threading.Event()
+
+    if args.frame:
+        import watcher_frame
+        from AppKit import NSApplication  # noqa: F401  (ensures AppKit is linked before the loop starts)
+
+        with capture.new_session() as sct:
+            monitors = sct.monitors[1:]  # index 0 is the union of all displays
+            main_height = sct.monitors[1]["height"]
+            if 1 <= args.display < len(sct.monitors):
+                monitor = monitors[args.display - 1]
+            else:
+                # auto: start the frame on the display under the mouse cursor
+                _, monitor = monitor_under_mouse(sct)
+
+        # keep the saved rectangle wherever it is (any monitor); only reset when it is off-screen
+        initial = capture.load_region()
+        if initial is not None:
+            fitted = fit_region_to_monitors(initial, monitors)
+            if fitted != initial:
+                initial = fitted
+                if fitted is not None:
+                    capture.save_region(fitted)
+
+        watcher = watcher_frame.WatcherFrame(monitor, main_height, initial=initial, on_change=capture.save_region)
+        worker = threading.Thread(target=run_loop, args=(args, watcher.current, stop_event), daemon=True)
+        worker.start()
+
+        def _stop(*_args):
+            stop_event.set()
+            watcher.stop()
+
+        signal.signal(signal.SIGINT, _stop)
+        signal.signal(signal.SIGTERM, _stop)
+
+        def _parent_watchdog():
+            """Stop the frame/AppKit loop if the panel that spawned us disappears (SIGKILL etc.)."""
+            while not stop_event.wait(1.0):
+                if os.getppid() == 1:
+                    stop_event.set()
+                    watcher.stop()
+                    return
+
+        threading.Thread(target=_parent_watchdog, name="parent-watchdog", daemon=True).start()
+
+        region = watcher.current()
+        print(f"watcher frame: x={region[0]} y={region[1]} w={region[2]} h={region[3]}")
+        print("hover the border 1 s (it grows) then drag the border to move, drag a handle to resize, Esc or Ctrl+C to stop\n", flush=True)
+        watcher.run()
+        stop_event.set()
+        return 0
+
+    with capture.new_session() as sct:
+        if args.select:
+            print("Drag a rectangle, move/resize it with the handles, then press Enter (Esc to cancel)...")
+            if 1 <= args.display < len(sct.monitors):
+                select_display = args.display
+            else:
+                select_display, _ = monitor_under_mouse(sct)
+            region = capture.select_region(sct, select_display)
+            if region is None:
+                print("selection cancelled", file=sys.stderr)
+                return 1
+            capture.save_region(region)
+        elif args.region is not None:
+            region = args.region
+            capture.save_region(region)
+        else:
+            region = capture.load_region()
+            if region is None:
+                print(
+                    "No region saved yet. Use --frame (draggable watcher), --select, or --region X,Y,W,H.",
+                    file=sys.stderr,
+                )
+                return 2
+
+    run_loop(args, lambda: region, stop_event)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

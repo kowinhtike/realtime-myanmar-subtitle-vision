@@ -1,0 +1,517 @@
+# Realtime Myanmar Subtitle Vision
+
+**Realtime screen subtitles read aloud in Burmese — on macOS**
+
+![Tests: 75 passed](https://img.shields.io/badge/tests-75%20passed-brightgreen.svg)
+![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
+![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
+![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
+![UI: Web + Tk](https://img.shields.io/badge/UI-Web%20%2B%20Tk-orange.svg)
+
+**မြန်မာဘာသာ:** [README.md](README.md)
+
+**Realtime Myanmar Subtitle Vision** (short: **RMSV**) watches a rectangle on your screen, OCRs whatever
+subtitle text appears there (movie, YouTube, Telegram, Zoom — any app), keeps it in a Text Tank, translates
+English text **once** to Burmese right before TTS, and speaks every line with a natural **Burmese voice**
+(Nara Mini v1, `shoon`). You control it from a **web panel** (`http://127.0.0.1:8765/`) or the **Tk panel**
+("Subtitle Radio"). Everything runs locally on your Mac — no account, no cloud.
+
+```
+screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
+  (overlay frame)   (2 engines)  (dedupe)  (VoxNexus-MT)   (Nara Mini v1 · shoon)
+```
+
+---
+
+## Table of contents
+
+| Section | What you will find |
+|---|---|
+| [Highlights](#-highlights) | Eight things that make it different |
+| [Requirements](#-requirements) | macOS, Python, disk, permissions |
+| [Quick start](#-quick-start) | install → models → run |
+| [Usage](#-usage) | frame, web panel, OCR engines, grace period |
+| [How it works](#-how-it-works) | pipeline in detail |
+| [AI models & engines](#-ai-models--engines) | download / build steps, licenses |
+| [Project structure](#-project-structure) | what each file does |
+| [Configuration](#-configuration) | `radio.json`, `region.json` |
+| [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/settings` … |
+| [CLI reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
+| [Tests](#-tests) | how to run the 75 tests |
+| [Troubleshooting](#-troubleshooting) | symptom → fix table |
+| [Privacy & security](#-privacy--security) | local-only, LAN caveat |
+| [Limitations & roadmap](#-limitations--roadmap) | what is not done yet |
+| [License & credits](#-license--credits) | all third-party licenses |
+
+---
+
+## ✨ Highlights
+
+- **Any subtitle on screen** — browsers, video players, Telegram, Zoom. It never hooks into the app; it only
+  reads the rectangle you choose.
+- **Always a Burmese voice** — English subtitles are translated to Burmese with VoxNexus-MT-0.6B and spoken by
+  Nara Mini v1 (`shoon`). Burmese subtitles are read directly. READ AS is fixed to Burmese and hidden from the
+  panels.
+- **Two OCR engines** — English: **Apple Vision** (`en-US`, ~60 ms, accurate) · Burmese: **BurVision-Lite
+  PP-OCRv6** (PaddleOCR, 268-character Burmese + English dictionary). You pick the engine in the panel.
+- **No repeated speech** — the Text Tank checks OCR stability / duplicates, so each subtitle line is spoken once.
+  Short lines are held for `tail-frames` (~6 s) until the sentence is complete.
+- **10-second grace period** — after you press Start, the frame appears immediately, but OCR begins 10 s later,
+  giving you time to switch back to your video.
+- **Web control panel** — production UI (status pill, Now reading, Controls, Text tank, Watcher log), and it
+  works from your phone (`--host 0.0.0.0`). The Tk panel ("Subtitle Radio") is also available — both share
+  `radio.json` and `panel_core.py`.
+- **Resilient** — crash auto-restart (up to 3 tries), parent watchdog (no orphan processes), SIGTERM shutdown in
+  ~0.1 s, synchronous restart when settings change.
+- **100% local** — once the models are downloaded, no internet is needed. No text or audio leaves your Mac.
+- **75 automated tests** — stdlib unittest suite that runs without models.
+
+---
+
+## 📋 Requirements
+
+| Item | Requirement |
+|---|---|
+| **OS** | macOS on **Apple Silicon** (arm64) — tested on macOS 27.2 (arm64) |
+| **Python** | 3.13 (the project `.venv` uses 3.13.12) |
+| **Disk** | ~2 GB — models ~0.7 GB + `.venv` ~0.9 GB + built translator engine ~0.3 GB (the source tree can be deleted after building) |
+| **System permission** | **Screen Recording** — System Settings → Privacy & Security → Screen Recording: allow Terminal (or your IDE) |
+| **Tools (build only)** | `cmake`, `ninja` (`brew install cmake ninja`) — to build the translator engine |
+| **Internet** | Only to download models; not needed at runtime |
+
+---
+
+## 🚀 Quick start
+
+```bash
+# 1) clone + virtualenv + dependencies
+git clone https://github.com/kowinhtike/realtime-myanmar-subtitle-vision.git
+cd realtime-myanmar-subtitle-vision
+python3.13 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -r requirements.txt
+
+# 2) models + translator engine (one-time — see "AI models & engines" below)
+#    models/burvision/ · models/PaddleOCR/ · models/nara-mini-v1/ ·
+#    models/voxnexus-mt/VoxNexus-MT-0.6B-Q4_0.gguf · vendor/voxnexus-mt/bin/voxnexus-mt-cli
+
+# 3) run — the web panel opens at http://127.0.0.1:8765/
+.venv/bin/python -u web_gui.py --autostart
+```
+
+- From Finder, double-click **`Start Subtitle Radio Web.command`** (web panel + autostart).
+- `--no-open` skips the browser; `--port 8800` uses another port; `--host 0.0.0.0` exposes the panel to your
+  phone on the same Wi-Fi (prints the LAN URL).
+- To stop: press **Stop** in the page, or stop the server with
+  `pkill -f "^\.venv/bin/python -u web_gui.py"` (this also stops the watcher child).
+- Tk panel instead: `.venv/bin/python -u radio_gui.py --autostart` (do not autostart both at the same time —
+  you would get two watchers).
+- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 75 tests OK.
+
+---
+
+## 🖥 Usage
+
+### 1. Overlay frame
+
+- Pressing Start shows a frame on screen. The interior is mouse **pass-through**, so you can still click the
+  video underneath.
+- **Move**: hover the border for ~1 s until it thickens (armed), then drag. **Resize**: drag a corner/edge handle.
+- **Esc** stops the watcher. Every move/resize saves `region.json` (reused next time). The frame can live on any
+  monitor and stays visible across Spaces.
+- ⚠️ Keep the frame over the **subtitle area**, not over the web panel — otherwise OCR reads the panel's own text.
+
+### 2. Web panel (`http://127.0.0.1:8765/`)
+
+| Section | What it does |
+|---|---|
+| **Top bar** | Status pill (colour + text), uptime, **Start / Stop** button (Space key also works) |
+| **Now reading** | SPEAKING (line being spoken), **HEARD BY OCR** (raw OCR text), **SPOKEN IN BURMESE** (translation) |
+| **Controls** | Speech speed (1.2×–1.6×, 0.5–3.0 via API) · OCR rate (1–10 fps) · OCR engine (**Burmese** / **English**) · Slow OCR when idle |
+| **Text tank** | Ready to read · Holding · Playing / next up · Spoken |
+| **Watcher log** | Watcher output (colour-coded) · Hide `[tank]` · Copy · ↓ Latest |
+| **Footer** | Frame rectangle, "Space = start / stop", settings are saved to `radio.json` |
+
+Status pill values:
+
+- `OFF AIR` — not running
+- `STARTING…` → `WAITING 10 s — switch to your video` → `… 1 s` — grace period
+- `ON AIR — listening` / `ON AIR — queued` / `ON AIR — speaking` — running
+- `ON AIR — idle (OCR 2s)` — no subtitle for 10 s, OCR slowed to every 2 s (returns to `listening` when text returns)
+- `STOPPING…` → `OFF AIR` — stopping
+
+**Control from a phone / another device:**
+
+```bash
+.venv/bin/python -u web_gui.py --host 0.0.0.0 --autostart
+# open the printed "phone / other device on the same Wi-Fi: http://192.168.x.x:8765/" URL
+```
+
+> Anyone on the LAN can reach the panel (there is no login). Use it only on a trusted Wi-Fi.
+
+### 3. Choosing an OCR engine
+
+| OCR engine | Engine used | What happens to the text |
+|---|---|---|
+| **English** | Apple Vision (`--engine vision --lang en-US`) | Translated to Burmese by VoxNexus-MT → spoken by `shoon` |
+| **Burmese** | BurVision-Lite PP-OCRv6 (`--engine burmese`) | Spoken directly in Burmese |
+
+- You choose the engine in the panel; there is **no auto-detection** (deliberately not added).
+- In English mode `--translate` is **always** passed. READ AS is fixed to Burmese: `"translate": false` in
+  `radio.json` is ignored, and `POST /api/settings {"translate": false}` returns HTTP 400.
+- Apple Vision cannot read Burmese; BurVision is weak at English — pick the engine for the subtitle language.
+
+### 4. The 10-second grace period
+
+- Every Start press (web button, Space, `/api/start`, `/api/toggle`, Tk START, `--autostart`) launches the watcher
+  with `--start-delay 10`. The frame appears at once; the status pill counts down `WAITING n s — switch to your
+  video` and the log shows `[delay] n s until reading starts` → `[delay] reading now`.
+- Nothing is captured or spoken during those 10 s (model loading time counts toward the delay).
+- Restarts caused by a settings change or a crash do **not** wait again — reading resumes immediately.
+- To change the delay, edit `START_DELAY = 10.0` in `panel_core.py`.
+
+### 5. Tk panel (`.venv/bin/python -u radio_gui.py --autostart`)
+
+Same logic as the web panel: status pill, START/STOP, speech speed, OCR rate, OCR ENGINE (Burmese / English),
+"Slow OCR when no subtitle (10s → 2s)" toggle, TEXT TANK, TRANSLATED → BURMESE, FRAME info. It shares
+`radio.json`. Do not run it at the same time as an autostarted web panel.
+
+---
+
+## ⚙️ How it works
+
+```
+┌─ web_gui.py ──────────────────────────┐     ┌─ radio_gui.py (Tk) ──────┐
+│  HTTP server + web/index.html          │     │  "Subtitle Radio"        │
+│  http://127.0.0.1:8765/                │     │                          │
+└──────────────┬─────────────────────────┘     └────────────┬────────────┘
+               └─────────────────┬──────────────────────────┘
+                                 ▼
+                     panel_core.py  (radio.json · build_args · PanelState)
+                                 │  subprocess:
+                                 ▼
+   .venv/bin/python -u watch.py --engine vision|burmese --speak --frame
+                                 │
+   ┌─────────────────────────────┼──────────────────────────────┐
+   ▼                             ▼                              ▼
+WatcherFrame               capture (mss)                    Speaker
+(overlay, region.json)     → OCR → TextTank             (synth thread + play thread)
+                                                        translate ONCE → TTS → play
+```
+
+1. **Capture** — `capture.py` (mss) grabs the `region.json` rectangle frame by frame (default 3 fps).
+2. **OCR** — `ocr.py` (Apple Vision, English) or `ocr_burmese.py` (BurVision-Lite PP-OCRv6, Burmese).
+3. **Text Tank** (`text_tank.py`) — cleans OCR text and applies duplicate/stability checks. A line is queued once
+   it is stable for `stable` frames (2), or immediately when an English line ends with `. ! ? …`. When the end of
+   a line is unclear, `tail-frames` (~6 s) holds it.
+4. **Translate at TTS** (`translator.py` + `Speaker._speech_text()`) — **the tank stores OCR text only**. Each
+   time the Speaker takes a queued line, it translates it **once** with VoxNexus-MT-0.6B
+   (`eng_Latn → mya_Mymr`) and hands the Burmese text to TTS.
+   *Why not translate before the tank?* Machine translation output can vary slightly between runs, so OCR would
+   treat it as new text and speak it repeatedly. Keeping the tank on OCR text and translating only on the way to
+   TTS fixes that.
+5. **TTS** (`tts_nara.py`) — Nara Mini v1 ONNX (`models/nara-mini-v1/onnx/shoon/`), voice `shoon`, speed 0.5–3.0,
+   played with AVFoundation. Latin text goes through num2words; Burmese numbers through my_numbers.
+6. **Panel protocol** — `watch.py` prints a line protocol on stdout (`watching:`, `[HH:MM:SS] OCR text`,
+   `[my] Burmese`, `>> speak:`, `[tank] {json}`, `[delay] …`). `panel_core.PanelState.feed(line)` turns those into
+   status / heard / translated / speak / tank. The web page polls `/api/state` every 0.5 s.
+
+---
+
+## 🧠 AI models & engines
+
+Models (and the built translator engine) are not committed because of their size and their own licenses —
+`models/` and `vendor/` are in `.gitignore`. Fetch or build them as below.
+
+| Component | Folder | Source | License |
+|---|---|---|---|
+| **BurVision-Lite PP-OCRv6 v0.1** (Burmese OCR) | `models/burvision/` | HF [`htoomyattun/BurVision-Lite-PPOCRv6-v0.1`](https://huggingface.co/htoomyattun/BurVision-Lite-PPOCRv6-v0.1) | **CC-BY-NC-SA-4.0** (non-commercial) |
+| **PaddleOCR** (ppocr code) | `models/PaddleOCR/` | [`PaddlePaddle/PaddleOCR`](https://github.com/PaddlePaddle/PaddleOCR) | Apache-2.0 |
+| **Nara Mini v1** (TTS, `shoon`) | `models/nara-mini-v1/` | HF [`YeeNyunn/nara-mini-v1`](https://huggingface.co/YeeNyunn/nara-mini-v1) | Apache-2.0 (Kokoro + VoxCPM2 attribution) |
+| **VoxNexus-MT-0.6B Q4_0** (EN→MY) | `models/voxnexus-mt/` | HF [`voxnexusai/VoxNexus-MT-0.6B-GGUF`](https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B-GGUF) — **gated** | VoxNexus MT Community License 1.0 + Gemma Terms |
+| **voxnexus-mt.cpp v0.1.3** (engine) | `vendor/voxnexus-mt/` | [`VoxNexusAI/voxnexus-mt.cpp`](https://github.com/VoxNexusAI/voxnexus-mt.cpp) | MIT |
+
+### Setup (one time)
+
+```bash
+.venv/bin/pip install -U "huggingface_hub[cli]"     # the hf command
+.venv/bin/hf auth login                              # VoxNexus repo is gated — accept its terms on HF first
+
+# 1) BurVision OCR (Burmese)  → models/burvision/
+.venv/bin/hf download htoomyattun/BurVision-Lite-PPOCRv6-v0.1 --local-dir models/burvision
+
+# 2) PaddleOCR code → models/PaddleOCR/  (ocr_burmese.py imports it via sys.path)
+git clone --depth 1 https://github.com/PaddlePaddle/PaddleOCR.git models/PaddleOCR
+
+# 3) Nara Mini v1 TTS → models/nara-mini-v1/
+.venv/bin/hf download YeeNyunn/nara-mini-v1 --local-dir models/nara-mini-v1
+
+# 4) VoxNexus-MT GGUF (gated) → models/voxnexus-mt/
+.venv/bin/hf download voxnexusai/VoxNexus-MT-0.6B-GGUF VoxNexus-MT-0.6B-Q4_0.gguf --local-dir models/voxnexus-mt
+#   also copy LICENSE · NOTICE · GEMMA_TERMS · SHA256SUMS from the HF repo into that folder
+
+# 5) voxnexus-mt.cpp v0.1.3 engine → vendor/voxnexus-mt/bin + lib
+brew install cmake ninja
+git clone https://github.com/VoxNexusAI/voxnexus-mt.cpp.git vendor/voxnexus-mt.cpp
+cd vendor/voxnexus-mt.cpp && git checkout v0.1.3
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_CURL=OFF
+cmake --build build --target voxnexus-mt-cli
+mkdir -p ../voxnexus-mt/bin ../voxnexus-mt/lib
+cp build/bin/voxnexus-mt-cli ../voxnexus-mt/bin/
+cp build/bin/libvoxnexus-mt*.dylib build/bin/libllama*.dylib build/bin/libggml*.dylib ../voxnexus-mt/lib/
+install_name_tool -add_rpath @loader_path/../lib ../voxnexus-mt/bin/voxnexus-mt-cli
+cd ../..   # vendor/voxnexus-mt.cpp (source + build) can be deleted; only bin + lib are needed
+```
+
+> **Important:** VoxNexus-MT is based on T5Gemma 2 — **upstream llama.cpp / Ollama / LM Studio cannot load the
+> GGUF**. The `voxnexus-mt.cpp` engine is required.
+> If the translator is missing, the watcher prints `translate: OFF (…)` and reads English text with an English
+> voice; everything else keeps working.
+
+### Where the files must live
+
+```
+models/
+├── burvision/        v6small_w1280.yml · best_accuracy.pdparams · my_dict_v1_268.txt · config.json
+├── PaddleOCR/        ppocr/ (PaddleOCR source — imported via sys.path)
+├── nara-mini-v1/     synthesize.py · frontend/ · onnx/shoon/{encoder.onnx, decoder.onnx, voice.json}
+└── voxnexus-mt/      VoxNexus-MT-0.6B-Q4_0.gguf (362,850,848 bytes) · LICENSE · NOTICE · GEMMA_TERMS
+vendor/
+└── voxnexus-mt/      bin/voxnexus-mt-cli · lib/libvoxnexus-mt*.dylib, libllama*.dylib, libggml*.dylib
+```
+
+---
+
+## 🗂 Project structure
+
+| File | Responsibility |
+|---|---|
+| `web_gui.py` | Web panel server (stdlib `ThreadingHTTPServer`, JSON API, watcher process controller, crash auto-restart, log) |
+| `web/index.html` | Single-file production UI (embedded CSS/JS, no CDN) |
+| `panel_core.py` | Logic shared by both panels — `DEFAULTS`, `START_DELAY`, `load_settings`/`save_settings`, `build_args`, `PanelState` |
+| `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, fitted to screen, always on top) |
+| `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-delay` |
+| `watcher_frame.py` | Overlay frame (AppKit/NSWindow, all Spaces, pass-through interior, hover-arm drag, resize handles) |
+| `capture.py` | Screen capture (`mss`), `region.json` load/save, region selection helper |
+| `region_picker.py` | One-shot rectangle picker overlay (`watch.py --select` / `capture.py --select`) |
+| `ocr.py` | English OCR — Apple Vision framework (pyobjc) |
+| `ocr_burmese.py` | Burmese + English OCR — BurVision-Lite PP-OCRv6 (PaddleOCR) |
+| `text_tank.py` | Text Tank — clean, dedupe, stability, queue cap, English punctuation rules, trusted lines |
+| `translator.py` | VoxNexus-MT persistent CLI client (`eng_Latn` → `mya_Mymr`), 30 s timeout, restart retry |
+| `tts_nara.py` | Nara Mini v1 ONNX TTS (`shoon`), English/Burmese g2p, number verbalization, playback |
+| `demo.py` | Offline check: `tests/fixtures/subtitle_sample.png` → BurVision OCR → Nara TTS → `demo_speech.wav` |
+| `tests/` | 75 stdlib unittest cases (no models — fake watcher/CLI/NSEvent) |
+| `requirements.txt` | Python dependencies |
+| `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
+| `radio.json` · `region.json` | Run-time state — auto-created, gitignored |
+
+---
+
+## 🔧 Configuration
+
+### `radio.json` (settings — saved by the panels)
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `speed` | `1.4` | 0.5 – 3.0 | TTS speaking speed |
+| `fps` | `3` | 1 – 10 | OCR rate (reads per second) |
+| `idle` | `true` | bool | Slow OCR to every 2 s after 10 s without subtitles |
+| `ocr` | `"burmese"` | `"burmese"` \| `"english"` | OCR engine |
+| `translate` | `true` | always `true` | READ AS is fixed to Burmese — `false` is ignored |
+
+### `region.json` (frame rectangle)
+
+```json
+{"region": [162, 602, 967, 153], "updated": "2026-12-24T14:28:06"}
+```
+
+`[x, y, w, h]` in screen pixels (Quartz top-left). Saved automatically whenever the frame is moved or resized.
+
+---
+
+## 🔌 Web API
+
+Default base: `http://127.0.0.1:8765` · POST bodies are JSON (`Content-Type: application/json`) · a POST whose
+`Origin` does not match `Host` gets **403** (so another website cannot drive the watcher).
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/` | Web panel page |
+| `GET` | `/api/state` | `{running, status, tone, heard, translated, speak, hint, tank, settings, log, log_rev, region, uptime, server_time}` |
+| `POST` | `/api/start` | Start the watcher (with the 10 s grace period) |
+| `POST` | `/api/stop` | Stop the watcher (clears the transcript) |
+| `POST` | `/api/toggle` | Stop if running, otherwise start |
+| `POST` | `/api/settings` | Patch `{speed?, fps?, idle?, ocr?, translate?}` — save + synchronous restart if running (no grace wait) |
+
+```bash
+curl -s http://127.0.0.1:8765/api/state | python3 -m json.tool
+curl -s -X POST http://127.0.0.1:8765/api/start
+curl -s -X POST -H 'Content-Type: application/json' -d '{"ocr":"english","fps":4}' http://127.0.0.1:8765/api/settings
+curl -s -X POST http://127.0.0.1:8765/api/stop
+```
+
+- Invalid values → **400** `{"error": "…"}` (e.g. `speed` outside 0.5–3.0, unknown `ocr`).
+- `{"translate": false}` → **400** `{"error": "read-as is fixed to Burmese"}`; `{"translate": true}` is accepted
+  as a no-op.
+- If port 8765 is busy the server tries 8765–8784 automatically.
+
+---
+
+## ⌨️ CLI reference
+
+### `web_gui.py`
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--autostart` | off | Start the watcher together with the server |
+| `--no-open` | off | Do not open the browser |
+| `--port N` | `8765` | Port |
+| `--host H` | `127.0.0.1` | `0.0.0.0` = reachable from phone / LAN |
+
+### `radio_gui.py`
+
+| Flag | Meaning |
+|---|---|
+| `--autostart` | Start the watcher once the panel opens |
+
+### `watch.py` (spawned by the panels; can also be run directly)
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--engine vision\|burmese` | `vision` | OCR engine |
+| `--lang en-US` | – | Vision recognition language |
+| `--translate` | off | English OCR → Burmese (VoxNexus-MT) — requires `--speak` |
+| `--speak` | off | Speak with Nara Mini v1 |
+| `--frame` | off | Show the overlay frame (drag/resize; saves `region.json`) |
+| `--region X,Y,W,H` | – | Set the rectangle explicitly |
+| `--select` | off | Pick the rectangle at startup |
+| `--display N` | auto | Monitor for the frame (auto = display under the mouse) |
+| `--interval S` | `1.0` | Seconds between OCR runs (`1/fps`) |
+| `--speed X` | `1.3` | TTS speed |
+| `--tail-frames N` | `10` | Frames to hold a line whose end is unclear |
+| `--stable N` | `2` | Frames a line must be stable before queueing |
+| `--idle-after S` / `--idle-interval S` | `10` / `2` | Idle mode (0 = off) |
+| `--start-delay S` | `0` | Seconds before the first OCR read (panels pass `10`) |
+| `--count N` | `0` | Stop after N frames (0 = until stopped) |
+
+Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the rectangle) ·
+`demo.py [--image path] [--no-speak]` (offline OCR → TTS check).
+
+---
+
+## 🧪 Tests
+
+```bash
+.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
+# → Ran 75 tests ... OK   (no models needed, ~3 s)
+```
+
+- `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines
+- `test_watcher_frame.py` — frame arm/pass-through/fade logic (fake NSEvent)
+- `test_gui_parse.py` — panel stdout parsing, `build_args`, `[my]` translated line
+- `test_tts_english.py` — English number verbalization
+- `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
+- `test_speaker.py` — tank keeps English, translate once per line, volatile output causes no repeats, fallback, disable after 3 failures, `_grace_wait`
+- `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), HTTP API 200/400/403/404, READ AS fixed, `[delay]` countdown, `PanelState` resets
+
+---
+
+## 🩺 Troubleshooting
+
+| Symptom | What to check / fix |
+|---|---|
+| Frame not visible / cannot move | Hover the border for 1 s until it thickens, then drag. With multiple monitors the frame starts on the display under the mouse. |
+| OCR is reading the panel's own text | The frame is over the web page/panel — move it over the video subtitle area. |
+| Nothing is read / screen not captured | System Settings → Privacy & Security → **Screen Recording**: allow Terminal/IDE, then restart the app. |
+| `translate: OFF (…)` | `vendor/voxnexus-mt/bin/voxnexus-mt-cli` or `models/voxnexus-mt/VoxNexus-MT-0.6B-Q4_0.gguf` is missing/broken — follow "AI models & engines". |
+| Burmese OCR error / model missing | Check `models/burvision/` and `models/PaddleOCR/`; or use OCR ENGINE = **English** for now. |
+| No sound | Look for `tts error:` / `audio error:` in the log; check the output device; check `models/nara-mini-v1/onnx/shoon/`. |
+| `WATCHER EXITED — restarting (n/3)…` | The watcher crashed — inspect `/tmp/frame.log` and the panel log. After 3 quick crashes it stays `STOPPED`. |
+| Port 8765 busy | The panel tries 8765–8784 automatically, or pass `--port 8800`. |
+| Web panel does not open | Open the URL printed in the terminal yourself; check the server with `curl -s http://127.0.0.1:8765/api/state`. |
+| Tk panel not showing | Restart the panel (`pkill -f radio_gui.py`, run again). |
+
+Log files: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` (web server), `/tmp/radio.log` (Tk panel).
+
+---
+
+## 🔒 Privacy & security
+
+- **Everything is local** — capture, OCR, translation and TTS all run on your Mac. Nothing is sent anywhere at
+  runtime.
+- The web panel binds to `127.0.0.1` by default (reachable only from your Mac).
+- With `--host 0.0.0.0` any device on your LAN can open the panel — there is **no login**. Use it only on a
+  trusted Wi-Fi.
+- POST requests must have `Origin` == `Host` (else 403) to block CSRF from other websites.
+
+---
+
+## 🗺 Limitations & roadmap
+
+**Current limitations**
+
+- Tested on macOS Apple Silicon only (no Windows/Linux yet).
+- English OCR text is always spoken **in Burmese** — READ AS is fixed to Burmese and has no GUI control.
+- You pick the OCR engine manually; there is no auto-detection (deliberately not added).
+- Only the `shoon` voice is exposed (Nara Mini v1 ships four voices; the UI does not offer a choice yet).
+- BurVision-Lite is **CC-BY-NC-SA-4.0 (non-commercial)**; VoxNexus-MT uses a community license — commercial use
+  must follow those terms (see License below).
+- No subtitle history/export, auto-update or `.app` packaging yet.
+
+**Possible next steps**
+
+- [ ] Align the UI/launcher branding with the project name (the panel brand is currently "Subtitle Radio")
+- [ ] Voice picker (Nara Mini v1 has 4 voices) / speed presets
+- [ ] More languages / translation directions
+- [ ] Save/export transcripts (SRT/TXT)
+- [ ] `py2app`/`.dmg` packaging, launchd auto-start
+- [ ] Screenshots / GIFs in the README
+
+---
+
+## 🤝 Contributing
+
+- Issues and PRs are welcome (once the repo is public).
+- Before sending a change, run `-W error::ResourceWarning -m unittest discover -s tests`.
+- **Design decisions to keep** (do not change unless fixing a bug):
+  - Translation must stay **after** the Text Tank (right before TTS) — translating before the tank causes
+    repeated speech.
+  - Do not re-add a READ AS control or `--engine auto`.
+  - Do not add a fill to the overlay frame interior (it breaks mouse pass-through).
+
+---
+
+## 📜 License & credits
+
+### Project code
+
+**The code license is still to be chosen before going public** (recommended: MIT, like the author's
+`myanmar-live-translator`). There is no `LICENSE` file yet — add one and update this section when the repo is
+published.
+
+### Third-party models & engines (separate licenses)
+
+| Component | License | Key terms |
+|---|---|---|
+| **BurVision-Lite PP-OCRv6 v0.1** (htoomyattun) | CC-BY-NC-SA-4.0 | **Non-commercial only**; derivatives must stay under CC-BY-NC-SA-4.0 |
+| **VoxNexus-MT-0.6B** (CYBERNEXUS) | VoxNexus MT Community License 1.0 + Gemma Terms of Use | Free for personal/eval/non-commercial; commercial use by organisations ≤ USD 1M revenue requires registration; products must display **"Powered by VoxNexus"**; larger organisations need an Enterprise License |
+| **Nara Mini v1** (YeeNyunn) | Apache-2.0 | Redistribution requires attribution + notices (Kokoro — hexgrad; VoxCPM2 — OpenBMB; Nara contributors / naraaudio.app) |
+| **PaddleOCR** | Apache-2.0 | Keep the license/NOTICE when using the code |
+| **voxnexus-mt.cpp** (based on llama.cpp/ggml) | MIT | Keep the copyright notice |
+| **Apple Vision framework** | macOS system framework | Under Apple's OS terms |
+
+- This project is not affiliated with Apple, VoxNexus, Nara Audio, htoomyattun or PaddlePaddle.
+- If you plan commercial use, review the model licenses above first (this is not legal advice).
+
+### Credits
+
+- **VoxNexus-MT** — [voxnexusai/VoxNexus-MT-0.6B-GGUF](https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B-GGUF) · [voxnexus-mt.cpp](https://github.com/VoxNexusAI/voxnexus-mt.cpp)
+- **Nara Mini v1** — [YeeNyunn/nara-mini-v1](https://huggingface.co/YeeNyunn/nara-mini-v1) · [naraaudio.app](https://naraaudio.app) (Kokoro · VoxCPM2)
+- **BurVision-Lite** — [htoomyattun/BurVision-Lite-PPOCRv6-v0.1](https://huggingface.co/htoomyattun/BurVision-Lite-PPOCRv6-v0.1) · PaddleOCR
+- Libraries: `mss`, `pyobjc`, `onnxruntime`, `paddlepaddle`, `numpy`, `num2words`, `phonemizer-fork`, `espeakng-loader`, `misaki`, `opencv-python-headless`, `pillow`, `pyclipper`, `shapely`, `scikit-image`, `pyyaml`
+- Sibling project: [myanmar-live-translator](https://github.com/kowinhtike/myanmar-live-translator) — realtime English ⇄ Burmese speech translation
+
+---
+
+**Realtime Myanmar Subtitle Vision** · realtime screen subtitles read aloud in Burmese — macOS
