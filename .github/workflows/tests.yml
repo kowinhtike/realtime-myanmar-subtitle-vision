@@ -1,0 +1,31 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    runs-on: macos-14
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # The unit tests need no model files and no translator engine. These are the
+      # only packages imported at test time (see requirements.txt for the full app).
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install mss pillow numpy num2words \
+            pyobjc-framework-Vision pyobjc-framework-Quartz pyobjc-framework-AVFoundation
+
+      - name: Run unit tests
+        run: python -W error::ResourceWarning -m unittest discover -s tests -v

@@ -2,7 +2,7 @@
 
 **Realtime screen subtitles read aloud in Burmese — on macOS**
 
-![Tests: 114 passed](https://img.shields.io/badge/tests-130%20passed-brightgreen.svg)
+![Tests: 130 passed](https://img.shields.io/badge/tests-130%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -376,7 +376,10 @@ vendor/
 | `tts_nara.py` | Nara Mini v1 ONNX TTS (`shoon`), English/Burmese g2p, number verbalization, stoppable playback (`stop_event`) |
 | `demo.py` | Offline check: `tests/fixtures/subtitle_sample.png` → BurVision OCR → Nara TTS → `demo_speech.wav` |
 | `tests/` | 130 stdlib unittest cases (no models — fake watcher/CLI/NSEvent) |
-| `requirements.txt` | Python dependencies |
+| `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
+| `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
+| `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | How to contribute · Contributor Covenant 2.1 · how to report a vulnerability privately |
+| `.github/` | Issue templates (bug / feature), PR template, and the `tests` workflow (macOS, Python 3.13) |
 | `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
 | `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub --help` (symlink into `~/.local/bin`) |
 | `radio.json` · `region.json` · `toggle.json` | Run-time state — auto-created, gitignored |
@@ -538,6 +541,8 @@ Log files: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` (web server), `/tmp/ra
 - With `--host 0.0.0.0` any device on your LAN can open the panel — there is **no login**. Use it only on a
   trusted Wi-Fi.
 - POST requests must have `Origin` == `Host` (else 403) to block CSRF from other websites.
+- Found a security problem? Please report it privately — see [SECURITY.md](SECURITY.md) (do not open a public
+  issue).
 
 ---
 
@@ -566,8 +571,10 @@ Log files: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` (web server), `/tmp/ra
 
 ## 🤝 Contributing
 
-- Issues and PRs are welcome (once the repo is public).
-- Before sending a change, run `-W error::ResourceWarning -m unittest discover -s tests`.
+- Issues and PRs are welcome — in English or Burmese. The short guide is [CONTRIBUTING.md](CONTRIBUTING.md);
+  everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Before sending a change, run `-W error::ResourceWarning -m unittest discover -s tests` (the `tests` workflow in
+  `.github/workflows/` runs the same command on macOS).
 - **Design decisions to keep** (do not change unless fixing a bug):
   - Translation must stay **after** the Text Tank (right before TTS) — translating before the tank causes
     repeated speech.
@@ -590,9 +597,14 @@ Log files: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` (web server), `/tmp/ra
 
 ### Project code
 
-**The code license is still to be chosen before going public** (recommended: MIT, like the author's
-`myanmar-live-translator`). There is no `LICENSE` file yet — add one and update this section when the repo is
-published.
+**MIT** — see [LICENSE](LICENSE). Copyright © 2026 KyanP MM (kowinhtike). You may use, modify and redistribute the
+code freely, provided the copyright notice and permission notice are kept.
+
+> **Scope.** The MIT license covers this repository's code (the Python files, `web/index.html`, the launchers, the
+> tests and the docs). It does **not** relicense the AI models or the translator engine: they are downloaded or
+> built separately and stay under their own licenses below. In particular **BurVision-Lite is CC-BY-NC-SA-4.0
+> (non-commercial)**, so a copy of RMSV that runs with the Burmese OCR model is for non-commercial use; and
+> products using VoxNexus-MT must display **"Powered by VoxNexus"**.
 
 ### Third-party models & engines (separate licenses)
 

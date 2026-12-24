@@ -1,0 +1,86 @@
+name: Bug report
+description: Something in the panel, overlay frame, OCR, translation or speech is wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please do **not** paste private screen content or subtitles you captured.
+        For security problems use the **Security** tab → *Report a vulnerability* instead of an issue.
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac model
+      placeholder: "e.g. macOS 27.2, MacBook Air M2 (arm64)"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      description: Output of `.venv/bin/python -V`
+      placeholder: "Python 3.13.12"
+    validations:
+      required: true
+  - type: dropdown
+    id: panel
+    attributes:
+      label: How are you running it?
+      options:
+        - Web panel (web_gui.py / mysub)
+        - Tk panel (radio_gui.py)
+        - watch.py directly
+    validations:
+      required: true
+  - type: dropdown
+    id: ocr
+    attributes:
+      label: OCR engine
+      options:
+        - Burmese (BurVision-Lite)
+        - English (Apple Vision)
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is the problem?
+      multiple: true
+      options:
+        - Overlay frame (move / resize / show-hide)
+        - Floating READ container (READ / RECT / Latest Subtitle)
+        - Web panel UI or API
+        - Tk panel
+        - OCR (text is read wrong)
+        - Text Tank (repeated or missing lines)
+        - Translation (VoxNexus-MT)
+        - Speech / TTS (Nara Mini v1)
+        - Install / models / build
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Steps to reproduce, what you expected, what actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and panel status
+      description: |
+        Panel status line (from `mysub status` or the web panel) and the last ~20 lines of `/tmp/frame.log`
+        and `/tmp/web_gui.log` (or `/tmp/radio.log`). Remove anything private first.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find the same problem.
+          required: true
+        - label: I removed private screen content, subtitles and personal data from the logs/screenshots.
+          required: true

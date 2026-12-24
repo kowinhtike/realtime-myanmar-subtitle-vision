@@ -2,7 +2,7 @@
 
 **မျက်နှာပြင်ပေါ်က စာတန်း (subtitle) တွေကို မြန်မာအသံနဲ့ အချိန်နဲ့တပြေးညီ ဖတ်ပေးတဲ့ macOS app**
 
-![Tests: 114 passed](https://img.shields.io/badge/tests-130%20passed-brightgreen.svg)
+![Tests: 130 passed](https://img.shields.io/badge/tests-130%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -377,7 +377,10 @@ vendor/
 | `tts_nara.py` | Nara Mini v1 ONNX TTS (`shoon`), English/Burmese g2p, number verbalization, ရပ်လို့ရတဲ့ playback (`stop_event`) |
 | `demo.py` | Offline check: `tests/fixtures/subtitle_sample.png` → BurVision OCR → Nara TTS → `demo_speech.wav` |
 | `tests/` | 130 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent သုံးတယ်) |
-| `requirements.txt` | Python dependencies |
+| `requirements.txt` | Python dependencies (macOS Apple Silicon ပေါ် Python 3.13) |
+| `LICENSE` | MIT license — project code အတွက်ပဲ (model တွေက သီးခြား license) |
+| `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | ပါဝင်နည်း · Contributor Covenant 2.1 · security ပြဿနာကို လျှို့ဝှက်စွာ တင်ပြနည်း |
+| `.github/` | Issue template (bug / feature), PR template နဲ့ `tests` workflow (macOS, Python 3.13) |
 | `Start Subtitle Radio Web.command` | Finder double-click launcher (web panel + autostart) |
 | `mysub` | Terminal launcher — `mysub` (start) · `mysub stop` · `mysub status` · `mysub --help` (symlink into `~/.local/bin`) |
 | `radio.json` · `region.json` · `toggle.json` | Run-time state — auto-created, gitignored |
@@ -535,6 +538,7 @@ Log ဖိုင်များ: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` 
 - Web panel က default အနေနဲ့ `127.0.0.1` (သင့် Mac ထဲကပဲ ရောက်တယ်)။
 - `--host 0.0.0.0` ပေးရင် LAN ပေါ်က device တွေ panel ကို ရောက်နိုင်တယ် — **login မရှိ**၊ ယုံကြည်ရတဲ့ Wi-Fi မှာပဲ သုံးပါ။
 - POST requests တွေမှာ `Origin` == `Host` ကို စစ်တယ် (403) — တခြား website က သင့် watcher ကို မောင်းနိုင်မယ့် CSRF ကို ကာကွယ်တယ်။
+- Security ပြဿနာ တွေ့ရင် public issue မဖွင့်ဘဲ လျှို့ဝှက်စွာ တင်ပြပါ — [SECURITY.md](SECURITY.md) ကို ကြည့်ပါ။
 
 ---
 
@@ -563,8 +567,10 @@ Log ဖိုင်များ: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` 
 
 ## 🤝 Contributing
 
-- Issue / PR ကြိုဆိုပါတယ် (repo public ဖြစ်လာချိန်မှာ)။
-- ပြင်ဆင်တဲ့အခါ `-W error::ResourceWarning -m unittest discover -s tests` ကို အရင် run ပါ။
+- Issue / PR ကြိုဆိုပါတယ် — မြန်မာ သို့မဟုတ် English နဲ့ ရေးနိုင်ပါတယ်။ အတိုချုပ် လမ်းညွှန်က [CONTRIBUTING.md](CONTRIBUTING.md)၊
+  ပါဝင်သူအားလုံး [Code of Conduct](CODE_OF_CONDUCT.md) ကို လိုက်နာရပါမယ်။
+- ပြင်ဆင်တဲ့အခါ `-W error::ResourceWarning -m unittest discover -s tests` ကို အရင် run ပါ (`.github/workflows/` ထဲက
+  `tests` workflow က အဲဒီ command ကိုပဲ macOS ပေါ်မှာ run တယ်)။
 - **မပြင်သင့်တဲ့ design ဆုံးဖြတ်ချက်များ** (bug fix မဟုတ်ရင် မပြောင်းပါနဲ့):
   - Translation ကို Text Tank **နောက်ပိုင်း** (TTS မတင်ခင်) မှာပဲ လုပ်ရမယ် — tank ရှေ့မှာလုပ်ရင် ထပ်ခါထပ်ခါ ဖတ်တတ်တယ်။
   - READ AS control / `--engine auto` ကို ပြန်မထည့်ရ။
@@ -585,8 +591,14 @@ Log ဖိုင်များ: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` 
 
 ### Project code
 
-**License ကို public မလုပ်ခင် ရွေးချယ်ရဦးမယ်** (recommend: MIT — ဒီ author ရဲ့ `myanmar-live-translator` နဲ့ တူတူ)။
-လက်ရှိ repo မှာ `LICENSE` ဖိုင် မထည့်ရသေးပါ — open source လုပ်တဲ့အခါ `LICENSE` ထည့်ပြီး ဒီ section ကို update လုပ်ပါ။
+**MIT** — [LICENSE](LICENSE) ကို ကြည့်ပါ။ Copyright © 2026 KyanP MM (kowinhtike)။ Copyright notice နဲ့ permission notice ကို
+ထိန်းသိမ်းထားသရွေ့ code ကို လွတ်လပ်စွာ သုံးနိုင်၊ ပြင်ဆင်၊ ဖြန့်ဝေနိုင်ပါတယ်။
+
+> **အတိုင်းအတာ (Scope).** MIT license က ဒီ repo ထဲက code (Python ဖိုင်များ၊ `web/index.html`၊ launcher များ၊ test များနဲ့
+> docs) ကိုပဲ ချုပ်တည်းပါတယ်။ AI model များနဲ့ translator engine ကို ပြန်လည် license ပေးတာ မဟုတ်ပါ — အဲဒါတွေကို သီးခြား
+> download/build လုပ်ရပြီး အောက်က သူတို့ရဲ့ license အတိုင်း ရှိနေပါတယ်။ အထူးသဖြင့် **BurVision-Lite က CC-BY-NC-SA-4.0
+> (non-commercial)** ဖြစ်တာကြောင့် မြန်မာ OCR model နဲ့ run တဲ့ RMSV ကို စီးပွားရေးအတွက် မသုံးရပါ၊ VoxNexus-MT သုံးတဲ့ product တွေမှာ
+> **"Powered by VoxNexus"** ကို ဖော်ပြရပါမယ်။
 
 ### Third-party models & engines (သီးခြား license တွေ)
 

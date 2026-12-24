@@ -1,0 +1,46 @@
+name: Feature request
+description: Suggest an improvement or a new capability
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation you are in and what is awkward or missing today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen?
+      description: How should it work from the user's point of view (panel, floating container, API, CLI)?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Overlay frame
+        - Floating READ container
+        - Web panel UI or API
+        - Tk panel
+        - OCR
+        - Text Tank
+        - Translation
+        - Speech / TTS
+        - Docs / install
+        - Other
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Design rules
+      description: See *Contributing* in the README — the pipeline order, Burmese-only voice and READ gate are fixed.
+      options:
+        - label: I checked the design rules in the README and this request does not break them (or I explained why it should change).
+          required: true
