@@ -12,8 +12,8 @@ toggle.json
 *.log
 
 # Local models and third-party builds — see README → "AI models & engines"
-models/
-vendor/
+/models/
+/vendor/
 
 # macOS app build output (scripts/build_app.py)
 build/
