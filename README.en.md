@@ -2,7 +2,7 @@
 
 **Realtime screen subtitles read aloud in Burmese — on macOS**
 
-![Tests: 260 passed](https://img.shields.io/badge/tests-260%20passed-brightgreen.svg)
+![Tests: 261 passed](https://img.shields.io/badge/tests-261%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -21,8 +21,11 @@ English text **once** to Burmese right before TTS, and speaks every line with a 
 |---|---|
 | ![RMSV in real use — a YouTube video with English subtitles read by English OCR and spoken in Burmese](docs/shot-real.jpg) | ![RMSV in real use — a Korean drama in Telegram with မြန်မာ subtitles read by မြန်မာ OCR (BurVision) and spoken in Burmese](docs/shot-real-my.jpg) |
 | **English OCR** (Apple Vision) → VoxNexus-MT → Burmese voice | **မြန်မာ OCR** (BurVision) → Burmese voice (no translation needed) |
+| **③ YouTube · word-by-word auto-captions (Elon Musk)** | **④ YouTube · creator-uploaded captions · မြန်မာ subtitle (WWDC24)** |
+| ![RMSV in real use — an Elon Musk video with word-by-word YouTube auto-captions read by English OCR](docs/shot-real-words.jpg) | ![RMSV in real use — a WWDC24 video with creator-uploaded Burmese captions read by မြန်မာ OCR (BurVision)](docs/shot-real-wwdc.jpg) |
+| **English OCR** → VoxNexus-MT → Burmese voice | **မြန်မာ OCR** (BurVision) → Burmese voice (no translation needed) |
 
-*Real usage — left: a YouTube video with English subtitles; right: a Korean drama in Telegram with မြန်မာ subtitles. In both the rectangle sits over the subtitle line and READ is switched on from the floating pill on the right. More → [Website (Burmese/English)](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/)*
+*Four kinds of real usage — whatever subtitle is on screen, **မြန်မာ or English**, RMSV reads it aloud in Burmese: ① a YouTube video with English subtitles · ② a Korean drama in Telegram with မြန်မာ subtitles · ③ word-by-word YouTube auto-captions (Elon Musk) · ④ creator-uploaded မြန်မာ captions (WWDC24). More → [Website (Burmese/English)](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/)*
 
 ```
 screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
@@ -76,7 +79,7 @@ Python, all models and the translator engine are bundled inside the app — no i
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | how to run the 260 tests |
+| [Tests](#-tests) | how to run the 261 tests |
 | [Troubleshooting](#-troubleshooting) | symptom → fix table |
 | [Privacy & security](#-privacy--security) | local-only, LAN caveat |
 | [Limitations & roadmap](#-limitations--roadmap) | what is not done yet |
@@ -119,7 +122,7 @@ Python, all models and the translator engine are bundled inside the app — no i
   from Hugging Face (asking for a token for the gated VoxNexus-MT), builds the translator engine, checks Screen
   Recording and runs a self-test (`demo.py`, translator, Apple Vision, GGUF checksum). `mysub check` prints a
   read-only status report at any time.
-- **260 automated tests** — stdlib unittest suite that runs without models.
+- **261 automated tests** — stdlib unittest suite that runs without models.
 
 ---
 
@@ -173,7 +176,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (this also stops the watcher child).
 - Tk panel instead: `.venv/bin/python -u radio_gui.py --autostart` (do not autostart both at the same time —
   you would get two watchers).
-- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 260 tests OK.
+- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 261 tests OK.
 
 ---
 
@@ -452,8 +455,8 @@ vendor/
 | `scripts/collect_licenses.py` | Regenerates `LICENSES/python-packages/` from the installed venv (licence files + `THIRD-PARTY.md`) |
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
-| `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
-| `tests/` | 260 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
+| `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
+| `tests/` | 261 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
 | `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
 | `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | How to contribute · Contributor Covenant 2.1 · how to report a vulnerability privately |
@@ -598,7 +601,7 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 260 tests ... OK   (no models needed, ~5 s)
+# → Ran 261 tests ... OK   (no models needed, ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing

@@ -123,6 +123,14 @@
   .real-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
   .real-grid .cap { flex-direction: column; align-items: flex-start; gap: 2px; }
   @media (max-width: 860px) { .real-grid { grid-template-columns: 1fr; } }
+  .real-lead { display: flex; align-items: flex-start; gap: 14px; margin: 0 0 14px; padding: 14px 16px; border-radius: 14px;
+    background: linear-gradient(180deg, rgba(0, 224, 138, 0.08), rgba(17, 24, 34, 0.65)); border: 1px solid rgba(0, 224, 138, 0.28); }
+  .real-lead .real-tag { flex: none; margin-top: 2px; }
+  .real-lead p { margin: 0; font-size: 13.5px; color: var(--text-2); line-height: 1.72; }
+  .real-lead b { color: var(--text); }
+  .real-lead .kinds { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 4px; vertical-align: middle; }
+  .real-lead .kinds span { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--text-2); background: var(--surface-3); border: 1px solid var(--border); }
+  @media (max-width: 700px) { .real-lead { flex-direction: column; gap: 9px; } }
   @media (max-width: 920px) {
     .hero { grid-template-columns: minmax(0, 1fr); padding: 36px 0 22px; gap: 30px; }
     .hero h1 { font-size: 34px; }
@@ -315,7 +323,7 @@
         <span><i class="lg-pill"></i><span class="my">Pill = READ · RECT · OCR</span><span class="en">Pill = READ · RECT · OCR</span></span>
         <span><i class="lg-voice">♪</i><span class="my">အသံ = မြန်မာ</span><span class="en">Voice = Burmese</span></span>
       </div>
-      <p class="hero-cap"><span class="my">အပေါ်က ပုံ — <b>YouTube video</b> ရဲ့ <b>English subtitle</b> ကို <b>English OCR</b> (Apple Vision) နဲ့ ဖတ်ပြီး VoxNexus-MT နဲ့ မြန်မာလို ဘာသာပြန်ကာ မြန်မာအသံနဲ့ ဖတ်နေတာ။ <b>မြန်မာ subtitle</b> (ဥပမာ Telegram က Korea ဇာတ်လမ်း) ဆိုရင်တော့ <b>မြန်မာ OCR</b> (BurVision) နဲ့ တိုက်ရိုက်ဖတ်တယ် — အောက်က ပုံများမှာ ကြည့်ပါ။</span><span class="en">Above — a <b>YouTube video</b> with <b>English subtitles</b>: <b>English OCR</b> (Apple Vision) reads them, VoxNexus-MT translates to Burmese and the voice speaks Burmese. For <b>မြန်မာ subtitles</b> (e.g. a Korean drama in Telegram) <b>မြန်မာ OCR</b> (BurVision) reads them directly — see the pictures below.</span></p>
+      <p class="hero-cap"><span class="my">အပေါ်က ပုံ — <b>YouTube video</b> ရဲ့ <b>English subtitle</b> ကို <b>English OCR</b> (Apple Vision) နဲ့ ဖတ်ပြီး VoxNexus-MT နဲ့ မြန်မာလို ဘာသာပြန်ကာ မြန်မာအသံနဲ့ ဖတ်နေတာ။ <b>မြန်မာ subtitle</b> (ဥပမာ Telegram က Korea ဇာတ်လမ်း) ဆိုရင်တော့ <b>မြန်မာ OCR</b> (BurVision) နဲ့ တိုက်ရိုက်ဖတ်တယ်။ <b>screen ပေါ်က မြန်မာ / English subtitle ဘယ်မျိုးမဆို</b> ဖတ်ပေးတယ် — ပုံ ၄ ပုံနဲ့ အောက်မှာ ကြည့်ပါ။</span><span class="en">Above — a <b>YouTube video</b> with <b>English subtitles</b>: <b>English OCR</b> (Apple Vision) reads them, VoxNexus-MT translates to Burmese and the voice speaks Burmese. For <b>မြန်မာ subtitles</b> (e.g. a Korean drama in Telegram) <b>မြန်မာ OCR</b> (BurVision) reads them directly. <b>Any Burmese or English subtitle on screen works</b> — see the four pictures below.</span></p>
     </div>
   </div>
 
@@ -357,7 +365,11 @@
       <div class="sec-head rv">
         <div class="sec-kicker">02 · Real usage &amp; screenshots</div>
         <h2><span class="my">တကယ့်အသုံးပြုမှုနဲ့ App ပုံများ</span><span class="en">Real usage &amp; screenshots</span></h2>
-        <p class="sub"><span class="my"><b>တကယ့်အသုံးပြုမှု နှစ်မျိုး</b> — ① YouTube ဗီဒီယိုရဲ့ <b>English subtitle</b> (English OCR → VoxNexus-MT → မြန်မာအသံ) နဲ့ ② Telegram က <b>Korea ဇာတ်လမ်း</b>ရဲ့ <b>မြန်မာ subtitle</b> (မြန်မာ OCR → မြန်မာအသံ)။ ပြီးတော့ App window ထဲက control panel, မြန်မာလို Guide နဲ့ About &amp; licences — ပုံကို နှိပ်ရင် ကြီးကြီး ကြည့်နိုင်တယ်။</span><span class="en">Two kinds of <b>real usage</b> — ① a YouTube video with <b>English subtitles</b> (English OCR → VoxNexus-MT → Burmese voice) and ② a <b>Korean drama in Telegram</b> with <b>မြန်မာ subtitles</b> (မြန်မာ OCR → Burmese voice). Then the control panel inside the app window, the Burmese Guide, and About &amp; licences — click any image to open it full size.</span></p>
+        <p class="sub"><span class="my"><b>တကယ့်အသုံးပြုမှု ၄ မျိုး</b> — ① YouTube ရဲ့ English subtitle · ② Telegram က Korea ဇာတ်လမ်းရဲ့ မြန်မာ subtitle · ③ စာတစ်လုံးချင်း ဝင်လာတဲ့ YouTube auto-caption · ④ Creator က စနစ်တကျ ထည့်ထားတဲ့ YouTube caption။ ပြီးတော့ App window ထဲက control panel, မြန်မာလို Guide နဲ့ About &amp; licences — ပုံကို နှိပ်ရင် ကြီးကြီး ကြည့်နိုင်တယ်။</span><span class="en">Four kinds of <b>real usage</b> — ① a YouTube video with <b>English subtitles</b> · ② a <b>Korean drama in Telegram</b> with <b>မြန်မာ subtitles</b> · ③ <b>word-by-word YouTube auto-captions</b> · ④ <b>creator-uploaded YouTube captions</b>. Then the control panel inside the app window, the Burmese Guide, and About &amp; licences — click any image to open it full size.</span></p>
+      </div>
+      <div class="real-lead rv">
+        <b class="real-tag"><i></i><span class="my">ဘယ်လို subtitle မျိုးမဆို</span><span class="en">ANY SUBTITLE ON SCREEN</span></b>
+        <p><span class="my"><b>မြန်မာ</b> ပဲဖြစ်ဖြစ် <b>English</b> ပဲဖြစ်ဖြစ် — screen ပေါ်မှာ ပေါ်နေတဲ့ subtitle ကို RMSV က <b>မြန်မာအသံနဲ့ ဖတ်ပေးတယ်</b>။ စာတစ်လုံးချင်း ဝင်လာတဲ့ YouTube auto-caption ပဲဖြစ်ဖြစ်၊ creator က စနစ်တကျ ထည့်ထားတဲ့ caption ပဲဖြစ်ဖြစ်၊ Telegram သို့ player တစ်ခုခုက မြန်မာ subtitle ပဲဖြစ်ဖြစ် — အောက်က <b>ပုံ ၄ ပုံ</b> မှာ ကြည့်ပါ။<br><span class="kinds"><span>① English · creator captions</span><span>② မြန်မာ · Telegram</span><span>③ English · word-by-word</span><span>④ မြန်မာ · creator captions</span></span></span><span class="en"><b>မြန်မာ</b> or <b>English</b> — whatever subtitle is on screen, RMSV reads it aloud in <b>Burmese</b>. Word-by-word YouTube auto-captions, creator-uploaded captions, or မြန်မာ subtitles in Telegram or any player — all of it works. See the <b>four pictures</b> below.<br><span class="kinds"><span>① English · creator captions</span><span>② မြန်မာ · Telegram</span><span>③ English · word-by-word</span><span>④ မြန်မာ · creator captions</span></span></span></p>
       </div>
       <div class="real-grid rv">
         <a class="shot" href="shot-real.jpg" target="_blank" rel="noopener">
@@ -367,6 +379,14 @@
         <a class="shot" href="shot-real-my.jpg" target="_blank" rel="noopener">
           <img src="shot-real-my.jpg" alt="Real usage 2 — Korean drama in Telegram with Burmese subtitle, မြန်မာ OCR engine on" loading="lazy" width="1920" height="1080">
           <span class="cap"><b><span class="my">② Telegram · Korea ဇာတ်လမ်း · မြန်မာ subtitle</span><span class="en">② Telegram · Korean drama · မြန်မာ subtitle</span></b><span><span class="my">မြန်မာ OCR (BurVision) → မြန်မာအသံ (ဘာသာပြန်မလို)</span><span class="en">မြန်မာ OCR (BurVision) → Burmese voice (no translation needed)</span></span></span>
+        </a>
+        <a class="shot" href="shot-real-words.jpg" target="_blank" rel="noopener">
+          <img src="shot-real-words.jpg" alt="Real usage 3 — Elon Musk video with word-by-word YouTube auto-captions, English OCR engine on" loading="lazy" width="1920" height="1080">
+          <span class="cap"><b><span class="my">③ YouTube · စာတစ်လုံးချင်း ဝင်လာတဲ့ auto-caption (Elon Musk)</span><span class="en">③ YouTube · word-by-word auto-captions (Elon Musk)</span></b><span><span class="my">စကားလုံးတစ်လုံးချင်း ပေါ်လာတဲ့ caption → English OCR → VoxNexus-MT → မြန်မာအသံ</span><span class="en">Captions that appear word by word → English OCR → VoxNexus-MT → Burmese voice</span></span></span>
+        </a>
+        <a class="shot" href="shot-real-wwdc.jpg" target="_blank" rel="noopener">
+          <img src="shot-real-wwdc.jpg" alt="Real usage 4 — WWDC24 YouTube video with creator-uploaded Burmese captions, မြန်မာ OCR engine on" loading="lazy" width="1920" height="1077">
+          <span class="cap"><b><span class="my">④ YouTube · Creator က စနစ်တကျ ထည့်ထားတဲ့ caption · မြန်မာ subtitle (WWDC24)</span><span class="en">④ YouTube · creator-uploaded captions · မြန်မာ subtitle (WWDC24)</span></b><span><span class="my">စနစ်တကျ စာကြောင်းပြည့် caption → မြန်မာ OCR (BurVision) → မြန်မာအသံ</span><span class="en">Clean, full-line captions → မြန်မာ OCR (BurVision) → Burmese voice</span></span></span>
         </a>
       </div>
       <div class="gallery rv">

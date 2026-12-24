@@ -49,6 +49,18 @@ class LandingPageTests(unittest.TestCase):
         self.assertIn("Telegram", self.html)
         self.assertIn("Korea", self.html)
 
+    def test_four_real_usage_kinds(self):
+        # ③ word-by-word YouTube auto-captions and ④ creator-uploaded captions complete the
+        # "any Burmese or English subtitle on screen is read aloud in Burmese" showcase.
+        grid = self.html.split('class="real-grid', 1)[1].split("</div>", 1)[0]
+        for shot in ("shot-real.jpg", "shot-real-my.jpg", "shot-real-words.jpg", "shot-real-wwdc.jpg"):
+            self.assertIn(f'href="{shot}"', grid)
+            self.assertIn(f'src="{shot}"', grid)
+        for marker in ("Elon Musk", "word-by-word", "WWDC24", "creator-uploaded",
+                       "စာတစ်လုံးချင်း", "ဘယ်လို subtitle မျိုးမဆို", "ANY SUBTITLE ON SCREEN",
+                       "class=\"real-lead", "kinds"):
+            self.assertIn(marker, self.html)
+
     def test_guide_and_faq_content(self):
         self.assertGreaterEqual(self.html.count("<details"), 7)  # FAQ entries
         for marker in ("Screen Recording", "OCR engine", "Latest Subtitle", "removable volume",
@@ -57,7 +69,8 @@ class LandingPageTests(unittest.TestCase):
 
     def test_local_images_exist(self):
         refs = set(re.findall(r'(?:src|href)="([^"#:]+\.(?:png|jpg|jpeg|svg|webp))"', self.html))
-        for shot in ("icon.png", "shot-real.jpg", "shot-real-my.jpg", "shot-panel.jpg", "shot-guide.jpg", "shot-about.jpg"):
+        for shot in ("icon.png", "shot-real.jpg", "shot-real-my.jpg", "shot-real-words.jpg",
+                     "shot-real-wwdc.jpg", "shot-panel.jpg", "shot-guide.jpg", "shot-about.jpg"):
             self.assertIn(shot, refs)
         for ref in refs:
             self.assertTrue((DOCS / ref).is_file(), f"missing docs/{ref}")
