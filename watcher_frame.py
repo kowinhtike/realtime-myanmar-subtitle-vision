@@ -2,12 +2,11 @@
 """Persistent on-screen watcher frame.
 
 A small borderless floating window that frames the region being captured.
-The window interior is fully transparent to the mouse: the video shows through
-and clicks / hover effects reach the app underneath. Only the border and the
-8 handles are drawn and accept the mouse.
+The interior is filled with an almost invisible tint (6/255) so the whole
+rectangle accepts the mouse: press anywhere inside it and drag to move the
+frame. The 8 handles resize it.
 
-    hover the border 1 s          border grows a little (ready to drag)
-    then drag the border          move the frame (across any monitors)
+    drag inside the rectangle     move the frame (across any monitors)
     drag a handle                 resize it
     Esc                           stop the program
 
@@ -15,8 +14,9 @@ The frame is vivid while the mouse cursor is on it and moving/dragging, fades
 to a faint 0.25 opacity 3 seconds after the cursor stops moving on it (or
 leaves), and disappears completely (opacity 0) 6 seconds after the last
 movement on it — the capture keeps reading the same region; moving the cursor
-over that area again brings the frame back. While the border is armed (cursor
-resting on it) the frame stays vivid.
+over that area again brings the frame back. While hidden (opacity 0) the
+interior is fully transparent again, so clicks pass through until the cursor
+wakes the frame. Dragging or resizing keeps the frame vivid.
 
 Coordinates returned by `WatcherFrame.current()` are global screen pixels
 (top-left origin, same convention as mss), so moving the frame to another
@@ -35,6 +35,7 @@ from AppKit import (
     NSBackingStoreBuffered,
     NSBezierPath,
     NSColor,
+    NSCursor,
     NSMakePoint,
     NSMakeRect,
     NSObject,
@@ -63,13 +64,11 @@ ALPHA_HIDDEN = 0.0  # 6 s after the last movement on the frame: fully invisible
 FADE_AFTER = 3.0  # seconds after the cursor stops moving on the frame -> 0.25
 HIDE_AFTER = 6.0  # seconds after the last movement on the frame -> 0.0 (capture keeps running)
 HOVER_PAD = 8.0  # extra px around the frame that still counts as hovering
-GRAB_BAND = 8.0  # width of the border strip that can be hovered 1 s to arm the move
-ARM_HOVER = 1.0  # seconds the cursor must rest on the border before dragging moves the frame
-BORDER_W = 2.0  # normal border line width
-# armed border is thick enough to fill the whole GRAB_BAND ring, so every pixel of the
-# band the cursor was hovering on is opaque and a press there lands on the frame
-BORDER_W_ARMED = 2.0 * (GRAB_BAND - BORDER)  # 10 px -> covers 0..GRAB_BAND from the edge
-HANDLE_ARMED = 14  # handle square size while armed (normal: HANDLE)
+BORDER_W = 2.0  # border line width
+# Almost invisible interior tint: fully transparent pixels let the mouse pass through to
+# the video, but the frame is moved by dragging INSIDE the rectangle, so the whole interior
+# has to accept the mouse. 6/255 (~2.3%) is invisible over video and does not affect OCR.
+FILL_ALPHA = 6.0 / 255.0
 
 
 class _FrameWindow(NSWindow):
@@ -134,10 +133,6 @@ class _HoverFade(NSObject):
             inside = (x0 - HOVER_PAD) <= mx <= (x1 + HOVER_PAD) and (y0 - HOVER_PAD) <= my <= (y1 + HOVER_PAD)
             moved = view.last_pos is None or abs(mx - view.last_pos[0]) > 0.5 or abs(my - view.last_pos[1]) > 0.5
             now = time.monotonic()
-            # cursor on the border strip (view coords, flipped: y from the top)
-            px, py = mx - x0, y1 - my
-            on_border = x0 <= mx <= x1 and y0 <= my <= y1 and view.in_border_band(px, py)
-            view.check_arm(now, on_border)
             view.note_hover(inside, moved, now)
             view.last_pos = (mx, my) if inside else None
         except Exception:
@@ -172,35 +167,16 @@ class WatchFrameView(NSView):
         self.alpha = ALPHA_DIM  # drawn opacity: dim until the cursor comes to the frame
         self.last_active = 0.0  # monotonic time of the last hover movement / drag
         self.last_pos = None  # previous mouse position (Cocoa screen coords) while hovering
-        self.armed = False  # cursor rested on the border for 1 s: thick border shown, drag moves the frame
-        self.border_since = None  # monotonic time the cursor arrived on the border strip
         self._dirty = False  # window moved/resized during this press
         return self
 
-    def check_arm(self, now, on_border):
-        """Cursor resting on the border for ARM_HOVER seconds arms the move (border grows)."""
-        if self.mode is not None:
-            return  # dragging / resizing: keep the current state
-        if on_border:
-            if self.border_since is None:
-                self.border_since = now
-            if not self.armed and now - self.border_since >= ARM_HOVER:
-                self.armed = True
-                self.last_active = now
-                self.setNeedsDisplay_(True)
-        else:
-            self.border_since = None
-            if self.armed:
-                self.armed = False
-                self.setNeedsDisplay_(True)
-
     def note_hover(self, inside, moved, now):
         """Vivid while moving/dragging on the frame; 0.25 after 3 s still or on leave; 0 after 6 s."""
-        if inside and (moved or self.mode is not None or self.armed):
+        if inside and (moved or self.mode is not None):
             self.last_active = now
         still = now - self.last_active
-        if self.mode is not None or self.armed:
-            want = ALPHA_BRIGHT  # dragging / resizing / armed border never hides
+        if self.mode is not None:
+            want = ALPHA_BRIGHT  # dragging / resizing never hides
         elif still > HIDE_AFTER:
             want = ALPHA_HIDDEN  # gone from view; capture keeps working on the same region
         elif not inside:
@@ -243,12 +219,6 @@ class WatchFrameView(NSView):
         return None
 
     # ---- mouse / keys -----------------------------------------------------
-    def in_border_band(self, px, py):
-        """True when (px, py) is on the border strip (outer GRAB_BAND px of the view)."""
-        size = self.bounds().size
-        w, h = float(size.width), float(size.height)
-        return px <= GRAB_BAND or px >= w - GRAB_BAND or py <= GRAB_BAND or py >= h - GRAB_BAND
-
     def mouseDown_(self, event):
         point = self.convertPoint_fromView_(event.locationInWindow(), None)
         px, py = float(point.x), float(point.y)
@@ -258,12 +228,13 @@ class WatchFrameView(NSView):
         self._dirty = False
         if name:
             self.mode = ("resize", name)
-        elif self.armed and self.in_border_band(px, py):
-            # border was hovered 1 s (armed) -> pressing it and dragging moves the frame
-            self.mode = ("move", None)
         else:
-            # not armed yet: swallow the press on the thin border, the interior passes through
-            self.mode = None
+            # press anywhere inside the rectangle (or on its border) and drag to move the frame
+            self.mode = ("move", None)
+            try:
+                NSCursor.closedHandCursor().set()
+            except Exception:
+                pass
         self.setNeedsDisplay_(True)
 
     def mouseDragged_(self, event):
@@ -311,9 +282,14 @@ class WatchFrameView(NSView):
 
     def mouseUp_(self, event):
         dirty = self._dirty
+        mode = self.mode
         self.mode = None
         self._dirty = False
-        # armed stays until the cursor leaves the border (check_arm disarms it)
+        if mode is not None and mode[0] == "move":
+            try:
+                NSCursor.arrowCursor().set()
+            except Exception:
+                pass
         self.setNeedsDisplay_(True)
         if dirty and self.on_change is not None:
             self.on_change()
@@ -324,17 +300,21 @@ class WatchFrameView(NSView):
 
     # ---- drawing ----------------------------------------------------------
     def drawRect_(self, rect):
-        # Nothing is drawn inside the frame: fully transparent pixels let mouse
-        # clicks and hover effects pass through to the video / app underneath.
-        # Only the border line and the handles are opaque, so they catch the mouse.
         x0, y0, x1, y1 = self.region_rect()
+        # Almost invisible fill over the interior so it accepts the mouse: press inside
+        # the rectangle and drag to move the frame. While the frame is hidden (alpha 0)
+        # the fill is skipped, so clicks pass through until the cursor wakes the frame.
+        if self.alpha > 0.0:
+            NSColor.colorWithCalibratedWhite_alpha_(0.0, FILL_ALPHA).set()
+            NSBezierPath.fillRect_(NSMakeRect(x0, y0, x1 - x0, y1 - y0))
+
         NSColor.colorWithCalibratedRed_green_blue_alpha_(0.0, 1.0, 0.55, float(self.alpha)).set()
         border = NSBezierPath.bezierPathWithRect_(NSMakeRect(x0, y0, x1 - x0, y1 - y0))
-        border.setLineWidth_(BORDER_W_ARMED if self.armed else BORDER_W)
+        border.setLineWidth_(BORDER_W)
         border.stroke()
 
         NSColor.colorWithCalibratedWhite_alpha_(1.0, float(self.alpha)).set()
-        size = float(HANDLE_ARMED if self.armed else HANDLE)
+        size = float(HANDLE)
         for cx, cy in self.handle_points().values():
             NSBezierPath.fillRect_(NSMakeRect(cx - size / 2.0, cy - size / 2.0, size, size))
 

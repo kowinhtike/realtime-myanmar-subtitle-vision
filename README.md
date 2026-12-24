@@ -116,10 +116,11 @@ python3.13 -m venv .venv
 
 ### 1. Overlay frame (rectangle)
 
-- Start နှိပ်ရင် မျက်နှာပြင်ပေါ်မှာ ဘောင်တစ်ခု ပေါ်လာတယ်။ ဘောင်အတွင်းပိုင်းက mouse ကို ဖြတ်သွားစေတယ်
-  (pass-through) — video ကို နှိပ်လို့ရနေတယ်။
-- **ရွှေ့ချင်ရင်**: ဘောင်စွန်းပေါ် mouse တင်ထားပါ ~1 စက္ကန့် → ဘောင်လိုင်း ထူလာပြီး armed ဖြစ်တယ် → ဆွဲရွှေ့ပါ။
-- **အရွယ်ပြောင်းချင်ရင်**: ထောင့်/အစွန်း handle တွေကို ဆွဲပါ။
+- Start နှိပ်ရင် မျက်နှာပြင်ပေါ်မှာ ဘောင်တစ်ခု ပေါ်လာတယ်။ **ရွှေ့ချင်ရင်**: rectangle အတွင်းပိုင်း ဘယ်နေရာမဆို
+  နှိပ်ပြီး ဆွဲရွှေ့ပါ (cursor က လက်ပုံပြောင်းသွားတယ်)။ **အရွယ်ပြောင်းချင်ရင်**: ထောင့်/အစွန်း handle တွေကို ဆွဲပါ။
+- Frame က cursor ရွှေ့နေတဲ့အချိန် / ဆွဲနေတဲ့အချိန်မှာ ထင်ရှားနေတယ်၊ 3 စက္ကန့်ငြိမ်ရင် 0.25 ထိ မှိန်သွားပြီး 6 စက္ကန့်ရင်
+  လုံးဝ ပျောက်သွားတယ် — capture က ထို region ကို ဆက်ဖတ်နေတယ်။ ပြန်ပေါ်စေချင်ရင် cursor ကို အဲဒီနေရာပေါ် ရွှေ့ပေးပါ။
+  ပျောက်နေချိန်မှာ rectangle က လုံးဝ transparent ဖြစ်တဲ့အတွက် click တွေက video ဆီ ဖြတ်သွားတယ်။
 - **Esc** = watcher ကို ရပ်တယ်။ ရွှေ့/ပြောင်းတိုင်း `region.json` မှာ သိမ်းတယ် (နောက်တစ်ခါ ပြန်သုံးတယ်)။
   Monitor များစွာရှိရင် ဘယ် monitor မဆို ရွှေ့လို့ရတယ်၊ app တွေ ပြောင်းလည်း frame က ပေါ်နေတယ်။
 - ⚠️ Frame ကို **video စာတန်းရှိတဲ့ နေရာ** ပေါ်မှာပဲ ထားပါ။ Web panel page ပေါ် ရောက်နေရင် panel ရဲ့ စာသားတွေကို
@@ -322,7 +323,7 @@ vendor/
 | `panel_core.py` | Web/Tk နှစ်ခုလုံး share လုပ်တဲ့ logic — `DEFAULTS`, `START_DELAY`, `load_settings`/`save_settings`, `build_args`, `PanelState` |
 | `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, screen-fit, always-on-top) |
 | `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-delay` |
-| `watcher_frame.py` | Overlay frame (AppKit/NSWindow, all Spaces, pass-through interior, hover-arm drag, resize handles) |
+| `watcher_frame.py` | Overlay frame (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade) |
 | `capture.py` | Screen capture (`mss`), `region.json` load/save, region selection helper |
 | `region_picker.py` | တစ်ခါတည်း rectangle ရွေးတဲ့ overlay (`watch.py --select` / `capture.py --select`) |
 | `ocr.py` | English OCR — Apple Vision framework (pyobjc) |
@@ -438,7 +439,7 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 ```
 
 - `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines
-- `test_watcher_frame.py` — frame arm/pass-through/fade logic (fake NSEvent)
+- `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic (fake NSEvent)
 - `test_gui_parse.py` — panel stdout parsing, `build_args`, `[my]` translated line
 - `test_tts_english.py` — English number verbalization
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
@@ -451,7 +452,7 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 
 | ပြဿနာ | စစ်ရမယ့်အရာ / ဖြေရှင်းနည်း |
 |---|---|
-| Frame မပေါ်ဘူး / မရွှေ့နိုင်ဘူး | Border ပေါ် 1 s တင်ထားပြီး ထူလာမှ ဆွဲပါ။ Monitor အများရှိရင် mouse ရှိတဲ့ monitor မှာ စပေါ်တယ်။ |
+| Frame မပေါ်ဘူး / မရွှေ့နိုင်ဘူး | Rectangle အတွင်းပိုင်း နှိပ်ပြီး ဆွဲပါ (cursor က လက်ပုံဖြစ်လာတယ်); အရွယ်ပြောင်းရင် handle ဆွဲပါ။ Frame ပျောက်နေရင် cursor ကို အဲဒီနေရာပေါ် ရွှေ့ပြီး ပြန်နှိုးပါ။ Monitor များစွာရှိရင် ဘယ် monitor မဆို ဆွဲရွှေ့လို့ရတယ်။ |
 | OCR က panel စာသားတွေ ဖတ်နေတယ် | Frame ကို web page/panel ပေါ် မထားပါနဲ့ — video စာတန်းနေရာပေါ် ရွှေ့ပါ။ |
 | စာတန်းဖတ်တာ မရဘူး / Screen မမြင်ဘူး | System Settings → Privacy & Security → **Screen Recording** မှာ Terminal/IDE ကို ခွင့်ပြုပြီး app ကို ပြန်စပါ။ |
 | `translate: OFF (…)` | `vendor/voxnexus-mt/bin/voxnexus-mt-cli` (သို့) `models/voxnexus-mt/VoxNexus-MT-0.6B-Q4_0.gguf` မရှိ/မအလုပ်လုပ် — "AI models" section အတိုင်း ပြင်ပါ။ |
@@ -505,7 +506,8 @@ Log ဖိုင်များ: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` 
 - **မပြင်သင့်တဲ့ design ဆုံးဖြတ်ချက်များ** (bug fix မဟုတ်ရင် မပြောင်းပါနဲ့):
   - Translation ကို Text Tank **နောက်ပိုင်း** (TTS မတင်ခင်) မှာပဲ လုပ်ရမယ် — tank ရှေ့မှာလုပ်ရင် ထပ်ခါထပ်ခါ ဖတ်တတ်တယ်။
   - READ AS control / `--engine auto` ကို ပြန်မထည့်ရ။
-  - Overlay frame အတွင်းပိုင်းမှာ fill မထည့်ရ (mouse pass-through ပျက်မယ်)။
+  - Overlay frame အတွင်းပိုင်းက 6/255 tint ကို ချန်ထားရမယ် — အဲဒါက rectangle ကို mouse လက်ခံပြီး drag ရွှေ့လို့ရစေတာပါ။
+    ပျောက်နေချိန် (alpha 0) မှာတော့ fill ကို ချန်ပြီး click တွေ video ဆီ ဖြတ်သွားစေရမယ်။
 
 ---
 

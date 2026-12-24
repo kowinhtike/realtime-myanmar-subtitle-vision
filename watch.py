@@ -438,7 +438,7 @@ def main(argv: list[str] | None = None) -> int:
 
         region = watcher.current()
         print(f"watcher frame: x={region[0]} y={region[1]} w={region[2]} h={region[3]}")
-        print("hover the border 1 s (it grows) then drag the border to move, drag a handle to resize, Esc or Ctrl+C to stop\n", flush=True)
+        print("drag inside the rectangle to move it, drag a handle to resize, Esc or Ctrl+C to stop\n", flush=True)
         watcher.run()
         stop_event.set()
         return 0

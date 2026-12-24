@@ -116,9 +116,11 @@ python3.13 -m venv .venv
 
 ### 1. Overlay frame
 
-- Pressing Start shows a frame on screen. The interior is mouse **pass-through**, so you can still click the
-  video underneath.
-- **Move**: hover the border for ~1 s until it thickens (armed), then drag. **Resize**: drag a corner/edge handle.
+- Pressing Start shows a frame on screen. **Move**: press anywhere **inside the rectangle** and drag (the cursor
+  turns into a grabbing hand). **Resize**: drag a corner/edge handle.
+- The frame is vivid while the cursor moves on it or while dragging, fades to 0.25 after 3 s idle and disappears
+  completely after 6 s — capture keeps running on the same region. Move the cursor over that area to bring it
+  back; while hidden the rectangle is fully transparent, so clicks pass through to the video.
 - **Esc** stops the watcher. Every move/resize saves `region.json` (reused next time). The frame can live on any
   monitor and stays visible across Spaces.
 - ⚠️ Keep the frame over the **subtitle area**, not over the web panel — otherwise OCR reads the panel's own text.
@@ -317,7 +319,7 @@ vendor/
 | `panel_core.py` | Logic shared by both panels — `DEFAULTS`, `START_DELAY`, `load_settings`/`save_settings`, `build_args`, `PanelState` |
 | `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, fitted to screen, always on top) |
 | `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-delay` |
-| `watcher_frame.py` | Overlay frame (AppKit/NSWindow, all Spaces, pass-through interior, hover-arm drag, resize handles) |
+| `watcher_frame.py` | Overlay frame (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade) |
 | `capture.py` | Screen capture (`mss`), `region.json` load/save, region selection helper |
 | `region_picker.py` | One-shot rectangle picker overlay (`watch.py --select` / `capture.py --select`) |
 | `ocr.py` | English OCR — Apple Vision framework (pyobjc) |
@@ -434,7 +436,7 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 ```
 
 - `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines
-- `test_watcher_frame.py` — frame arm/pass-through/fade logic (fake NSEvent)
+- `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic (fake NSEvent)
 - `test_gui_parse.py` — panel stdout parsing, `build_args`, `[my]` translated line
 - `test_tts_english.py` — English number verbalization
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
@@ -447,7 +449,7 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 | Symptom | What to check / fix |
 |---|---|
-| Frame not visible / cannot move | Hover the border for 1 s until it thickens, then drag. With multiple monitors the frame starts on the display under the mouse. |
+| Frame not visible / cannot move | Click inside the rectangle (the cursor turns into a hand) and drag; drag a handle to resize. If the frame has faded away, move the cursor over its area to wake it. The frame can be dragged to any display. |
 | OCR is reading the panel's own text | The frame is over the web page/panel — move it over the video subtitle area. |
 | Nothing is read / screen not captured | System Settings → Privacy & Security → **Screen Recording**: allow Terminal/IDE, then restart the app. |
 | `translate: OFF (…)` | `vendor/voxnexus-mt/bin/voxnexus-mt-cli` or `models/voxnexus-mt/VoxNexus-MT-0.6B-Q4_0.gguf` is missing/broken — follow "AI models & engines". |
@@ -504,7 +506,8 @@ Log files: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` (web server), `/tmp/ra
   - Translation must stay **after** the Text Tank (right before TTS) — translating before the tank causes
     repeated speech.
   - Do not re-add a READ AS control or `--engine auto`.
-  - Do not add a fill to the overlay frame interior (it breaks mouse pass-through).
+  - The overlay frame interior must keep the 6/255 tint — it is what lets the rectangle accept the mouse for
+    drag-to-move. Skip the fill while hidden (alpha 0) so clicks pass through to the video.
 
 ---
 
