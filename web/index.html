@@ -212,6 +212,31 @@
   .social-row a:hover { color: var(--text); border-color: var(--accent); text-decoration: none; }
   .about-foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-soft); font-size: 11.5px; color: var(--muted); }
 
+  /* ---------- guide modal (Burmese, for new users) ---------- */
+  .guide-card { width: min(700px, 100%); }
+  .guide-intro { font-size: 13px; color: var(--text-2); margin: 14px 0 0; line-height: 1.65; }
+  .guide-intro b { color: var(--text); }
+  .guide-steps { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; counter-reset: gstep; }
+  .guide-steps > li { display: flex; align-items: flex-start; gap: 12px; counter-increment: gstep; }
+  .guide-steps > li::before {
+    content: counter(gstep); width: 24px; height: 24px; border-radius: 50%; flex: none; margin-top: 1px;
+    display: grid; place-items: center; font-size: 12px; font-weight: 800;
+    background: rgba(64, 214, 170, 0.14); color: var(--accent); border: 1px solid rgba(64, 214, 170, 0.38);
+  }
+  .guide-steps b { color: var(--text); font-weight: 700; }
+  .guide-steps .g-t { font-size: 13.5px; font-weight: 700; color: var(--text); }
+  .guide-steps .g-d { font-size: 12.5px; color: var(--text-2); margin-top: 2px; line-height: 1.65; }
+  .guide-steps code, .guide-tips code {
+    font-family: var(--mono, ui-monospace, monospace); font-size: 11.5px; color: var(--text);
+    background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 5px; padding: 0 4px;
+  }
+  .guide-sec { margin-top: 16px; }
+  .guide-tips { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+  .guide-tips li { font-size: 12.5px; color: var(--text-2); line-height: 1.6; }
+  .guide-tips li b { color: var(--text); }
+  .guide-actions { margin-top: 18px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .guide-actions .btn { height: 34px; padding: 0 16px; font-size: 13px; border-radius: 9px; }
+
   .layout {
     padding: 20px 0 10px;
     display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
@@ -492,13 +517,14 @@
         <span class="dot" aria-hidden="true"></span>
         <span id="statusText">Connecting…</span>
       </div>
+      <button id="aboutBtn" class="btn-ghost top-btn" type="button" title="About RMSV and licences">About</button>
+      <button id="guideBtn" class="btn-ghost top-btn" type="button" title="Guide — ဘယ်လိုသုံးမလဲ (မြန်မာ)">Guide</button>
       <button id="toggleBtn" class="btn btn-primary" type="button" disabled data-mode="start">
         <svg class="ic ic-start" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 2.7v10.6a.6.6 0 0 0 .92.5l8.3-5.3a.6.6 0 0 0 0-1L5.52 2.2a.6.6 0 0 0-.92.5Z" fill="currentColor"/></svg>
         <svg class="ic ic-stop" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor"/></svg>
         <span class="long" id="toggleLabelLong">Start listening</span>
         <span class="short" id="toggleLabelShort">Start</span>
       </button>
-      <button id="aboutBtn" class="btn-ghost top-btn" type="button" title="About RMSV and licences">About</button>
       <button id="quitBtn" class="btn-ghost top-btn danger" type="button" title="Quit RMSV" hidden>Quit app</button>
     </div>
   </div>
@@ -526,7 +552,7 @@
       <span class="step-num">2</span>
       <div>
         <div class="step-title">Start, then switch READ on</div>
-        <div class="step-desc">Press <b>Start listening</b>: a rectangle appears on screen — drag it over the video subtitles. Then click <b>READ</b> on the floating pill (or press <b>R</b>) to start reading. Use <b>မြန်မာ / English</b> on the pill to switch the OCR engine.</div>
+        <div class="step-desc">Press <b>Start listening</b>: a rectangle appears on screen — drag it over the video subtitles. Then click <b>READ</b> on the floating pill (or press <b>R</b>) to start reading. Use <b>မြန်မာ / English</b> on the pill to switch the OCR engine. အသေးစိတ် လမ်းညွှန်ကို ထိပ်က <b>Guide</b> ခလုတ်မှာ ကြည့်ပါ။</div>
       </div>
     </div>
   </div>
@@ -689,6 +715,71 @@
       </div>
     </div>
     <div class="about-foot">Version <span id="aboutVersion2">—</span> · <span id="aboutPlatform">macOS</span> · Runs offline</div>
+  </div>
+</div>
+
+<div id="guideModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="guideTitle" hidden>
+  <div class="modal-card guide-card">
+    <button id="guideClose" class="modal-x" type="button" aria-label="Close">×</button>
+    <div class="about-head">
+      <img src="/icon.png" class="about-icon" alt="">
+      <div>
+        <div class="about-title" id="guideTitle">Guide <span>အစပြုလမ်းညွှန်</span></div>
+        <div class="about-sub">User အသစ်များအတွက် — ဘယ်ကစ ဘယ်လိုသုံးမလဲ (အဆင့် ၆ ဆင့်)</div>
+      </div>
+    </div>
+    <p class="guide-intro"><b>RMSV</b> က သင်ကြည့်နေတဲ့ ဗီဒီယို/ရုပ်ရှင် မျက်နှာပြင်ပေါ်က <b>subtitle စာသားကို ဖတ်ပြီး မြန်မာလို အသံထွက်ဖတ်ပေး</b>တဲ့ app ပါ။ အားလုံး သင့်စက်ထဲမှာပဲ အလုပ်လုပ်တယ် — အင်တာနက်၊ account ဘာမှ မလိုပါ။</p>
+    <ol class="guide-steps">
+      <li>
+        <div>
+          <div class="g-t">Screen Recording ခွင့်ပြုပါ</div>
+          <div class="g-d">ပထမဆုံးအကြိမ် ဖွင့်ချိန်မှာ macOS က <b>Screen Recording</b> ခွင့်တောင်းပါလိမ့်မယ် — <b>Allow</b> ပေးပါ။ ခွင့်မပေးရင် RMSV က မျက်နှာပြင်ပေါ်က စာသားကို မဖတ်နိုင်ပါ။ ခွင့်မရသေးရင် panel ထဲက <b>Allow Screen Recording</b> → System Settings မှာ <b>RMSV</b> ကို ON → <b>Re-check</b> နှိပ်ပါ။</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <div class="g-t">Start listening နှိပ်ပါ</div>
+          <div class="g-d">မျက်နှာပြင်ပေါ်မှာ <b>rectangle (ဘောင်)</b> တစ်ခုနဲ့ အတန်း ၄ တန်းပါတဲ့ <b>floating pill</b> ပေါ်လာမယ်။ ဒီအချိန် <b>READ က OFF (PAUSED)</b> ဖြစ်နေပြီး ဘာမှ မဖတ်သေးပါ — ဗီဒီယိုဆီ ပြန်ကူးဖို့ အချိန် ၁၀ စက္ကန့်လောက် ရပါတယ်။</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <div class="g-t">ဘောင်ကို subtitle ပေါ် ရွှေ့ပါ</div>
+          <div class="g-d">ဘောင်အတွင်းပိုင်းကို နှိပ်ဆွဲ (drag) ရင် ရွှေ့လို့ရ၊ ထောင့်/အစွန်း handle တွေကို ဆွဲရင် အရွယ်ပြောင်းလို့ရတယ်။ <b>subtitle စာသားတွေပဲ ဘောင်အတွင်း ဝင်အောင်</b> ချိန်ပါ — တခြားစာတွေ ပါဝင်ရင် မှားဖတ်တတ်တယ်။</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <div class="g-t">READ ကို ON လုပ်ပါ</div>
+          <div class="g-d">Pill က <b>READ</b> ခလုတ်ကို နှိပ်ပါ (ဒါမှမဟုတ် <code>R</code> key)။ <b>ON AIR</b> ဖြစ်သွားပြီး ဘောင်အတွင်းက subtitle အသစ်တွေကို မြန်မာလို အသံထွက် ဖတ်ပေးတော့မယ်။</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <div class="g-t">OCR engine ရွေးပါ — မြန်မာ / English</div>
+          <div class="g-d">Pill ရဲ့ ထိပ်ဆုံးက <b>မြန်မာ | English</b> ခလုတ် (ဒါမှမဟုတ် panel က <b>OCR engine</b>) နဲ့ ရွေးပါ။ Subtitle က မြန်မာစာဆို <b>မြန်မာ</b> (BurVision)၊ English ဆို <b>English</b> (Apple Vision) — English ကို ဖတ်ပြီး မြန်မာလို ဘာသာပြန် (VoxNexus-MT) ပြီးမှ အသံထွက်ဖတ်တယ်။ ပြောင်းပြန် ရွေးထားရင် စာသား မဖတ်နိုင်ပါ။</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <div class="g-t">Pill ရဲ့ ကျန်ခလုတ်တွေ</div>
+          <div class="g-d"><b>Latest Subtitle</b> (<code>C</code>) — အဟောင်း/မှားဖတ်ထားတဲ့ စာသားတွေကို ရှင်းပြီး အသစ်ကို စောင့်တယ်။ <b>RECT</b> — ဘောင်ကို ဖျောက်/ပြန်ပြ (ဖျောက်ထားရင် နောက်က ကိုယ်နှိပ်ချင်တာတွေ ဖြတ်သွားတယ်)။ Pill ကို ဘယ်နေရာမဆို ဆွဲရွှေ့လို့ရတယ်။</div>
+        </div>
+      </li>
+    </ol>
+    <div class="guide-sec">
+      <div class="about-h">သိထားသင့်တာလေးများ</div>
+      <ul class="guide-tips">
+        <li>အသံအမြန်နှုန်း (1.2×–1.6×) နဲ့ OCR rate (2–4 fps) ကို panel ရဲ့ <b>Controls</b> မှာ တိုက်ရိုက် ချိန်လို့ရတယ်။</li>
+        <li>Subtitle မပြောင်းသေးရင် ထပ်မဖတ်ပါ — စာသားအသစ် ရောက်မှပဲ ဖတ်တယ်။ မှားဖတ်တာ/အဟောင်း ကျန်နေရင် <b>Latest Subtitle</b> (<code>C</code>) နှိပ်ပါ။</li>
+        <li>ရပ်ချင်ရင် <b>Stop listening</b> (ဒါမှမဟုတ် <code>Space</code>)။ ပြန်စရင် Start listening — READ ရဲ့ ON/OFF ကို မှတ်ထားတယ်။</li>
+        <li>App ကို ပိတ်ချင်ရင် <b>Quit app</b> (ဒါမှမဟုတ် <code>⌘Q</code>) — watcher နဲ့ translator အားလုံး သေချာပိတ်သွားတယ်။</li>
+        <li>မေးစရာ/အကြံပြုချက်/အမှားတွေ့ရင် <b>About</b> ထဲက Developer link တွေနဲ့ ဆက်သွယ်နိုင်ပါတယ်။</li>
+      </ul>
+    </div>
+    <div class="guide-actions">
+      <button id="guideOk" class="btn btn-primary" type="button">နားလည်ပါပြီ</button>
+    </div>
   </div>
 </div>
 
@@ -871,11 +962,21 @@
     }
   }
   function openAbout() {
+    closeGuide();
     $("aboutModal").hidden = false;
     $("aboutClose").focus();
   }
   function closeAbout() {
     $("aboutModal").hidden = true;
+  }
+  function openGuide() {
+    $("aboutModal").hidden = true;
+    $("guideModal").hidden = false;
+    $("guideClose").focus();
+  }
+  function closeGuide() {
+    $("guideModal").hidden = true;
+    try { localStorage.setItem("rmsv.guideSeen", "1"); } catch (e) { /* private mode */ }
   }
   async function quitApp() {
     const btn = $("quitBtn");
@@ -1175,6 +1276,10 @@
   $("aboutBtn").addEventListener("click", openAbout);
   $("aboutClose").addEventListener("click", closeAbout);
   $("aboutModal").addEventListener("click", (e) => { if (e.target === $("aboutModal")) closeAbout(); });
+  $("guideBtn").addEventListener("click", openGuide);
+  $("guideClose").addEventListener("click", closeGuide);
+  $("guideOk").addEventListener("click", closeGuide);
+  $("guideModal").addEventListener("click", (e) => { if (e.target === $("guideModal")) closeGuide(); });
   $("quitBtn").addEventListener("click", quitApp);
   $("permBtn").addEventListener("click", (e) => permissionAction("allow", e.currentTarget));
   $("permCheckBtn").addEventListener("click", (e) => permissionAction("recheck", e.currentTarget));
@@ -1190,9 +1295,9 @@
     updateJump();
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !$("aboutModal").hidden) {
-      closeAbout();
-      return;
+    if (e.key === "Escape") {
+      if (!$("guideModal").hidden) { closeGuide(); return; }
+      if (!$("aboutModal").hidden) { closeAbout(); return; }
     }
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target;
@@ -1218,6 +1323,11 @@
     chip.hidden = false;
     chip.textContent = fmtUptime(upBase + (performance.now() - upAt) / 1000);
   }, 500);
+
+  // first run: show the Burmese guide once, before the user has ever pressed Start
+  let guideSeen = false;
+  try { guideSeen = localStorage.getItem("rmsv.guideSeen") === "1"; } catch (e) { guideSeen = false; }
+  if (!startedOnce && !guideSeen) openGuide();
 
   poll();
 })();

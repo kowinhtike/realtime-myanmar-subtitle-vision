@@ -336,6 +336,23 @@ class HttpApiTests(_PanelCase):
                        "youtube.com/@itbywinhtikeofficial", "facebook.com/share/19mqnRka3D", "t.me/winailab"):
             self.assertIn(marker, html)
 
+    def test_guide_button_and_modal(self):
+        code, _ctype, raw = self._request("/")
+        self.assertEqual(code, 200)
+        html = raw.decode("utf-8")
+        # Burmese Guide for new users, button sits between About and Start listening
+        i_about = html.index('id="aboutBtn"')
+        i_guide = html.index('id="guideBtn"')
+        i_toggle = html.index('id="toggleBtn"')
+        self.assertLess(i_about, i_guide)
+        self.assertLess(i_guide, i_toggle)
+        for marker in ("guideModal", "guideClose", "guideOk", "rmsv.guideSeen",
+                       "အစပြုလမ်းညွှန်", "Screen Recording ခွင့်ပြုပါ", "Start listening နှိပ်ပါ",
+                       "OCR engine ရွေးပါ", "READ ကို ON လုပ်ပါ", "Latest Subtitle",
+                       "သိထားသင့်တာလေးများ", "နားလည်ပါပြီ"):
+            self.assertIn(marker, html)
+        self.assertIn("openGuide()", html)
+
     def test_state_has_app_fields_and_permission(self):
         code, st = self._json("/api/state")
         self.assertEqual(code, 200)
