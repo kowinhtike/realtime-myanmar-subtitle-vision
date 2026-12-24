@@ -30,6 +30,8 @@ def control():
             print("  [gate] reading on", flush=True)
         elif cmd == "read off":
             print("  [gate] reading paused", flush=True)
+        elif cmd == "reset":
+            print("  [reset] old text cleared (queued 0, speaking 0)", flush=True)
 threading.Thread(target=control, daemon=True).start()
 print("watching: x=1 y=2 w=300 h=100  |  interval: 0.250s  |  engine: vision", flush=True)
 print("translate: English -> Burmese at TTS with VoxNexus-MT (fake)", flush=True)
@@ -259,6 +261,9 @@ class HttpApiTests(_PanelCase):
         self.assertIn("api/state", html)
         self.assertIn("readPop", html)  # floating READ toggle
         self.assertIn("api/read", html)
+        self.assertIn("resetPop", html)  # Latest Subtitle button
+        self.assertIn("api/reset", html)
+        self.assertIn("Latest Subtitle", html)
         self.assertNotIn("Read as", html)  # READ AS is fixed to Burmese and hidden from the UI
         self.assertNotIn("trSeg", html)
 
@@ -331,6 +336,23 @@ class HttpApiTests(_PanelCase):
         self.assertFalse(st["read"])
         self.assertTrue(wait_for(lambda: not self.panel.snapshot()["read"]))
         self.assertEqual(self.panel.snapshot()["status"], "PAUSED — READ is off")
+
+    def test_reset_endpoint(self):
+        # not running -> 409
+        code, body = self._json("/api/reset", "POST", {})
+        self.assertEqual(code, 409)
+        self.assertIn("error", body)
+
+        code, st = self._json("/api/start", "POST", {})
+        self.assertEqual(code, 200)
+        self.assertTrue(wait_for(lambda: self.panel.snapshot()["speak"] != "—"))
+
+        code, st = self._json("/api/reset", "POST", {})
+        self.assertEqual(code, 200)
+        self.assertTrue(wait_for(lambda: any("[reset]" in line for line in self.panel.snapshot()["log"])))
+        self.assertTrue(wait_for(lambda: self.panel.snapshot()["speak"] == "—"))
+        self.assertEqual(self.panel.snapshot()["heard"], "—")
+        self.assertEqual(self.panel.snapshot()["translated"], "—")
 
     def test_unknown_route_is_404(self):
         code, _ctype, _raw = self._request("/api/nope")

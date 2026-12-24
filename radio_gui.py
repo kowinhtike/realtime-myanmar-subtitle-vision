@@ -347,6 +347,12 @@ class RadioApp:
             state="disabled",
         )
         self.read_chk.pack(side="left")
+        # "Latest Subtitle": clear old / misread text from the tank and speaker, ready for the next one
+        self.latest_btn = FlatButton(
+            row_read, text="Latest Subtitle", command=self.reset_old_text,
+            bg=PANEL2, fg=DANGER, font=(FONT, 9, "bold"), padx=8, pady=3,
+        )
+        self.latest_btn.pack(side="right")
 
         # start / stop
         self.start_btn = FlatButton(
@@ -447,6 +453,17 @@ class RadioApp:
         else:
             self.state.set_status(panel_core.READ_PAUSED_STATUS, "warn")
         self._set_status(self.state.status_text, *panel_core.TONES[self.state.status_tone])
+
+    def reset_old_text(self) -> None:
+        """"Latest Subtitle": tell the running watcher to drop old / misread text and start fresh."""
+        proc = self.proc
+        if proc is None or proc.stdin is None:
+            return
+        try:
+            proc.stdin.write("reset\n")
+            proc.stdin.flush()
+        except Exception as exc:
+            print(f"[gui] cannot control the watcher: {exc}", flush=True)
 
     def _set_ocr(self, value: str) -> None:
         """Switch the OCR engine: 'burmese' (BurVision) or 'english' (Apple Vision, en-US)."""

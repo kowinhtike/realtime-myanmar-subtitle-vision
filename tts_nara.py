@@ -250,8 +250,14 @@ class NaraTTS:
         return out_path
 
 
-def play_audio(path: str | Path, rate: float = 1.0) -> None:
-    """Play a WAV with AVAudioPlayer (low start-up latency, ~0.15 s) and optional rate."""
+def play_audio(path: str | Path, rate: float = 1.0, stop_event=None) -> None:
+    """Play a WAV with AVAudioPlayer (low start-up latency, ~0.15 s) and optional rate.
+
+    `stop_event` (threading.Event): when it is set while playing, playback stops at once
+    (the "Latest Subtitle" button cuts off the old line that is still speaking).
+    """
+    if stop_event is not None and stop_event.is_set():
+        return
     try:
         from AppKit import NSURL
         from AVFoundation import AVAudioPlayer
@@ -265,15 +271,32 @@ def play_audio(path: str | Path, rate: float = 1.0) -> None:
             player.setRate_(float(rate))
         player.play()
         while player.isPlaying():
+            if stop_event is not None and stop_event.is_set():
+                player.stop()
+                return
             time.sleep(0.01)
         return
     except Exception:
         pass
+    if stop_event is not None and stop_event.is_set():
+        return
     cmd = ["afplay"]
     if rate != 1.0:
         cmd += ["-r", f"{rate:g}"]
     cmd.append(str(path))
-    subprocess.run(cmd, check=False)
+    if stop_event is None:
+        subprocess.run(cmd, check=False)
+        return
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    while proc.poll() is None:
+        if stop_event.is_set():
+            proc.terminate()
+            try:
+                proc.wait(timeout=1)
+            except Exception:
+                proc.kill()
+            return
+        time.sleep(0.02)
 
 
 def main(argv: list[str] | None = None) -> int:

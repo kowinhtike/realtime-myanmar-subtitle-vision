@@ -244,6 +244,8 @@ class TextTank:
         self._prev_units: list[str] = []  # normalized units seen in the previous frame
         self.transcript: deque[str] = deque(maxlen=max(1, transcript_size))
         self.dropped = 0  # lines rejected because the unspoken queue was full
+        self._epoch = 0  # bumped by clear(): lines from an older epoch must not be spoken
+        self.taken_epoch = 0  # epoch of the line last returned by take() (set atomically under the lock)
 
     # ---- producer (OCR loop) ----------------------------------------------
     def _expire_recent(self) -> None:
@@ -509,12 +511,42 @@ class TextTank:
             self._prev_units = seen[-8:]
             return "\n".join(queued_now) if queued_now else None
 
+    # ---- control ------------------------------------------------------------
+    def clear(self) -> int:
+        """Drop old / misread text: queued lines, the held tail and the repeat memory.
+
+        Used by the "Latest Subtitle" button when window switching made OCR read the wrong
+        text: everything unspoken is forgotten and the next subtitle that appears is treated
+        as brand new (a line that was spoken before can be spoken again). Returns how many
+        unspoken lines were dropped (queued + held tail). Bumps the epoch so a line that a
+        speaker thread already took out of the tank is dropped instead of spoken.
+        """
+        with self._cond:
+            dropped = len(self._queue) + (1 if self._pending_key else 0)
+            self._epoch += 1
+            self._queue.clear()
+            self._pending = ""
+            self._pending_key = ""
+            self._pending_score = 0.0
+            self._stable = 0
+            self._tail_done_key = ""
+            self._recent.clear()
+            self._prev_units = []
+            self.transcript.clear()
+            self.dropped = 0
+        return dropped
+
+    def epoch(self) -> int:
+        with self._cond:
+            return self._epoch
+
     # ---- consumer (speaker thread) ----------------------------------------
     def take(self) -> str:
         """Block until a line is queued, then pop it (FIFO)."""
         with self._cond:
             while not self._queue:
                 self._cond.wait()
+            self.taken_epoch = self._epoch
             return self._queue.popleft()
 
     def queue_size(self) -> int:

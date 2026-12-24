@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from text_tank import TextTank  # noqa: E402
-from watch import Speaker, _grace_wait, _set_read, _stdin_control  # noqa: E402
+from watch import ResetControl, Speaker, _grace_wait, _set_read, _stdin_control  # noqa: E402
 
 
 class FakeTTS:
@@ -125,6 +125,116 @@ class SpeakerTests(unittest.TestCase):
         self.assertEqual(calls["n"], 3)
 
 
+class SpeakerClearTests(unittest.TestCase):
+    """"Latest Subtitle": clear() cuts off the playing line, drops waiting WAVs and old syntheses."""
+
+    def test_clear_stops_current_playback_and_drops_waiting_wavs(self):
+        tank = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        tts = FakeTTS()
+        started = threading.Event()
+        stopped = threading.Event()
+        release = threading.Event()
+        played = []
+
+        def play(path, stop_event=None):
+            played.append(path)
+            started.set()
+            while not release.is_set():
+                if stop_event is not None and stop_event.is_set():
+                    stopped.set()
+                    return
+                time.sleep(0.01)
+
+        speaker = Speaker(tts, tank, speed=1.3, play_audio=play)
+        speaker.start()
+        tank.feed("First line.", trusted=True)
+        self.assertTrue(started.wait(5), "first line did not start playing")
+        tank.feed("Second line.", trusted=True)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and len(tts.spoken) < 2:
+            time.sleep(0.01)
+        self.assertEqual(tts.spoken, ["First line.", "Second line."])
+        dropped = speaker.clear()
+        self.assertTrue(stopped.wait(2), "the line that was playing was not stopped")
+        self.assertEqual(dropped, 2)  # 1 playing + 1 waiting WAV
+        self.assertEqual(speaker.play_text, "")
+        self.assertEqual(speaker.synth_text, "")
+        release.set()
+        time.sleep(0.25)
+        self.assertEqual(len(played), 1)  # the waiting WAV was dropped, never played
+        self.assertEqual(tank.snapshot()["spoken"], [])
+
+    def test_line_being_synthesized_when_cleared_is_dropped(self):
+        tank = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        in_synth = threading.Event()
+        release = threading.Event()
+
+        class SlowTTS:
+            def __init__(self):
+                self.spoken = []
+
+            def speak(self, text, play=False, speed=1.0):
+                self.spoken.append(text)
+                in_synth.set()
+                release.wait(5)
+                return "/tmp/realtime-vision-fake.wav"
+
+        tts = SlowTTS()
+        played = []
+        speaker = Speaker(tts, tank, speed=1.3, play_audio=lambda p: played.append(p))
+        speaker.start()
+        tank.feed("Old line.", trusted=True)
+        self.assertTrue(in_synth.wait(5))
+        speaker.clear()  # while "Old line." is still being synthesized
+        release.set()
+        time.sleep(0.3)
+        self.assertEqual(tts.spoken, ["Old line."])
+        self.assertEqual(played, [])  # synthesized but dropped: never spoken
+        # a new line after the clear still works
+        tank.feed("New line.", trusted=True)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not played:
+            time.sleep(0.01)
+        self.assertEqual(tts.spoken, ["Old line.", "New line."])
+        self.assertEqual(played, ["/tmp/realtime-vision-fake.wav"])
+
+
+class ResetControlTests(unittest.TestCase):
+    def test_reset_clears_tank_and_speaker_and_prints_reset_line(self):
+        rc = ResetControl()
+        tank = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        tank.feed("Old line.", trusted=True)
+
+        class _Speaker:
+            def __init__(self):
+                self.cleared = 0
+
+            def clear(self):
+                self.cleared += 1
+                return 1
+
+        spk = _Speaker()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc.reset()  # pressed before the reader is ready -> pending
+            self.assertEqual(spk.cleared, 0)
+            rc.attach(tank, spk)  # runs the pending reset at once
+        self.assertEqual(spk.cleared, 1)
+        self.assertEqual(tank.snapshot()["queue"], [])
+        self.assertIn("[reset] old text cleared", out.getvalue())
+
+    def test_reset_wakes_run_loop_wait(self):
+        rc = ResetControl()
+        tank = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        speaker = Speaker(FakeTTS(), tank)
+        rc.attach(tank, speaker)
+        t0 = time.monotonic()
+        threading.Timer(0.05, rc.reset).start()
+        self.assertTrue(rc.wait(2.0))
+        self.assertLess(time.monotonic() - t0, 1.0)
+        self.assertFalse(rc.wait(0.01))  # consumed: the next wait sleeps normally
+
+
 class StdinControlTests(unittest.TestCase):
     """READ toggle: the panel writes 'read on' / 'read off' to the watcher's stdin."""
 
@@ -166,6 +276,25 @@ class StdinControlTests(unittest.TestCase):
         self.assertFalse(gate.is_set())
         gate, _out = self.run_control(["bogus line"], gate_set=True)  # unknown lines ignored
         self.assertTrue(gate.is_set())
+
+    def test_reset_command_clears_old_text(self):
+        class _RC:
+            def __init__(self):
+                self.calls = 0
+
+            def reset(self):
+                self.calls += 1
+
+        rc = _RC()
+        gate = threading.Event()
+        stop = threading.Event()
+        old = sys.stdin
+        sys.stdin = io.StringIO("reset\nclear\n")
+        try:
+            _stdin_control(gate, stop, None, rc)
+        finally:
+            sys.stdin = old
+        self.assertEqual(rc.calls, 2)
 
     def test_set_read_is_shared_with_the_on_screen_button(self):
         # the floating READ button calls _set_read(not gate) directly; it must print the same

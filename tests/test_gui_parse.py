@@ -149,6 +149,23 @@ class GuiParseTests(unittest.TestCase):
         app._handle_line("  [my] နောက်တစ်ကြောင်း။")
         self.assertEqual(app.translated_var.value, "နောက်တစ်ကြောင်း။")
 
+    def test_reset_line_clears_transcript_and_keeps_reading(self):
+        app = make_app()
+        app._handle_line("watching: x=1 y=2 w=300 h=100  |  interval: 0.250s  |  engine: vision")
+        app._handle_line("  [gate] reading on")
+        app._handle_line("[12:00:00] Wrong window text")
+        app._handle_line("  [my] မှားဖတ်ထားသော")
+        app._handle_line("  >> speak: မှားဖတ်ထားသော")
+        app._handle_line('  [tank] {"pending": "", "stable": 0, "queue": ["old"], "spoken": ["old"]}')
+        app._handle_line("  [reset] old text cleared (queued 1, speaking 1)")
+        self.assertEqual(app.state.heard, "—")
+        self.assertEqual(app.state.translated, "—")
+        self.assertEqual(app.state.speak, "—")
+        self.assertEqual(app.state.tank_state["queue"], [])
+        self.assertEqual(app.state.tank_state["spoken"], [])
+        self.assertEqual(app.state.status_text, "ON AIR — listening")
+        self.assertTrue(app.state.reading)
+
     def test_translate_engine_lines_are_ignored_by_ocr_block(self):
         app = make_app()
         for line in ("[12:00:00] line one", "line two", "  [my] မြန်မာ", ""):

@@ -125,5 +125,39 @@ class TankTests(unittest.TestCase):
         self.assertEqual(t.snapshot()["queue"], block.split("\n"))
 
 
+class TankClearTests(unittest.TestCase):
+    """"Latest Subtitle": clear() drops queued lines, the held tail and the repeat memory."""
+
+    def test_clear_drops_queue_pending_and_transcript(self):
+        t = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        self.assertEqual(t.feed("First line.", trusted=True), "First line.")
+        self.assertIsNone(t.feed("Still typing"))  # held tail
+        self.assertEqual(t.snapshot()["queue"], ["First line."])
+        self.assertEqual(t.snapshot()["pending"], "Still typing")
+        epoch = t.epoch()
+        self.assertEqual(t.clear(), 2)  # 1 queued + 1 held tail
+        self.assertEqual(t.epoch(), epoch + 1)
+        snap = t.snapshot()
+        self.assertEqual(snap["queue"], [])
+        self.assertEqual(snap["pending"], "")
+        self.assertEqual(snap["spoken"], [])
+        self.assertEqual(snap["stable"], 0)
+
+    def test_after_clear_the_same_line_can_be_read_again(self):
+        t = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        self.assertEqual(t.feed("Hello there.", trusted=True), "Hello there.")
+        self.assertIsNone(t.feed("Hello there.", trusted=True))  # repeat suppressed
+        t.clear()
+        self.assertEqual(t.feed("Hello there.", trusted=True), "Hello there.")  # fresh again
+
+    def test_take_records_epoch_of_the_popped_line(self):
+        t = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        t.feed("Run!", trusted=True)
+        self.assertEqual(t.take(), "Run!")
+        self.assertEqual(t.taken_epoch, t.epoch())
+        t.clear()
+        self.assertGreater(t.epoch(), t.taken_epoch)  # speaker can tell it was cleared meanwhile
+
+
 if __name__ == "__main__":
     unittest.main()

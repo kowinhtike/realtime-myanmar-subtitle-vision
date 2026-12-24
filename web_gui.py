@@ -206,6 +206,19 @@ class WebPanel:
                 else:
                     self.state.set_status(panel_core.READ_PAUSED_STATUS, "warn")
 
+    def reset_old_text(self) -> None:
+        """"Latest Subtitle": tell the running watcher to drop old / misread text and start fresh."""
+        with self._life:
+            with self._lock:
+                proc = self.proc
+                if proc is None or proc.stdin is None:
+                    raise RuntimeError("watcher is not running")
+                try:
+                    proc.stdin.write("reset\n")
+                    proc.stdin.flush()
+                except Exception as exc:
+                    raise RuntimeError(f"cannot control the watcher: {exc}") from exc
+
     def _close_log(self) -> None:
         if self._log_file is not None:
             try:
@@ -452,6 +465,13 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 self.panel.set_read(on)
+            except RuntimeError as exc:
+                self._json({"error": str(exc), **self.panel.snapshot()}, 409)
+                return
+            self._json(self.panel.snapshot())
+        elif path == "/api/reset":
+            try:
+                self.panel.reset_old_text()
             except RuntimeError as exc:
                 self._json({"error": str(exc), **self.panel.snapshot()}, 409)
                 return

@@ -10,6 +10,7 @@ frame. The 8 handles resize it.
     drag a handle                 resize it
     click the floating READ pill  switch reading on/off (green = reading, amber = paused)
     click RECT on that pill       show/hide the rectangle overlay (hidden = fully invisible, clicks pass through)
+    click Latest Subtitle on it   clear old / misread text and start fresh for the next subtitle
     drag the READ pill            move it anywhere on any monitor (position saved in toggle.json)
     Esc                           stop the program
 
@@ -18,7 +19,9 @@ fades to a faint 0.25 opacity 3 seconds after the cursor stops moving on it
 (or leaves). The RECT switch at the bottom of the floating pill hides the
 rectangle completely (opacity 0, the window ignores mouse events, so clicks go
 straight through to the video) and shows it again — capture keeps reading the
-same region either way. Dragging or resizing keeps the frame vivid.
+same region either way. The Latest Subtitle row at the bottom of the pill clears old /
+misread text from the tank and speaker so the next subtitle starts fresh. Dragging or resizing
+keeps the frame vivid.
 
 Coordinates returned by `WatcherFrame.current()` are global screen pixels
 (top-left origin, same convention as mss), so moving the frame to another
@@ -76,11 +79,13 @@ BORDER_W = 2.0  # border line width
 FILL_ALPHA = 6.0 / 255.0
 
 # Floating READ toggle button (a small pill next to the frame): click = READ on/off, drag = move.
-# Its bottom row holds a small RECT switch that shows/hides the rectangle overlay.
+# Below the READ row: a RECT switch (show/hide the rectangle overlay) and a "Latest Subtitle"
+# row (clear old / misread text and start fresh for the next subtitle).
 TOGGLE_W = 116  # window width (px)
 TOGGLE_ROW_H = 38  # top row: LED + READ + switch
-TOGGLE_RECT_H = 24  # bottom row: RECT icon + label + small switch
-TOGGLE_H = TOGGLE_ROW_H + TOGGLE_RECT_H  # whole container height (62 px)
+TOGGLE_RECT_H = 24  # middle row: RECT icon + label + small switch
+TOGGLE_RESET_H = 24  # bottom row: bin icon + "Latest Subtitle"
+TOGGLE_H = TOGGLE_ROW_H + TOGGLE_RECT_H + TOGGLE_RESET_H  # whole container height (86 px)
 TOGGLE_RADIUS = 12.0  # container corner radius
 TOGGLE_MARGIN = 24  # default gap from the screen's bottom-right corner
 TOGGLE_DRAG_SLOP = 3.0  # px of pointer movement before a press counts as a drag (not a click)
@@ -88,6 +93,7 @@ TOGGLE_MIN_VISIBLE = 16  # px of the button that must stay on some display while
 TOGGLE_ON_RGB = (0.0, 0.90, 0.60)  # green = reading
 TOGGLE_OFF_RGB = (1.0, 0.70, 0.33)  # amber = paused
 RECT_ON_RGB = (0.0, 1.0, 0.55)  # same green as the frame border = rectangle shown
+RESET_RGB = (1.0, 0.45, 0.50)  # soft red = Latest Subtitle (clears old text)
 
 
 class _FrameWindow(NSWindow):
@@ -395,12 +401,14 @@ class WatchFrameView(NSView):
 
 
 class ReadToggleView(NSView):
-    """The floating READ button container: top row = READ on/off, bottom row = RECT show/hide.
+    """The floating container: top row = READ on/off, middle row = RECT show/hide, bottom row =
+    "Latest Subtitle" (clear old / misread text and start fresh for the next subtitle).
 
     Click the READ row to switch reading on/off (green = reading, amber = paused);
     click the RECT row to show/hide the rectangle overlay (green = shown, grey = hidden);
+    click the Latest Subtitle row to wipe old / misread text from the tank and speaker;
     drag anywhere on the container to move it. The view never fades — it stays visible
-    so READ and the rectangle can always be switched.
+    so READ, the rectangle and Latest Subtitle can always be used.
     """
 
     def initWithFrame_(self, frame):
@@ -412,10 +420,11 @@ class ReadToggleView(NSView):
         self.read_state = None  # callable() -> bool, polled by sync()
         self.on_toggle = None  # callback() on a click on the READ row
         self.on_rect_toggle = None  # callback() on a click on the RECT row
+        self.on_reset = None  # callback() on a click on the "Latest Subtitle" row
         self.on_change = None  # callback() after the container was dragged to a new place
         self.on_escape = None  # callback() on Esc
         self.mode = None  # "press" while the mouse is down on the button
-        self._row = "read"  # row where the press started: "read" (top) | "rect" (bottom)
+        self._row = "read"  # row where the press started: "read" | "rect" | "reset"
         self.grab = (0.0, 0.0)  # last mouse position in screen coords (Cocoa)
         self._press = (0.0, 0.0)  # where the press started
         self._dirty = False  # the button was dragged during this press
@@ -448,8 +457,14 @@ class ReadToggleView(NSView):
 
     def mouseDown_(self, event):
         point = self.convertPoint_fromView_(event.locationInWindow(), None)
-        # bottom row (y < TOGGLE_RECT_H) = RECT switch; the rest = READ row
-        self._row = "rect" if float(point.y) < float(TOGGLE_RECT_H) else "read"
+        # rows from the bottom: Latest Subtitle (0..24), RECT (24..48), READ (48..86)
+        y = float(point.y)
+        if y < float(TOGGLE_RESET_H):
+            self._row = "reset"
+        elif y < float(TOGGLE_RESET_H + TOGGLE_RECT_H):
+            self._row = "rect"
+        else:
+            self._row = "read"
         screen = self.window().convertPointToScreen_(event.locationInWindow())
         self.grab = (float(screen.x), float(screen.y))
         self._press = self.grab
@@ -494,6 +509,9 @@ class ReadToggleView(NSView):
                 pass
             if self.on_change is not None:
                 self.on_change()
+        elif row == "reset":
+            if self.on_reset is not None:
+                self.on_reset()
         elif row == "rect":
             if self.on_rect_toggle is not None:
                 self.on_rect_toggle()
@@ -531,12 +549,14 @@ class ReadToggleView(NSView):
         border.setLineWidth_(1.5)
         border.stroke()
 
-        # hairline between the READ row (top) and the RECT row (bottom)
+        # hairlines between the READ row (top), the RECT row and the Latest Subtitle row (bottom)
         NSColor.colorWithCalibratedWhite_alpha_(1.0, 0.10).set()
-        NSBezierPath.fillRect_(NSMakeRect(10.0, float(TOGGLE_RECT_H) - 0.5, w - 20.0, 1.0))
+        read_bottom = float(TOGGLE_RESET_H + TOGGLE_RECT_H)
+        NSBezierPath.fillRect_(NSMakeRect(10.0, read_bottom - 0.5, w - 20.0, 1.0))
+        NSBezierPath.fillRect_(NSMakeRect(10.0, float(TOGGLE_RESET_H) - 0.5, w - 20.0, 1.0))
 
         # ---- READ row (top): LED + "READ" + switch ----
-        ry = float(TOGGLE_RECT_H)
+        ry = read_bottom
         NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 1.0).set()
         NSBezierPath.bezierPathWithOvalInRect_(
             NSMakeRect(13.0, ry + (TOGGLE_ROW_H - 8.0) / 2.0, 8.0, 8.0)
@@ -575,14 +595,15 @@ class ReadToggleView(NSView):
         knob_x = track_x + 2.0 + (14.0 if on else 0.0)
         NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(knob_x, track_y + 2.0, 16.0, 16.0)).fill()
 
-        # ---- RECT row (bottom): rectangle icon + "RECT" + small switch ----
+        # ---- RECT row (middle): rectangle icon + "RECT" + small switch ----
+        ry2 = float(TOGGLE_RESET_H)
         rr, rg, rb = RECT_ON_RGB
         if rect_on:
             NSColor.colorWithCalibratedRed_green_blue_alpha_(rr, rg, rb, 1.0).set()
         else:
             NSColor.colorWithCalibratedWhite_alpha_(0.55, 0.9).set()
         icon = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
-            NSMakeRect(12.0, (TOGGLE_RECT_H - 8.0) / 2.0, 12.0, 8.0), 2.0, 2.0
+            NSMakeRect(12.0, ry2 + (TOGGLE_RECT_H - 8.0) / 2.0, 12.0, 8.0), 2.0, 2.0
         )
         icon.setLineWidth_(1.2)
         icon.stroke()
@@ -598,11 +619,11 @@ class ReadToggleView(NSView):
             label2 = NSString.stringWithString_("RECT")
             size2 = label2.sizeWithAttributes_(attrs2)
             label2.drawAtPoint_withAttributes_(
-                NSMakePoint(29.0, (TOGGLE_RECT_H - float(size2.height)) / 2.0), attrs2
+                NSMakePoint(29.0, ry2 + (TOGGLE_RECT_H - float(size2.height)) / 2.0), attrs2
             )
         except Exception:
             pass
-        rtx, rty, rtw, rth = w - 12.0 - 26.0, (TOGGLE_RECT_H - 14.0) / 2.0, 26.0, 14.0
+        rtx, rty, rtw, rth = w - 12.0 - 26.0, ry2 + (TOGGLE_RECT_H - 14.0) / 2.0, 26.0, 14.0
         if rect_on:
             NSColor.colorWithCalibratedRed_green_blue_alpha_(rr, rg, rb, 0.28).set()
         else:
@@ -626,13 +647,31 @@ class ReadToggleView(NSView):
         rknob_x = rtx + 1.0 + (10.0 if rect_on else 0.0)
         NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(rknob_x, rty + 1.0, 12.0, 12.0)).fill()
 
+        # ---- Latest Subtitle row (bottom): bin icon + label (click = clear old / misread text) ----
+        cr, cg, cb = RESET_RGB
+        NSColor.colorWithCalibratedRed_green_blue_alpha_(cr, cg, cb, 1.0).set()
+        NSBezierPath.fillRect_(NSMakeRect(11.0, 15.4, 13.0, 1.6))  # bin lid
+        NSBezierPath.fillRect_(NSMakeRect(12.6, 7.0, 9.8, 7.6))  # bin body
+        try:
+            attrs3 = {
+                NSFontAttributeName: NSFont.boldSystemFontOfSize_(9.0),
+                NSForegroundColorAttributeName: NSColor.colorWithCalibratedRed_green_blue_alpha_(cr, cg, cb, 1.0),
+            }
+            label3 = NSString.stringWithString_("Latest Subtitle")
+            size3 = label3.sizeWithAttributes_(attrs3)
+            label3.drawAtPoint_withAttributes_(
+                NSMakePoint(29.0, (TOGGLE_RESET_H - float(size3.height)) / 2.0), attrs3
+            )
+        except Exception:
+            pass
+
 
 class WatcherFrame:
     """Owns the floating frame window; run() blocks on the AppKit event loop."""
 
     def __init__(self, monitor: dict, main_height: float, initial: tuple[int, int, int, int] | None = None, on_change=None,
                  toggle_pos: tuple[int, int] | None = None, on_toggle=None, read_state=None, on_toggle_move=None,
-                 rect_visible=None, on_rect_toggle=None):
+                 rect_visible=None, on_rect_toggle=None, on_reset=None):
         self.monitor = monitor
         self.main_height = main_height
         self._lock = threading.Lock()
@@ -653,6 +692,7 @@ class WatcherFrame:
         # rectangle overlay shown/hidden by the RECT switch (None -> shown)
         self._rect_visible = True if rect_visible is None else bool(rect_visible)
         self._on_rect_toggle_cb = on_rect_toggle
+        self._on_reset_cb = on_reset  # "Latest Subtitle": clear old / misread text
         self._toggle_window = None
         self._toggle_view = None
         self._toggle_keeper = None
@@ -731,6 +771,7 @@ class WatcherFrame:
         toggle_view = ReadToggleView.alloc().initWithFrame_(NSMakeRect(0, 0, TOGGLE_W, TOGGLE_H))
         toggle_view.on_toggle = self._on_toggle_click
         toggle_view.on_rect_toggle = self._on_rect_click
+        toggle_view.on_reset = self._on_reset_click
         toggle_view.on_change = self._on_toggle_moved
         toggle_view.on_escape = self.stop
         toggle_view.read_state = self._read_state
@@ -846,6 +887,14 @@ class WatcherFrame:
         if self._on_rect_toggle_cb is not None:
             try:
                 self._on_rect_toggle_cb(on)
+            except Exception:
+                pass
+
+    def _on_reset_click(self):
+        """Latest Subtitle click: clear old / misread text (the callback logs and clears)."""
+        if self._on_reset_cb is not None:
+            try:
+                self._on_reset_cb()
             except Exception:
                 pass
 

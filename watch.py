@@ -21,6 +21,7 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import math
 import os
@@ -82,6 +83,27 @@ def monitor_under_mouse(sct) -> tuple[int, dict]:
     return 1, monitors[0]
 
 
+def _accepts_stop_event(fn) -> bool:
+    """True when a play_audio callback takes a stop_event keyword (stoppable playback)."""
+    try:
+        return "stop_event" in inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+
+
+def _afplay(path, stop: threading.Event) -> None:
+    """Default playback (afplay), stoppable through `stop` (the "Latest Subtitle" button)."""
+    proc = subprocess.Popen(["afplay", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    while proc.poll() is None and not stop.is_set():
+        time.sleep(0.02)
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=1)
+        except Exception:
+            proc.kill()
+
+
 class Speaker:
     """Two-stage consumer for the text tank (runs in its own threads).
 
@@ -98,7 +120,9 @@ class Speaker:
     that actually gets spoken.
 
     Meanwhile the watcher/OCR loop keeps filling the tank, so capture, OCR,
-    synthesis and playback all overlap.
+    synthesis and playback all overlap. clear() (the "Latest Subtitle" button) drops
+    everything old: queued WAVs, the line playing now, and lines still being translated
+    or synthesized (the tank epoch is bumped so they are thrown away, not spoken).
     """
 
     def __init__(self, tts, tank, speed: float = 1.0, play_audio=None, translate=None):
@@ -111,12 +135,47 @@ class Speaker:
         self._ready: queue.Queue = queue.Queue()
         self.synth_text = ""  # last line taken from the tank (being synthesized / about to play)
         self.play_text = ""  # last line started on the speakers
+        self._lock = threading.Lock()  # guards the ready queue + current playback against the tank epoch
+        self._play_stop: threading.Event | None = None  # set by clear(): stops the line playing now
+        self._playing = False
+        self._play_takes_stop = play_audio is not None and _accepts_stop_event(play_audio)
         self._synth_thread = threading.Thread(target=self._synth_loop, name="tts-synth", daemon=True)
         self._play_thread = threading.Thread(target=self._play_loop, name="tts-play", daemon=True)
 
     def start(self) -> None:
         self._synth_thread.start()
         self._play_thread.start()
+
+    @staticmethod
+    def _unlink(path) -> None:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+    def clear(self) -> int:
+        """Drop old text in the speaker: waiting WAVs + the line playing right now.
+
+        Also bumps the tank epoch (tank.clear()) so a line still being translated or
+        synthesized is thrown away instead of spoken. Returns how many lines were
+        dropped (waiting WAVs + the one that was playing).
+        """
+        self.tank.clear()
+        with self._lock:
+            playing = 1 if self._playing else 0
+            if self._play_stop is not None:
+                self._play_stop.set()
+            self.synth_text = ""
+            self.play_text = ""
+            stale = []
+            while True:
+                try:
+                    stale.append(self._ready.get_nowait())
+                except queue.Empty:
+                    break
+        for _text, _spoken, path, _gen in stale:
+            self._unlink(path)
+        return len(stale) + playing
 
     def _speech_text(self, text: str) -> str:
         """Tank line -> the text TTS should say (translated if a translator is set)."""
@@ -143,33 +202,102 @@ class Speaker:
     def _synth_loop(self) -> None:
         while True:
             text = self.tank.take()
-            self.synth_text = text
+            gen = self.tank.taken_epoch  # epoch of the line that was popped (set under the tank lock)
+            with self._lock:
+                if gen != self.tank.epoch():
+                    continue  # cleared while this line was waiting: drop the old text
+                self.synth_text = text
             spoken = self._speech_text(text)
+            if gen != self.tank.epoch():
+                continue  # cleared while translating: drop the old text
             print(f"  .. synth: {spoken}  (tank {self.tank.queue_size()})", flush=True)
             try:
                 path = self.tts.speak(spoken, play=False, speed=self.speed)
             except Exception as exc:  # keep the loop alive on TTS errors
                 print(f"tts error: {exc}", file=sys.stderr, flush=True)
                 continue
-            self._ready.put((text, spoken, path))
+            with self._lock:
+                stale = gen != self.tank.epoch()
+                if not stale:
+                    self._ready.put((text, spoken, path, gen))
+            if stale:  # cleared while synthesizing: never speak the old line
+                self._unlink(path)
 
     def _play_loop(self) -> None:
         while True:
-            text, spoken, path = self._ready.get()
-            self.play_text = text
+            text, spoken, path, gen = self._ready.get()
+            stop = threading.Event()
+            with self._lock:
+                stale = gen != self.tank.epoch()
+                if not stale:
+                    self._playing = True
+                    self._play_stop = stop
+                    self.play_text = text
+            if stale:  # cleared while it was waiting to play: drop it, do not speak
+                self._unlink(path)
+                continue
             print(f"  >> speak: {spoken}", flush=True)
             try:
                 if self._play_audio is not None:
-                    self._play_audio(path)
+                    if self._play_takes_stop:
+                        self._play_audio(path, stop_event=stop)
+                    else:
+                        self._play_audio(path)
                 else:
-                    subprocess.run(["afplay", str(path)], check=False)
+                    _afplay(path, stop)
             except Exception as exc:
                 print(f"audio error: {exc}", file=sys.stderr, flush=True)
             finally:
-                try:
-                    os.unlink(path)
-                except OSError:
-                    pass
+                with self._lock:
+                    if self._play_stop is stop:
+                        self._play_stop = None
+                    self._playing = False
+                self._unlink(path)
+
+
+class ResetControl:
+    """"Latest Subtitle" button: wipe old / misread text so upcoming subtitles start fresh.
+
+    Clears the text tank (queued lines, held tail, repeat memory) and the speaker (WAVs
+    waiting to play + the line that is playing right now). It can be pressed before the
+    reader is ready (models still loading): the reset then runs as soon as it attaches.
+    """
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._tank = None
+        self._speaker = None
+        self._attached = False
+        self._pending = False
+        self._wake = threading.Event()  # wakes run_loop's sleep so idle timing resets
+
+    def attach(self, tank, speaker) -> None:
+        with self._lock:
+            self._tank, self._speaker, self._attached = tank, speaker, True
+            pending, self._pending = self._pending, False
+        if pending:
+            self.reset()
+
+    def reset(self) -> int:
+        """Drop old text; prints one [reset] line for the panels. Returns lines dropped."""
+        with self._lock:
+            if not self._attached:
+                self._pending = True
+                print("  [reset] old text will be cleared as soon as the reader is ready", flush=True)
+                return 0
+            tank, speaker = self._tank, self._speaker
+        queued = tank.clear() if tank is not None else 0
+        speaking = speaker.clear() if speaker is not None else 0
+        self._wake.set()
+        print(f"  [reset] old text cleared (queued {queued}, speaking {speaking})", flush=True)
+        return queued + speaking
+
+    def wait(self, seconds: float) -> bool:
+        """Sleep up to `seconds`; True (and consumes it) when a reset was pressed meanwhile."""
+        if self._wake.wait(seconds):
+            self._wake.clear()
+            return True
+        return False
 
 
 def _set_read(read_gate: threading.Event, on: bool, lock: threading.Lock | None = None) -> None:
@@ -195,9 +323,10 @@ def _set_read(read_gate: threading.Event, on: bool, lock: threading.Lock | None 
 
 
 def _stdin_control(read_gate: threading.Event, stop_event: threading.Event,
-                   lock: threading.Lock | None = None) -> None:
-    """Control reading from the panel over stdin: "read on" / "read off" (the READ toggle).
+                   lock: threading.Lock | None = None, reset_control: ResetControl | None = None) -> None:
+    """Control the watcher from the panel over stdin: "read on" / "read off" / "reset".
 
+    "reset" is the "Latest Subtitle" button: drop old / misread text and start fresh.
     The watcher never reads stdin for anything else, so a line-based protocol is safe. Runs in a
     daemon thread; on EOF (panel gone / stdin closed) it simply ends and the gate keeps its state.
     """
@@ -213,6 +342,8 @@ def _stdin_control(read_gate: threading.Event, stop_event: threading.Event,
                 _set_read(read_gate, True, lock)
             elif cmd == "read off":
                 _set_read(read_gate, False, lock)
+            elif cmd in ("reset", "clear") and reset_control is not None:
+                reset_control.reset()
     except Exception:
         pass
 
@@ -240,7 +371,8 @@ def _grace_wait(seconds: float, started_at: float, stop_event: threading.Event) 
     return True
 
 
-def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading.Event | None = None) -> None:
+def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading.Event | None = None,
+             reset_control: ResetControl | None = None) -> None:
     started_at = time.monotonic()  # the legacy grace period (--start-delay) is measured from here
     with capture.new_session() as sct:
         burmese_engine = None
@@ -280,6 +412,8 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
                 translate=translator.translate_lines if translator is not None else None,
             )
             speaker.start()
+        if reset_control is not None:
+            reset_control.attach(tank, speaker)  # "Latest Subtitle" can be pressed even before this
 
         region = get_region()
         print(
@@ -392,7 +526,12 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
             next_t += interval
             delay = next_t - time.monotonic()
             if delay > 0:
-                time.sleep(delay)
+                if reset_control is not None and reset_control.wait(delay):
+                    # "Latest Subtitle" pressed: read the upcoming subtitle at the normal rate again
+                    last_new = time.monotonic()
+                    slow = False
+                    last_key = None
+                    next_t = time.monotonic()
             else:
                 next_t = time.monotonic()
 
@@ -461,8 +600,9 @@ def main(argv: list[str] | None = None) -> int:
     if not args.start_paused:
         read_gate.set()
     gate_lock = threading.Lock()
+    reset_control = ResetControl()  # "Latest Subtitle" button / stdin "reset": drop old text
     if sys.stdin is not None:
-        threading.Thread(target=_stdin_control, args=(read_gate, stop_event, gate_lock),
+        threading.Thread(target=_stdin_control, args=(read_gate, stop_event, gate_lock, reset_control),
                          name="stdin-control", daemon=True).start()
 
     def _toggle_read():
@@ -503,8 +643,10 @@ def main(argv: list[str] | None = None) -> int:
             on_toggle_move=capture.save_toggle_pos,
             rect_visible=capture.load_rect_visible(),
             on_rect_toggle=capture.save_rect_visible,
+            on_reset=reset_control.reset,
         )
-        worker = threading.Thread(target=run_loop, args=(args, watcher.current, stop_event, read_gate), daemon=True)
+        worker = threading.Thread(target=run_loop, args=(args, watcher.current, stop_event, read_gate, reset_control),
+                                  daemon=True)
         worker.start()
 
         def _stop(*_args):
@@ -528,7 +670,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"watcher frame: x={region[0]} y={region[1]} w={region[2]} h={region[3]}")
         print(
             "drag inside the rectangle to move it, drag a handle to resize, "
-            "click the floating READ button to read/pause, RECT on it to show/hide the rectangle "
+            "click the floating READ button to read/pause, RECT on it to show/hide the rectangle, "
+            "Latest Subtitle on it to clear old/misread text and start fresh "
             "(drag it to move), Esc or Ctrl+C to stop\n",
             flush=True,
         )
@@ -560,7 +703,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 return 2
 
-    run_loop(args, lambda: region, stop_event, read_gate)
+    run_loop(args, lambda: region, stop_event, read_gate, reset_control)
     return 0
 
 

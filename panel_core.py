@@ -199,6 +199,17 @@ class PanelState:
                 self.reading = True
                 self.set_status("ON AIR — listening", "ok")
             changed.add("status")
+        elif "[reset]" in s:
+            # "Latest Subtitle": the watcher dropped old / misread text — clear the transcript too
+            self.heard = "—"
+            self.translated = "—"
+            self.speak = "—"
+            self._heard_parts = []
+            self._heard_open = False
+            self.tank_state = {"pending": "", "stable": 0, "queue": [], "spoken": [], "dropped": 0}
+            if self.reading:
+                self.set_status("ON AIR — listening", "ok")
+            changed |= {"heard", "translated", "speak", "tank", "status"}
         elif s.startswith("[tank]"):
             try:
                 self.tank_state = json.loads(s[len("[tank]"):].strip())
