@@ -3,6 +3,7 @@ import sys
 import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -90,20 +91,37 @@ class SpeakerTests(unittest.TestCase):
         self.assertEqual(tts.spoken, ["Thank you for everything."])
 
     def test_literary_ending_becomes_spoken_before_tts(self):
-        # the translator ends sentences with the literary "သည်။" — TTS must get "ပါတယ်။"
+        # the translator ends sentences with the literary "သည်။" — TTS must get "ပါတယ်။" or "တယ်။"
         def translate(_text):
             return "ဒါက ကောင်းသည်။ ဒါက မကောင်းပါသည်။"
 
         tank, tts, _speaker, done, _played = self.make_speaker(translate, expect=1)
-        tank.feed("This is good. This is not good.", trusted=True)
-        self.assertTrue(done.wait(5))
+        with unittest.mock.patch("watch.random.choice", return_value="ပါတယ်။"):
+            tank.feed("This is good. This is not good.", trusted=True)
+            self.assertTrue(done.wait(5))
         self.assertEqual(tts.spoken, ["ဒါက ကောင်းပါတယ်။ ဒါက မကောင်းပါတယ်။"])
 
+        tank, tts, _speaker, done, _played = self.make_speaker(translate, expect=1)
+        with unittest.mock.patch("watch.random.choice", return_value="တယ်။"):
+            tank.feed("This is good. This is not good.", trusted=True)
+            self.assertTrue(done.wait(5))
+        self.assertEqual(tts.spoken, ["ဒါက ကောင်းတယ်။ ဒါက မကောင်းပါတယ်။"])
+
     def test_spoken_style_rules(self):
-        self.assertEqual(spoken_style("သူက သွားသည်။"), "သူက သွားပါတယ်။")
-        self.assertEqual(spoken_style("ဖြစ်ပါသည်။"), "ဖြစ်ပါတယ်။")  # not "ဖြစ်ပါပါတယ်။"
+        polite = spoken_style("သူက သွားသည်။", chooser=lambda: "ပါတယ်။")
+        plain = spoken_style("သူက သွားသည်။", chooser=lambda: "တယ်။")
+        self.assertEqual(polite, "သူက သွားပါတယ်။")
+        self.assertEqual(plain, "သူက သွားတယ်။")
+        # stem already ends with ပါ -> always ပါတယ်။ (never ပါပါတယ်။ / ပါတယ်။)
+        self.assertEqual(spoken_style("ဖြစ်ပါသည်။", chooser=lambda: "တယ်။"), "ဖြစ်ပါတယ်။")
         self.assertEqual(spoken_style("ဘယ်ကိုသွားမှာလဲ။"), "ဘယ်ကိုသွားမှာလဲ။")  # unchanged
-        self.assertEqual(spoken_style("သူက သွားသည်။ ငါက နေသည်။"), "သူက သွားပါတယ်။ ငါက နေပါတယ်။")
+        self.assertEqual(spoken_style("သူက သွားသည်။ ငါက နေသည်။", chooser=lambda: "တယ်။"),
+                         "သူက သွားတယ်။ ငါက နေတယ်။")
+
+    def test_spoken_style_alternates_both_endings(self):
+        # random choice: over many lines both "ပါတယ်။" and "တယ်။" must show up
+        seen = {spoken_style("သူက သွားသည်။") for _ in range(60)}
+        self.assertEqual(seen, {"သူက သွားပါတယ်။", "သူက သွားတယ်။"})
 
     def test_three_failures_disable_translator(self):
         calls = {"n": 0}

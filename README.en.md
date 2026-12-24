@@ -53,7 +53,8 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
   Nara Mini v1 (`shoon`). Burmese subtitles are read directly. READ AS is fixed to Burmese and hidden from the
   panels.
 - **Spoken-style Burmese** — right before TTS, literary `သည်။` sentence endings from the translator are rewritten
-  to the colloquial `ပါတယ်။` (`ဖြစ်သည်။` → `ဖြစ်ပါတယ်။`), so it sounds like speech, not reading aloud.
+  to spoken Burmese, picking at random between `ပါတယ်။` and `တယ်။` (`ဖြစ်သည်။` → `ဖြစ်ပါတယ်။` / `ဖြစ်တယ်။`;
+  `…ပါသည်။` always → `…ပါတယ်။`), so it sounds like speech, not reading aloud, and does not get monotonous.
 - **Two OCR engines** — English: **Apple Vision** (`en-US`, ~60 ms, accurate) · Burmese: **BurVision-Lite
   PP-OCRv6** (PaddleOCR, 268-character Burmese + English dictionary). You pick the engine in the panel.
 - **No repeated speech** — the Text Tank checks OCR stability / duplicates, so each subtitle line is spoken once.
