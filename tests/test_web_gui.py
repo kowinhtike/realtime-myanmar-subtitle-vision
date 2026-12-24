@@ -216,6 +216,62 @@ class PanelControllerTests(_PanelCase):
         left = subprocess.run(["pgrep", "-f", str(self.fake_watch)], capture_output=True, text=True)
         self.assertEqual(left.stdout.strip(), "", f"orphan watcher processes: {left.stdout}")
 
+    def test_floating_ocr_switch_saves_and_restarts_with_other_engine(self):
+        # Simulates the OCR row on the floating container: the watcher prints "[ocr] engine english";
+        # the panel must save radio.json and restart the watcher with Apple Vision (keeping READ on).
+        self.panel.update_settings({"ocr": "burmese"})  # not running -> just saves
+        ocr_watch = self.tmpdir / "fake_ocr_watch.py"
+        ocr_watch.write_text(
+            "import sys, threading, time\n"
+            "def control():\n"
+            "    for raw in sys.stdin:\n"
+            "        cmd = raw.strip().lower()\n"
+            "        if cmd == 'ocr english':\n"
+            "            print('  [ocr] engine english', flush=True)\n"
+            "        elif cmd == 'ocr burmese':\n"
+            "            print('  [ocr] engine burmese', flush=True)\n"
+            "print('watching: x=1 y=2 w=300 h=100  |  interval: 0.250s  |  engine: vision', flush=True)\n"
+            "threading.Thread(target=control, daemon=True).start()\n"
+            "time.sleep(30)\n",
+            encoding="utf-8",
+        )
+        seen = []
+
+        def fake_args(start_paused=None):
+            seen.append(panel_core.build_args(self.panel.settings, start_paused=start_paused))
+            return [sys.executable, "-u", str(ocr_watch)]
+
+        self.panel.build_args = fake_args
+        self.panel.start()
+        self.assertTrue(wait_for(lambda: self.panel.proc is not None))
+        self.assertTrue(wait_for(lambda: any("watching:" in l for l in self.panel.snapshot()["log"])))
+        self.panel.set_read(True)  # reading on -> the OCR switch must keep it
+        first = self.panel.proc
+        first.stdin.write("ocr english\n")
+        first.stdin.flush()
+        self.assertTrue(wait_for(lambda: len(seen) >= 2 and self.panel.settings["ocr"] == "english"))
+        self.assertIsNot(first, self.panel.proc)
+        self.assertEqual(seen[0][seen[0].index("--engine") + 1], "burmese")
+        self.assertEqual(seen[1][seen[1].index("--engine") + 1], "vision")
+        self.assertEqual(seen[1][seen[1].index("--lang") + 1], "en-US")
+        self.assertIn("--translate", seen[1])
+        self.assertNotIn("--start-paused", seen[1])  # READ stayed on across the engine switch
+        saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["ocr"], "english")
+        time.sleep(0.4)
+        self.assertEqual(len(seen), 2)  # converges: no restart loop
+        self.assertTrue(self.panel.snapshot()["running"])
+        self.panel.stop()
+
+    def test_ocr_mode_matching_settings_does_not_restart(self):
+        self.panel.build_args = lambda *a, **k: [sys.executable, "-u", str(self.fake_watch)]
+        self.panel.start()
+        self.assertTrue(wait_for(lambda: self.panel.proc is not None))
+        first = self.panel.proc
+        self.panel._apply_ocr_mode("english")  # radio.json already says english -> nothing to do
+        self.assertIs(self.panel.proc, first)
+        self.panel.stop()
+
 
 class HttpApiTests(_PanelCase):
     def setUp(self):
@@ -422,6 +478,22 @@ class PanelStateResetTests(unittest.TestCase):
         st.feed("[12:00:00] Hello there")
         st.feed("  [delay] 1 s until reading starts")
         self.assertEqual(st.heard, "Hello there")
+
+    def test_ocr_line_reports_the_engine(self):
+        st = panel_core.PanelState()
+        self.assertIsNone(st.ocr)
+        self.assertEqual(st.feed("  [ocr] engine english"), {"ocr"})
+        self.assertEqual(st.ocr, "english")
+        self.assertEqual(st.feed("  [ocr] engine burmese"), {"ocr"})
+        self.assertEqual(st.ocr, "burmese")
+        self.assertEqual(st.feed("  [ocr] engine klingon"), set())  # unknown mode ignored
+        self.assertEqual(st.ocr, "burmese")
+        self.assertEqual(st.heard, "—")  # not mistaken for OCR text
+        st.reset_for_start()
+        self.assertIsNone(st.ocr)
+        st.feed("  [ocr] engine english")
+        st.reset_for_stop()
+        self.assertIsNone(st.ocr)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ frame. The 8 handles resize it.
 
     drag inside the rectangle     move the frame (across any monitors)
     drag a handle                 resize it
+    click the floating OCR row    switch the OCR engine: မြန်မာ (BurVision) / English (Apple Vision)
     click the floating READ pill  switch reading on/off (green = reading, amber = paused)
     click RECT on that pill       show/hide the rectangle overlay (hidden = fully invisible, clicks pass through)
     click Latest Subtitle on it   clear old / misread text and start fresh for the next subtitle
@@ -20,8 +21,11 @@ fades to a faint 0.25 opacity 3 seconds after the cursor stops moving on it
 rectangle completely (opacity 0, the window ignores mouse events, so clicks go
 straight through to the video) and shows it again — capture keeps reading the
 same region either way. The Latest Subtitle row at the bottom of the pill clears old /
-misread text from the tank and speaker so the next subtitle starts fresh. Dragging or resizing
-keeps the frame vivid.
+misread text from the tank and speaker so the next subtitle starts fresh. The OCR row at
+the very top of the pill switches the OCR engine between မြန်မာ (BurVision) and English
+(Apple Vision): the watcher prints "[ocr] engine ..." and the control panel saves the
+setting and restarts the watcher with the other engine (keeping the READ state).
+Dragging or resizing keeps the frame vivid.
 
 Coordinates returned by `WatcherFrame.current()` are global screen pixels
 (top-left origin, same convention as mss), so moving the frame to another
@@ -79,13 +83,14 @@ BORDER_W = 2.0  # border line width
 FILL_ALPHA = 6.0 / 255.0
 
 # Floating READ toggle button (a small pill next to the frame): click = READ on/off, drag = move.
-# Below the READ row: a RECT switch (show/hide the rectangle overlay) and a "Latest Subtitle"
-# row (clear old / misread text and start fresh for the next subtitle).
+# Above READ: the OCR engine switch (မြန်မာ / English). Below READ: a RECT switch (show/hide the
+# rectangle overlay) and a "Latest Subtitle" row (clear old / misread text and start fresh).
 TOGGLE_W = 116  # window width (px)
-TOGGLE_ROW_H = 38  # top row: LED + READ + switch
-TOGGLE_RECT_H = 24  # middle row: RECT icon + label + small switch
+TOGGLE_OCR_H = 24  # top row: OCR engine switch (မြန်မာ | English)
+TOGGLE_ROW_H = 38  # READ row: LED + READ + switch
+TOGGLE_RECT_H = 24  # RECT row: RECT icon + label + small switch
 TOGGLE_RESET_H = 24  # bottom row: bin icon + "Latest Subtitle"
-TOGGLE_H = TOGGLE_ROW_H + TOGGLE_RECT_H + TOGGLE_RESET_H  # whole container height (86 px)
+TOGGLE_H = TOGGLE_OCR_H + TOGGLE_ROW_H + TOGGLE_RECT_H + TOGGLE_RESET_H  # whole container height (110 px)
 TOGGLE_RADIUS = 12.0  # container corner radius
 TOGGLE_MARGIN = 24  # default gap from the screen's bottom-right corner
 TOGGLE_DRAG_SLOP = 3.0  # px of pointer movement before a press counts as a drag (not a click)
@@ -94,6 +99,9 @@ TOGGLE_ON_RGB = (0.0, 0.90, 0.60)  # green = reading
 TOGGLE_OFF_RGB = (1.0, 0.70, 0.33)  # amber = paused
 RECT_ON_RGB = (0.0, 1.0, 0.55)  # same green as the frame border = rectangle shown
 RESET_RGB = (1.0, 0.45, 0.50)  # soft red = Latest Subtitle (clears old text)
+OCR_ACTIVE_RGB = (0.0, 0.90, 0.60)  # green = active OCR engine segment
+OCR_TEXT_RGB = (0.016, 0.082, 0.055)  # dark text on the active segment (#04150e)
+OCR_LABELS = (("burmese", "မြန်မာ"), ("english", "English"))  # left | right segment
 
 
 class _FrameWindow(NSWindow):
@@ -401,14 +409,15 @@ class WatchFrameView(NSView):
 
 
 class ReadToggleView(NSView):
-    """The floating container: top row = READ on/off, middle row = RECT show/hide, bottom row =
-    "Latest Subtitle" (clear old / misread text and start fresh for the next subtitle).
+    """The floating container, four rows from top to bottom: OCR engine switch (မြန်မာ | English),
+    READ on/off, RECT show/hide, and "Latest Subtitle" (clear old / misread text and start fresh).
 
-    Click the READ row to switch reading on/off (green = reading, amber = paused);
+    Click the OCR row to switch the OCR engine between မြန်မာ (BurVision) and English (Apple Vision);
+    click the READ row to switch reading on/off (green = reading, amber = paused);
     click the RECT row to show/hide the rectangle overlay (green = shown, grey = hidden);
     click the Latest Subtitle row to wipe old / misread text from the tank and speaker;
     drag anywhere on the container to move it. The view never fades — it stays visible
-    so READ, the rectangle and Latest Subtitle can always be used.
+    so OCR, READ, the rectangle and Latest Subtitle can always be used.
     """
 
     def initWithFrame_(self, frame):
@@ -417,14 +426,17 @@ class ReadToggleView(NSView):
             return None
         self.on = False  # READ state (green when True)
         self.rect_on = True  # rectangle overlay shown (green when True)
+        self.ocr = "burmese"  # active OCR engine: "burmese" | "english"
         self.read_state = None  # callable() -> bool, polled by sync()
         self.on_toggle = None  # callback() on a click on the READ row
         self.on_rect_toggle = None  # callback() on a click on the RECT row
         self.on_reset = None  # callback() on a click on the "Latest Subtitle" row
+        self.on_ocr = None  # callback(mode) on a click on the OCR row ("burmese" | "english")
         self.on_change = None  # callback() after the container was dragged to a new place
         self.on_escape = None  # callback() on Esc
         self.mode = None  # "press" while the mouse is down on the button
-        self._row = "read"  # row where the press started: "read" | "rect" | "reset"
+        self._row = "read"  # row where the press started: "ocr" | "read" | "rect" | "reset"
+        self._ocr_pick = "burmese"  # segment clicked on the OCR row
         self.grab = (0.0, 0.0)  # last mouse position in screen coords (Cocoa)
         self._press = (0.0, 0.0)  # where the press started
         self._dirty = False  # the button was dragged during this press
@@ -443,6 +455,12 @@ class ReadToggleView(NSView):
             self.rect_on = on
             self.setNeedsDisplay_(True)
 
+    def set_ocr(self, mode):
+        mode = "english" if str(mode) == "english" else "burmese"
+        if mode != self.ocr:
+            self.ocr = mode
+            self.setNeedsDisplay_(True)
+
     def sync(self):
         """Update the look from the gate state (the gate can change via stdin too)."""
         if self.read_state is not None:
@@ -457,14 +475,18 @@ class ReadToggleView(NSView):
 
     def mouseDown_(self, event):
         point = self.convertPoint_fromView_(event.locationInWindow(), None)
-        # rows from the bottom: Latest Subtitle (0..24), RECT (24..48), READ (48..86)
+        # rows from the bottom: Latest Subtitle (0..24), RECT (24..48), READ (48..86), OCR (86..110)
         y = float(point.y)
         if y < float(TOGGLE_RESET_H):
             self._row = "reset"
         elif y < float(TOGGLE_RESET_H + TOGGLE_RECT_H):
             self._row = "rect"
-        else:
+        elif y < float(TOGGLE_RESET_H + TOGGLE_RECT_H + TOGGLE_ROW_H):
             self._row = "read"
+        else:
+            self._row = "ocr"
+            # left half = မြန်မာ (BurVision), right half = English (Apple Vision)
+            self._ocr_pick = "burmese" if float(point.x) < float(TOGGLE_W) / 2.0 else "english"
         screen = self.window().convertPointToScreen_(event.locationInWindow())
         self.grab = (float(screen.x), float(screen.y))
         self._press = self.grab
@@ -509,6 +531,12 @@ class ReadToggleView(NSView):
                 pass
             if self.on_change is not None:
                 self.on_change()
+        elif row == "ocr":
+            pick = self._ocr_pick
+            if self.on_ocr is not None:
+                self.on_ocr(pick)
+            else:
+                self.set_ocr(pick)
         elif row == "reset":
             if self.on_reset is not None:
                 self.on_reset()
@@ -549,13 +577,15 @@ class ReadToggleView(NSView):
         border.setLineWidth_(1.5)
         border.stroke()
 
-        # hairlines between the READ row (top), the RECT row and the Latest Subtitle row (bottom)
+        # hairlines between the OCR row (top), READ row, RECT row and Latest Subtitle row (bottom)
         NSColor.colorWithCalibratedWhite_alpha_(1.0, 0.10).set()
         read_bottom = float(TOGGLE_RESET_H + TOGGLE_RECT_H)
+        ocr_bottom = float(TOGGLE_RESET_H + TOGGLE_RECT_H + TOGGLE_ROW_H)
+        NSBezierPath.fillRect_(NSMakeRect(10.0, ocr_bottom - 0.5, w - 20.0, 1.0))
         NSBezierPath.fillRect_(NSMakeRect(10.0, read_bottom - 0.5, w - 20.0, 1.0))
         NSBezierPath.fillRect_(NSMakeRect(10.0, float(TOGGLE_RESET_H) - 0.5, w - 20.0, 1.0))
 
-        # ---- READ row (top): LED + "READ" + switch ----
+        # ---- READ row: LED + "READ" + switch ----
         ry = read_bottom
         NSColor.colorWithCalibratedRed_green_blue_alpha_(ar, ag, ab, 1.0).set()
         NSBezierPath.bezierPathWithOvalInRect_(
@@ -665,13 +695,50 @@ class ReadToggleView(NSView):
         except Exception:
             pass
 
+        # ---- OCR row (top): segmented switch "မြန်မာ" | "English" ----
+        ocr = "english" if str(self.ocr) == "english" else "burmese"
+        seg_x, seg_w, seg_h = 10.0, w - 20.0, 18.0
+        seg_y = ocr_bottom + (TOGGLE_OCR_H - seg_h) / 2.0
+        half = seg_w / 2.0
+        NSColor.colorWithCalibratedWhite_alpha_(0.18, 0.9).set()
+        NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            NSMakeRect(seg_x, seg_y, seg_w, seg_h), seg_h / 2.0, seg_h / 2.0
+        ).fill()
+        active_x = seg_x + (half if ocr == "english" else 0.0)
+        orr, org, orb = OCR_ACTIVE_RGB
+        NSColor.colorWithCalibratedRed_green_blue_alpha_(orr, org, orb, 0.88).set()
+        NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            NSMakeRect(active_x + 1.5, seg_y + 1.5, half - 3.0, seg_h - 3.0),
+            (seg_h - 3.0) / 2.0, (seg_h - 3.0) / 2.0
+        ).fill()
+        for i, (key, text) in enumerate(OCR_LABELS):
+            try:
+                attrs4 = {
+                    NSFontAttributeName: NSFont.boldSystemFontOfSize_(9.0),
+                    NSForegroundColorAttributeName: (
+                        NSColor.colorWithCalibratedRed_green_blue_alpha_(OCR_TEXT_RGB[0], OCR_TEXT_RGB[1],
+                                                                         OCR_TEXT_RGB[2], 1.0)
+                        if key == ocr
+                        else NSColor.colorWithCalibratedWhite_alpha_(0.62, 1.0)
+                    ),
+                }
+                label4 = NSString.stringWithString_(text)
+                size4 = label4.sizeWithAttributes_(attrs4)
+                label4.drawAtPoint_withAttributes_(
+                    NSMakePoint(seg_x + half * i + (half - float(size4.width)) / 2.0,
+                                ocr_bottom + (TOGGLE_OCR_H - float(size4.height)) / 2.0),
+                    attrs4,
+                )
+            except Exception:
+                pass
+
 
 class WatcherFrame:
     """Owns the floating frame window; run() blocks on the AppKit event loop."""
 
     def __init__(self, monitor: dict, main_height: float, initial: tuple[int, int, int, int] | None = None, on_change=None,
                  toggle_pos: tuple[int, int] | None = None, on_toggle=None, read_state=None, on_toggle_move=None,
-                 rect_visible=None, on_rect_toggle=None, on_reset=None):
+                 rect_visible=None, on_rect_toggle=None, on_reset=None, ocr=None, on_ocr=None):
         self.monitor = monitor
         self.main_height = main_height
         self._lock = threading.Lock()
@@ -693,6 +760,9 @@ class WatcherFrame:
         self._rect_visible = True if rect_visible is None else bool(rect_visible)
         self._on_rect_toggle_cb = on_rect_toggle
         self._on_reset_cb = on_reset  # "Latest Subtitle": clear old / misread text
+        # OCR engine switch row (top): current mode ("burmese" | "english") + change callback
+        self._ocr = "english" if str(ocr) == "english" else "burmese"
+        self._on_ocr_cb = on_ocr
         self._toggle_window = None
         self._toggle_view = None
         self._toggle_keeper = None
@@ -772,12 +842,14 @@ class WatcherFrame:
         toggle_view.on_toggle = self._on_toggle_click
         toggle_view.on_rect_toggle = self._on_rect_click
         toggle_view.on_reset = self._on_reset_click
+        toggle_view.on_ocr = self._on_ocr_click
         toggle_view.on_change = self._on_toggle_moved
         toggle_view.on_escape = self.stop
         toggle_view.read_state = self._read_state
         if self._read_state is not None:
             toggle_view.on = bool(self._read_state())
         toggle_view.rect_on = self._rect_visible
+        toggle_view.ocr = self._ocr
         tx, ty = self._toggle_origin(win_x, win_y, win_w, win_h)
         toggle_window = _FrameWindow.alloc().initWithContentRect_styleMask_backing_defer_(
             NSMakeRect(tx, ty, TOGGLE_W, TOGGLE_H),
@@ -828,6 +900,7 @@ class WatcherFrame:
         self._sync_timer = NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(
             0.12, sync, "tick:", None, True
         )
+        print(f"  [ocr] engine {self._ocr}", flush=True)
         app.run()
         for timer in (self._timer, self._hover_timer, self._sync_timer):
             if timer is not None:
@@ -895,6 +968,28 @@ class WatcherFrame:
         if self._on_reset_cb is not None:
             try:
                 self._on_reset_cb()
+            except Exception:
+                pass
+
+    def _on_ocr_click(self, mode):
+        """OCR row click: switch between the Burmese (BurVision) and English (Apple Vision) engines.
+
+        Prints "[ocr] engine ..." — the control panel saves the setting and restarts the
+        watcher with the other engine (keeping the READ state).
+        """
+        mode = "english" if str(mode) == "english" else "burmese"
+        if mode == self._ocr:
+            return
+        self._ocr = mode
+        if self._toggle_view is not None:
+            try:
+                self._toggle_view.set_ocr(mode)
+            except Exception:
+                pass
+        print(f"  [ocr] engine {mode}", flush=True)
+        if self._on_ocr_cb is not None:
+            try:
+                self._on_ocr_cb(mode)
             except Exception:
                 pass
 

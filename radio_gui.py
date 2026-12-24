@@ -666,6 +666,9 @@ class RadioApp:
         if "tank" in changed:
             self.tank_state = self.state.tank_state
             self._render_tank()
+        if "ocr" in changed and self.state.ocr in ("burmese", "english"):
+            # OCR row click on the floating container: save + restart with the new engine
+            self._set_ocr(self.state.ocr)
 
     def _on_tank_wheel(self, event):
         """Scroll the tank list with the mouse wheel (works while the Text is disabled)."""

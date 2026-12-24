@@ -267,9 +267,13 @@ class WebPanel:
                 with self._lock:
                     self._log.append(line)
                     self._log_rev += 1
-                    self.state.feed(line)
+                    changed = self.state.feed(line)
                     if line.strip().startswith("[gate]"):
                         self._read_on = self.state.reading
+                    ocr_mode = self.state.ocr if "ocr" in changed else None
+                if ocr_mode is not None:
+                    # OCR row on the floating container: save + restart with the new engine
+                    threading.Thread(target=self._apply_ocr_mode, args=(ocr_mode,), daemon=True).start()
         except Exception:
             pass
         finally:
@@ -279,6 +283,18 @@ class WebPanel:
             except Exception:
                 pass
             self._on_proc_exit(proc)
+
+    def _apply_ocr_mode(self, mode: str) -> None:
+        """OCR row click on the floating container: persist the engine and restart the watcher.
+
+        The running watcher already shows the new mode; update_settings() saves radio.json and
+        restarts the watcher with the other engine (keeping the READ state) — if the setting
+        already matches (startup "[ocr] engine ..." line) nothing is restarted.
+        """
+        try:
+            self.update_settings({"ocr": mode})
+        except Exception:
+            pass
 
     def _on_proc_exit(self, proc: subprocess.Popen) -> None:
         with self._lock:

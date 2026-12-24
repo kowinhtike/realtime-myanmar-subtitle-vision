@@ -109,6 +109,7 @@ class PanelState:
         self.hint = ""
         self.tank_state: dict = {}
         self.reading = False  # READ toggle state reported by the watcher ([gate] lines)
+        self.ocr: str | None = None  # OCR engine reported by the watcher ([ocr] lines)
         self._heard_parts: list[str] = []
         self._heard_open = False
 
@@ -126,6 +127,7 @@ class PanelState:
         self._heard_open = False
         self.tank_state = {}
         self.reading = False
+        self.ocr = None
         self.set_status("STARTING…", "warn")
 
     def reset_for_stop(self) -> None:
@@ -138,12 +140,13 @@ class PanelState:
         self._heard_open = False
         self.tank_state = {}
         self.reading = False
+        self.ocr = None
         self.set_status("OFF AIR", "muted")
 
     def feed(self, line: str) -> set[str]:
         """Consume one watcher stdout line; return the names of the fields that changed.
 
-        Fields: "status", "heard", "translated", "speak", "hint", "tank".
+        Fields: "status", "heard", "translated", "speak", "hint", "tank", "ocr".
         """
         changed: set[str] = set()
         s = (line or "").strip()
@@ -216,6 +219,12 @@ class PanelState:
                 changed.add("tank")
             except Exception:
                 pass
+        elif s.startswith("[ocr]"):
+            # OCR row on the floating container: "  [ocr] engine burmese" / "... english"
+            m = re.search(r"\[ocr\]\s*engine\s+(\w+)", s)
+            if m and m.group(1) in ("burmese", "english"):
+                self.ocr = m.group(1)
+                changed.add("ocr")
         elif s.startswith("["):
             m = re.match(r"\[(\d\d:\d\d:\d\d)\] (.*)", s)
             if m:

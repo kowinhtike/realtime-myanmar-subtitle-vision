@@ -26,7 +26,7 @@ python3.13 -m venv .venv
   .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests
   ```
 
-  Expected: `Ran 162 tests ... OK` in a few seconds. A manual GitHub Actions workflow
+  Expected: `Ran 174 tests ... OK` in a few seconds. A manual GitHub Actions workflow
   (`.github/workflows/tests.yml`, Actions tab → *tests* → *Run workflow*) runs the same command on macOS.
 - Running the app itself (OCR, translation, TTS) needs the model files and the built translator engine. One
   command installs both: `.venv/bin/python scripts/setup.py` (or `mysub setup`) — it downloads the models (asking
@@ -43,7 +43,8 @@ The pipeline is deliberate. Please read *Contributing* in the README for the ful
 2. **Voice is always Burmese.** Do not add a READ AS control, do not re-add `--engine auto`.
 3. **Start launches the watcher with READ OFF** (`--start-paused`). Reading starts only from the floating READ
    row, the web popup, the `R` key or `POST /api/read`. Do not re-add a countdown.
-4. **The floating container keeps its three rows**: READ (read/pause), RECT (show/hide the rectangle, click-through
+4. **The floating container keeps its four rows**: OCR engine switch (မြန်မာ | English — prints `[ocr] engine …`;
+   the panel saves it and restarts the watcher), READ (read/pause), RECT (show/hide the rectangle, click-through
    when hidden) and Latest Subtitle (clear old / misread text — tank + speaker + playback).
 5. **Overlay frame**: drag inside the rectangle to move, handles to resize, 6/255 interior tint (it is what lets
    the rectangle accept the mouse), no fill while hidden.

@@ -173,6 +173,22 @@ class GuiParseTests(unittest.TestCase):
         self.assertEqual(app.heard_var.value, "line one / line two")
         self.assertEqual(app.translated_var.value, "မြန်မာ")
 
+    def test_ocr_line_calls_set_ocr_with_the_new_engine(self):
+        app = make_app()
+        calls = []
+        app._set_ocr = calls.append
+        app._handle_line("  [ocr] engine english")
+        self.assertEqual(app.state.ocr, "english")
+        self.assertEqual(calls, ["english"])
+        app._handle_line("  [ocr] engine burmese")
+        self.assertEqual(app.state.ocr, "burmese")
+        self.assertEqual(calls, ["english", "burmese"])
+        app._handle_line("  [ocr] engine klingon")  # unknown mode is ignored
+        self.assertEqual(calls, ["english", "burmese"])
+        # the OCR line is not mistaken for OCR text or a heard-block continuation
+        self.assertEqual(app.heard_var.value, "")
+        self.assertEqual(app.status, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,7 @@
 
 **မျက်နှာပြင်ပေါ်က စာတန်း (subtitle) တွေကို မြန်မာအသံနဲ့ အချိန်နဲ့တပြေးညီ ဖတ်ပေးတဲ့ macOS app**
 
-![Tests: 162 passed](https://img.shields.io/badge/tests-162%20passed-brightgreen.svg)
+![Tests: 162 passed](https://img.shields.io/badge/tests-174%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -37,7 +37,7 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI Reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | 162 tests ဘယ်လိုမောင်းမလဲ |
+| [Tests](#-tests) | 174 tests ဘယ်လိုမောင်းမလဲ |
 | [Troubleshooting](#-troubleshooting) | ပြဿနာဖြစ်ရင် ဘာစစ်မလဲ |
 | [Privacy](#-privacy--security) | local-only, LAN သတိထားရမယ့်အချက် |
 | [ကန့်သတ်ချက်များ / Roadmap](#-ကန့်သတ်ချက်များနဲ့-roadmap) | လက်ရှိ မလုပ်ရသေးတာ |
@@ -56,12 +56,15 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
   ထဲက တစ်ခုကို random ရွေးပြီး အစားထိုးတယ် (`ဖြစ်သည်။` → `ဖြစ်ပါတယ်။` / `ဖြစ်တယ်။`; `…ပါသည်။` → အမြဲ `…ပါတယ်။`) —
   စာဖတ်သလို မဟုတ်ဘဲ နားထောင်ရတာ သဘာဝကျပြီး ထပ်ခါတလဲလဲ ငြီးငွေ့စရာလည်း မဖြစ်တော့ဘူး။
 - **OCR engine နှစ်မျိုး** — English: **Apple Vision** (`en-US`, ~60 ms, တိကျမှုမြင့်) · မြန်မာ:
-  **BurVision-Lite PP-OCRv6** (PaddleOCR, 268-character Burmese + English dictionary)။ Panel ထဲက ရွေးတယ်။
+  **BurVision-Lite PP-OCRv6** (PaddleOCR, 268-character Burmese + English dictionary)။ Panel ထဲကနေ (သို့)
+  screen ပေါ် floating container ရဲ့ ထိပ်ဆုံးအတန်း **မြန်မာ | English** ကနေ ရွေးတယ် — ရွေးလိုက်ရင် setting ကို သိမ်းပြီး
+  watcher ကို အခြား engine နဲ့ ချက်ချင်း restart လုပ်တယ် (READ state ဆက်ထိန်း)။
 - **ထပ်မဖတ်အောင် Text Tank** — OCR စာသားကို stability/dedupe စစ်ပြီး စာကြောင်းတစ်ကြောင်းကို တစ်ခါပဲ
   ဖတ်တယ်။ စာသားတိုတဲ့ subtitle တွေကို `tail-frames` (~6 s) ထိန်းထားပြီး စာကြောင်းပြည့်မှ ဖတ်တယ်။
 - **READ button (screen ပေါ် floating)** — Start နှိပ်ရင် frame ချက်ချင်းပေါ်ပြီး သူ့ဘေးမှာ container လေး float
-  ဖြစ်ပေါ်နေတယ် — အတန်းသုံးတန်း ပါတယ် — အပေါ်တန်း **READ** (**click** = ဖတ်/ရပ် toggle၊ စိမ်း = ဖတ်နေတယ် · ရွှေဝါ =
-  ရပ်ထားတယ်)၊ အလယ်တန်း **RECT** (rectangle overlay ကို **show/hide** လုပ်တဲ့ switch လေး — ပိတ်ထားရင် လုံးဝ မမြင်ရဘဲ
+  ဖြစ်ပေါ်နေတယ် — အတန်းလေးတန်း ပါတယ် — ထိပ်ဆုံးတန်း **မြန်မာ | English** (OCR engine ရွေး — **click** = ရွေးထားတဲ့
+  engine ကို စိမ်းနဲ့ ပြ၊ setting သိမ်း + watcher restart)၊ ပြီးရင် **READ** (**click** = ဖတ်/ရပ် toggle၊ စိမ်း = ဖတ်နေတယ် ·
+  ရွှေဝါ = ရပ်ထားတယ်)၊ **RECT** (rectangle overlay ကို **show/hide** လုပ်တဲ့ switch လေး — ပိတ်ထားရင် လုံးဝ မမြင်ရဘဲ
   click တွေ video ဆီ ဖြတ်သွားတယ်)၊ အောက်ဆုံးတန်း **Latest Subtitle** (**click** = စာအဟောင်း / မှားဖတ်ထားတာတွေကို
   tank နဲ့ speaker ထဲကနေ ရှင်းလင်းပြီး အခုဖတ်နေတဲ့ အသံကိုပါ ရပ်စဲ၊ နောက်စာတန်းအတွက် အဆင်သင့်ဖြစ်စေတယ် — window
   ကူးတဲ့အခါ OCR မှားဖတ်သွားတဲ့ စာတွေအတွက်)။ **Drag** ဆွဲရင် container ကို နေရာရွှေ့ (monitor ဘယ်ခုမဆို၊ နေရာကို
@@ -77,7 +80,7 @@ screen rectangle → OCR → Text Tank → translate at TTS → Burmese speech
 - **One-click setup** — `.venv/bin/python scripts/setup.py` (သို့) `mysub setup` က model folder ၄ ခုကို Hugging Face ကနေ
   download (gated VoxNexus-MT အတွက် token မေး)၊ translator engine build၊ Screen Recording permission စစ်၊ ပြီးရင်
   self-test (`demo.py`, translator, Apple Vision, GGUF checksum) ကို run တယ်။ `mysub check` က status ကို ပဲ ပြတယ်။
-- **162 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
+- **174 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
 
 ---
 
@@ -125,7 +128,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (watcher child ပါ ပိတ်သွားတယ်)။
 - Tk panel သုံးချင်ရင်: `.venv/bin/python -u radio_gui.py --autostart` (web panel နဲ့ တစ်ချိန်တည်း autostart
   မလုပ်ပါနဲ့ — watcher နှစ်ခု ဖြစ်သွားမယ်)။
-- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 162 tests OK။
+- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 174 tests OK။
 
 ---
 
@@ -142,8 +145,9 @@ python3.13 -m venv .venv
 - **Esc** = watcher ကို ရပ်တယ်။ ရွှေ့/ပြောင်းတိုင်း `region.json` မှာ သိမ်းတယ် (နောက်တစ်ခါ ပြန်သုံးတယ်)။
   Monitor များစွာရှိရင် ဘယ် monitor မဆို ရွှေ့လို့ရတယ်၊ app တွေ ပြောင်းလည်း frame က ပေါ်နေတယ်။
 - **READ container လေး (screen ပေါ် floating):** frame ပေါ်လာချိန် သူ့ monitor ရဲ့ ညာဘက်အောက်မှာ container လေး
-  ပေါ်နေတယ် — အပေါ်တန်း **READ** (**click** = READ on/off၊ စိမ်း = ဖတ်နေတယ် · ရွှေဝါ = ရပ်ထားတယ်)၊ အလယ်တန်း
-  **RECT** (**click** = rectangle overlay show/hide၊ စိမ်း = ပြ၊ မီးခိုး = ပျောက်)၊ အောက်ဆုံးတန်း **Latest Subtitle**
+  ပေါ်နေတယ် — ထိပ်ဆုံးတန်း **မြန်မာ | English** (**click** = OCR engine ရွေး၊ စိမ်း = ရွေးထားတဲ့ engine)၊ ပြီးရင်
+  **READ** (**click** = READ on/off၊ စိမ်း = ဖတ်နေတယ် · ရွှေဝါ = ရပ်ထားတယ်)၊ **RECT** (**click** = rectangle overlay
+  show/hide၊ စိမ်း = ပြ၊ မီးခိုး = ပျောက်)၊ အောက်ဆုံးတန်း **Latest Subtitle**
   (**click** = စာအဟောင်း / မှားဖတ်ထားတာတွေကို ရှင်းလင်းပြီး နောက်စာတန်းအတွက် အဆင်သင့်ဖြစ်စေ)၊ **drag** = နေရာရွှေ့
   (cursor က လက်ပုံပြောင်းတယ်၊ monitor ဘယ်ခုမဆို ရွှေ့လို့ရ၊ နေရာနဲ့ RECT state ကို `toggle.json` မှာ သိမ်းတယ်)။
   Frame လိုပဲ အားလုံးအပေါ် float ဖြစ်နေပြီး အမြဲမြင်ရတယ် (မှိန်မသွားဘူး)။
@@ -188,7 +192,9 @@ Status pill မှာ မြင်ရနိုင်တဲ့ စကားလု
 | **English** | Apple Vision (`--engine vision --lang en-US`) | VoxNexus-MT နဲ့ မြန်မာလို ပြန်ဆို → `shoon` voice နဲ့ ဖတ် |
 | **Burmese** | BurVision-Lite PP-OCRv6 (`--engine burmese`) | မြန်မာစာကို တိုက်ရိုက် ဖတ် |
 
-- Panel ထဲက **OCR ENGINE** ကနေပဲ ရွေးရတယ် (auto-detect မရှိဘူး — တမင် မထည့်ထားပါ)။
+- Panel ထဲက **OCR ENGINE** (သို့) screen ပေါ် floating container ရဲ့ ထိပ်ဆုံးအတန်း **မြန်မာ | English** ကနေ ရွေးရတယ်
+  (auto-detect မရှိဘူး — တမင် မထည့်ထားပါ)။ ရွေးလိုက်ရင် `radio.json` ကို သိမ်းပြီး watcher ကို အခြား engine နဲ့
+  sync restart လုပ်တယ် (READ state ဆက်ထိန်း၊ log `[ocr] engine english` / `[ocr] engine burmese`)။
 - English mode မှာ `--translate` ကို **အမြဲ** ပေးတယ်။ READ AS ကို မြန်မာ ပုံသေထားလို့ `radio.json` ထဲက
   `"translate": false` ကို လျစ်လျူရှုတယ်၊ `POST /api/settings {"translate": false}` ကို HTTP 400 နဲ့ ပယ်တယ်။
 - Apple Vision က မြန်မာစာ မဖတ်နိုင်ဘူး; BurVision က English မှာ အားနည်းတယ် — ဒါကြောင့် ကိုယ်ဖတ်မယ့် စာတန်း
@@ -199,7 +205,11 @@ Status pill မှာ မြင်ရနိုင်တဲ့ စကားလု
 - **Start** နှိပ်တိုင်း (web button, Space, `/api/start`, `/api/toggle`, Tk START, `--autostart`) watcher ကို
   `--start-paused` နဲ့ ဖွင့်တယ်။ Frame နဲ့ **READ** ခလုတ်လေး ချက်ချင်းပေါ်တယ်၊ ဒါပေမဲ့ watcher က **ခေတ္တရပ်ထား**တယ် —
   status pill က `PAUSED — READ is off`၊ log ထဲမှာ `[gate] reading paused`။ ဒီအချိန်မှာ စာတန်းမဖတ်ဘူး၊ အသံမထွက်ဘူး။
-- **Screen ပေါ်က READ container** (frame လိုပဲ float ဖြစ်နေတဲ့ အတန်းသုံးတန်း pill — monitor ဘယ်ခုမဆို ရွှေ့လို့ရ):
+- **Screen ပေါ်က READ container** (frame လိုပဲ float ဖြစ်နေတဲ့ အတန်းလေးတန်း pill — monitor ဘယ်ခုမဆို ရွှေ့လို့ရ):
+  - **မြန်မာ / English ကို click** (ထိပ်ဆုံးအတန်း) → OCR engine ပြောင်း (စိမ်း = ရွေးထားတဲ့ engine၊ log `[ocr] engine
+    english` / `[ocr] engine burmese`)။ Panel က setting ကို သိမ်းပြီး watcher ကို အခြား engine နဲ့ ချက်ချင်း restart
+    လုပ်တယ် — READ state ဆက်ထိန်းတယ် (ON ဆိုရင် ချက်ချင်း ဆက်ဖတ်၊ OFF ဆိုရင် ရပ်ထားတယ်)။ Web/Tk panel ရဲ့
+    OCR ENGINE ရွေးချယ်မှုနဲ့ တူတူ setting ပဲ။
   - **READ ကို click** → READ on/off (စိမ်း = `ON AIR — listening`၊ log `[gate] reading on` · ရွှေဝါ =
     `PAUSED — READ is off`၊ log `[gate] reading paused`)။ Web popup / `R` key / Tk / API ကနေ ပြောင်းလည်း pill က
     အလိုလို sync ဖြစ်တယ်။
@@ -295,8 +305,8 @@ WatcherFrame               capture (mss)                    Speaker
 5. **TTS** (`tts_nara.py`) — Nara Mini v1 ONNX (`models/nara-mini-v1/onnx/shoon/`), voice `shoon`, speed 0.5–3.0,
    AVFoundation နဲ့ ဖွင့်တယ်။ English/Latin စာသားအတွက် num2words, မြန်မာဂဏန်းအတွက် my_numbers သုံးတယ်။
 6. **Panel protocol** — `watch.py` က stdout ပေါ်မှာ line protocol နဲ့ ရေးတယ် (`watching:`, `[HH:MM:SS] OCR text`,
-   `[my] မြန်မာ`, `>> speak:`, `[tank] {json}`, `[gate] reading paused|on`); `panel_core.PanelState.feed(line)` က ဖတ်ပြီး
-   status/heard/translated/speak/tank/reading ကို update လုပ်တယ်။ Panel တွေက watcher ရဲ့ stdin ထဲ `read on` / `read off`
+   `[my] မြန်မာ`, `>> speak:`, `[tank] {json}`, `[gate] reading paused|on`, `[ocr] engine burmese|english`);
+   `panel_core.PanelState.feed(line)` က ဖတ်ပြီး status/heard/translated/speak/tank/reading/ocr ကို update လုပ်တယ်။ Panel တွေက watcher ရဲ့ stdin ထဲ `read on` / `read off`
    ရိုက်ထည့်ပြီး READ ကို ထိန်းချုပ်တယ်။ Web panel က `/api/state` နဲ့ 0.5 s တစ်ခါ poll လုပ်တယ်။
 
 ---
@@ -380,7 +390,7 @@ vendor/
 | `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, screen-fit, always-on-top) + READ Checkbutton + Latest Subtitle ခလုတ် |
 | `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-paused`, stdin `read on`/`read off`/`reset` gate, `ResetControl` (Latest Subtitle: tank + speaker ရှင်း၊ အသံရပ်) |
 | `spoken_style.py` | Spoken-style Burmese for TTS — `သည်။` → `ပါတယ်။` / `တယ်။` (random 50/50), `ပါသည်။` → `ပါတယ်။`; all listening-style rules live here |
-| `watcher_frame.py` | Overlay frame + **floating READ container** (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade, three-row pill: READ click = read/pause, RECT switch = show/hide the rectangle, Latest Subtitle = old/misread text ရှင်း, drag = move) |
+| `watcher_frame.py` | Overlay frame + **floating READ container** (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade, four-row pill: OCR switch = မြန်မာ \| English, READ click = read/pause, RECT switch = show/hide the rectangle, Latest Subtitle = old/misread text ရှင်း, drag = move) |
 | `capture.py` | Screen capture (`mss`), `region.json` + `toggle.json` load/save (button position + RECT switch state), region selection helper |
 | `region_picker.py` | တစ်ခါတည်း rectangle ရွေးတဲ့ overlay (`watch.py --select` / `capture.py --select`) |
 | `ocr.py` | English OCR — Apple Vision framework (pyobjc) |
@@ -390,7 +400,7 @@ vendor/
 | `tts_nara.py` | Nara Mini v1 ONNX TTS (`shoon`), English/Burmese g2p, number verbalization, ရပ်လို့ရတဲ့ playback (`stop_event`) |
 | `demo.py` | Offline check: `tests/fixtures/subtitle_sample.png` → BurVision OCR → Nara TTS → `demo_speech.wav` |
 | `scripts/setup.py` | One-click setup / first-run check (`--check`, `--verify`): Hugging Face download (gated model token မေး), engine build, Screen Recording check, self-test |
-| `tests/` | 162 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent/setup သုံးတယ်) |
+| `tests/` | 174 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent/setup သုံးတယ်) |
 | `requirements.txt` | Python dependencies (macOS Apple Silicon ပေါ် Python 3.13) |
 | `LICENSE` | MIT license — project code အတွက်ပဲ (model တွေက သီးခြား license) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | ပါဝင်နည်း · Contributor Covenant 2.1 · security ပြဿနာကို လျှို့ဝှက်စွာ တင်ပြနည်း |
@@ -510,18 +520,18 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 162 tests ... OK   (model မလို၊ ~5 s)
+# → Ran 174 tests ... OK   (model မလို၊ ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
 - `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines, `clear()` က queue + pending tail + repeat memory ရှင်းပြီး epoch တိုး
-- `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic, RECT switch ပိတ်ရင် alpha 0 + hover/click မတုံ့ပြန်၊ ပြန်ဖွင့်ရင် bright ပြန်ဖြစ်ပြီး fade; floating READ container (အတန်း ၃ တန်း၊ 116×86): READ click က READ ကိုပဲ toggle (drag မှ toggle မလုပ်), RECT click က rectangle ကိုပဲ toggle, Latest Subtitle click က callback ကိုပဲ ခေါ်, ဘယ်အတန်းကနေ drag လုပ်လုပ် ရွေ့ပြီး trigger မဖြစ်, jitter သေးသေးဆို click, gate sync, Esc ရပ်, ON/OFF + RECT + Latest Subtitle အရောင်, knob/LED နေရာ, bin icon, divider ၂ ခု, saved/default position, RECT state သိမ်း/ပြန်သုံး, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
-- `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`), `[gate]` lines → READ state, `[my]` translated line, `[reset]` က transcript ရှင်း
+- `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic, RECT switch ပိတ်ရင် alpha 0 + hover/click မတုံ့ပြန်၊ ပြန်ဖွင့်ရင် bright ပြန်ဖြစ်ပြီး fade; floating READ container (အတန်း ၄ တန်း၊ 116×110): ထိပ်ဆုံး OCR row (ဘယ်ဘက် မြန်မာ / ညာဘက် English click က engine ကို ရွေး၊ callback + drag မှ trigger မဖြစ်၊ active segment စိမ်း + စာလုံးအရောင်), READ click က READ ကိုပဲ toggle (drag မှ toggle မလုပ်), RECT click က rectangle ကိုပဲ toggle, Latest Subtitle click က callback ကိုပဲ ခေါ်, ဘယ်အတန်းကနေ drag လုပ်လုပ် ရွေ့ပြီး trigger မဖြစ်, jitter သေးသေးဆို click, gate sync, Esc ရပ်, ON/OFF + RECT + Latest Subtitle အရောင်, knob/LED နေရာ, bin icon, divider ၃ ခု, saved/default position, RECT state သိမ်း/ပြန်သုံး, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
+- `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`), `[gate]` lines → READ state, `[ocr]` line → `_set_ocr`, `[my]` translated line, `[reset]` က transcript ရှင်း
 - `test_tts_english.py` — English number verbalization
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
 - `test_speaker.py` — tank keeps English, translate once per line, volatile output no repeats, fallback, 3-failure disable, spoken style applied before TTS, `_stdin_control` gate (`read off`/`read on`/`reset`, last command wins, EOF keeps state), `_grace_wait`, `Speaker.clear()` က ဖတ်နေတဲ့အသံ ရပ် + စောင့်နေတဲ့ WAV ဖျက်, ရှင်းချိန် synthesize လုပ်နေတဲ့ စာကြောင်း ဘယ်တော့မှ မဖတ်, `ResetControl` ready မဖြစ်ခင် နှိပ်ထားရင် pending + wake, ရှင်းပြီးနောက် စာကြောင်းအသစ် ပုံမှန်အလုပ်
 - `test_spoken_style.py` — `သည်။` → random `ပါတယ်။` / `တယ်။`, `ပါသည်။` never doubled, multi-sentence lines, other endings untouched
-- `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), READ toggle (start paused, `/api/read` on/off, restarts keep READ state), `/api/reset` (ရပ်ထားရင် 409၊ run နေရင် transcript ရှင်း), HTTP API 200/400/403/404/409, READ AS fixed, `[gate]` status lines, `PanelState` resets
+- `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), READ toggle (start paused, `/api/read` on/off, restarts keep READ state), `/api/reset` (ရပ်ထားရင် 409၊ run နေရင် transcript ရှင်း), floating container OCR line → save + restart with the other engine (READ state kept, no restart loop), HTTP API 200/400/403/404/409, READ AS fixed, `[gate]`/`[ocr]` status lines, `PanelState` resets
 
 ---
 
@@ -533,6 +543,7 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 | Rectangle က video ပေါ် click တွေကို စားနေတယ် | Floating READ container အောက်က **RECT** switch ကို နှိပ်ပြီး rectangle ကို ဖျောက်ထားပါ (မီးခိုး = ပျောက်) — မမြင်ရဘဲ click-through ဖြစ်သွားမယ်၊ READ ဖတ်တာကတော့ ဆက်လုပ်နေတယ်။ |
 | Start နှိပ်ပြီး ဘာမှမဖတ်ဘူး | Start က watcher ကို `PAUSED — READ is off` နဲ့ စတယ် — screen ပေါ်က **READ** ခလုတ်လေး (frame ရှိတဲ့ monitor ရဲ့ ညာဘက်အောက်၊ ရွှေဝါ = ရပ်၊ စိမ်း = ဖတ်) ကို နှိပ်ပါ၊ ဒါမှမဟုတ် web READ popup (သို့) `R` key ကို ဖွင့်ပါ။ Log ထဲမှာ `[gate] reading on` ရှိမရှိ စစ်ပါ။ |
 | READ ခလုတ်လေး မမြင်ဘူး / မရွှေ့နိုင်ဘူး | Frame လိုပဲ float ဖြစ်နေတဲ့ pill — drag ဆွဲပြီး (cursor က လက်ပုံပြောင်း) monitor ဘယ်ခုမဆို ရွှေ့လို့ရ၊ နေရာကို `toggle.json` မှာ သိမ်းတယ်။ သိမ်းထားတဲ့နေရာ မျက်နှာပြင်ပေါ် မရှိတော့ရင် frame ရှိတဲ့ monitor ရဲ့ ညာဘက်အောက်ကို ပြန်ရောက်တယ်။ |
+| OCR engine ကို အလျင်အမြန်ပြောင်းချင်တယ် | Floating container ရဲ့ ထိပ်ဆုံးအတန်း **မြန်မာ \| English** ကို နှိပ်ပါ (သို့) panel ရဲ့ OCR ENGINE — setting သိမ်းပြီး watcher က အခြား engine နဲ့ ချက်ချင်း restart ဖြစ်တယ် (READ state မပျက်)။ |
 | Window ကူးရင်း စာအဟောင်း / မှားဖတ်တာ ဖတ်သွားတယ် | Floating container ရဲ့ အောက်ဆုံးက **Latest Subtitle** ကို နှိပ်ပါ (သို့) web/Tk ရဲ့ Latest Subtitle ခလုတ် (သို့) `C` key — queue ထဲက စာတွေ ဖျက်၊ ဖတ်နေတဲ့အသံ ရပ်၊ repeat memory ရှင်းပြီး နောက်စာတန်းကို အသစ်လို ဖတ်တယ် (log `[reset] old text cleared`)။ |
 | OCR က panel စာသားတွေ ဖတ်နေတယ် | Frame ကို web page/panel ပေါ် မထားပါနဲ့ — video စာတန်းနေရာပေါ် ရွှေ့ပါ။ |
 | စာတန်းဖတ်တာ မရဘူး / Screen မမြင်ဘူး | System Settings → Privacy & Security → **Screen Recording** မှာ Terminal/IDE ကို ခွင့်ပြုပြီး app ကို ပြန်စပါ။ |
@@ -592,6 +603,8 @@ Log ဖိုင်များ: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` 
   - READ AS control / `--engine auto` ကို ပြန်မထည့်ရ။
   - Start နှိပ်ရင် watcher ကို **READ OFF** နဲ့ စရမယ် (frame + floating READ container ချက်ချင်းပေါ်၊ OCR မလုပ်) — screen ပေါ်က READ
     အတန်း (သို့) web popup/R key (သို့) `/api/read` ကို ဖွင့်မှ ဖတ်ရမယ်။ 10 စက္ကန့် countdown ကို ပြန်မထည့်ရ။
+  - Floating container ရဲ့ ထိပ်ဆုံး **OCR row (မြန်မာ | English)** ကို မဖျက်ရ။ Click ရင် `[ocr] engine english` / `[ocr] engine
+    burmese` line print ပြီး panel က setting သိမ်း + watcher ကို အခြား engine နဲ့ restart လုပ်ရမယ် (READ state ဆက်ထိန်း)။
   - Floating container ရဲ့ **RECT** အတန်း (rectangle show/hide) ကို မဖျက်ရ။ ပိတ်ထားချိန် alpha 0 + interior
     fill မဆွဲ + mouse event မခံ (`setIgnoresMouseEvents_`) ဖြစ်ရမယ် — click တွေ video ဆီ ဖြတ်သွားရမယ်။
   - Floating container ရဲ့ အောက်ဆုံး **Latest Subtitle** အတန်း (စာအဟောင်း / မှားဖတ်ထားတာ ရှင်းလင်း) ကို မဖျက်ရ။ Tank

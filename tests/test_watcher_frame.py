@@ -334,24 +334,29 @@ class ReadToggleTests(unittest.TestCase):
         v = self.view
         v.on = False
         v.rect_on = True
+        v.ocr = "burmese"
         v.read_state = None
         v.on_toggle = None
         v.on_rect_toggle = None
         v.on_reset = None
+        v.on_ocr = None
         v.on_change = None
         v.on_escape = None
         v.mode = None
         v._row = "read"
+        v._ocr_pick = "burmese"
         v._dirty = False
         v.grab = (0.0, 0.0)
         v._press = (0.0, 0.0)
         self.toggles = []
         self.rect_toggles = []
         self.resets = []
+        self.ocrs = []
         self.changes = []
         v.on_toggle = lambda: self.toggles.append(True)
         v.on_rect_toggle = lambda: self.rect_toggles.append(True)
         v.on_reset = lambda: self.resets.append(True)
+        v.on_ocr = lambda mode: self.ocrs.append(mode)
         v.on_change = lambda: self.changes.append(self.origin())
         CURSOR["now"] = "arrow"
 
@@ -372,6 +377,12 @@ class ReadToggleTests(unittest.TestCase):
 
     def click_reset(self, vx=60.0, vy=12.0):
         """Click on the Latest Subtitle row at the bottom of the container (y 0..24)."""
+        self.view.mouseDown_(self.event(NSEventTypeLeftMouseDown, vx, vy))
+        self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
+
+    def click_ocr(self, vx=30.0, vy=98.0):
+        """Click on the OCR row at the very top of the container (y 86..110).
+        x < 58 = မြန်မာ (BurVision), x >= 58 = English (Apple Vision)."""
         self.view.mouseDown_(self.event(NSEventTypeLeftMouseDown, vx, vy))
         self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
 
@@ -468,9 +479,12 @@ class ReadToggleTests(unittest.TestCase):
         self.assertEqual(self.resets, [])
 
     # ---- Latest Subtitle row (bottom) --------------------------------------
-    def test_container_has_three_rows(self):
-        self.assertEqual(wf.TOGGLE_H, wf.TOGGLE_ROW_H + wf.TOGGLE_RECT_H + wf.TOGGLE_RESET_H)
-        self.assertEqual((wf.TOGGLE_W, wf.TOGGLE_H), (116, 86))
+    def test_container_has_four_rows(self):
+        self.assertEqual(wf.TOGGLE_H, wf.TOGGLE_OCR_H + wf.TOGGLE_ROW_H + wf.TOGGLE_RECT_H + wf.TOGGLE_RESET_H)
+        self.assertEqual((wf.TOGGLE_W, wf.TOGGLE_H), (116, 110))
+        # OCR row sits above READ (48..86), the very top of the container (86..110)
+        self.assertEqual(wf.TOGGLE_RESET_H + wf.TOGGLE_RECT_H + wf.TOGGLE_ROW_H, 86)
+        self.assertEqual(wf.TOGGLE_OCR_H, 24)
 
     def test_latest_subtitle_click_calls_reset_only(self):
         self.click_reset()
@@ -496,6 +510,57 @@ class ReadToggleTests(unittest.TestCase):
         self.assertEqual(self.toggles, [])
         self.assertEqual(self.rect_toggles, [])
         self.assertEqual(self.origin(), (100, 300))
+
+    # ---- OCR engine switch row (top, above READ) ---------------------------
+    def test_ocr_click_picks_left_burmese_and_right_english(self):
+        self.click_ocr(vx=30.0, vy=98.0)  # left segment = မြန်မာ
+        self.assertEqual(self.ocrs, ["burmese"])
+        self.click_ocr(vx=86.0, vy=98.0)  # right segment = English
+        self.assertEqual(self.ocrs, ["burmese", "english"])
+        self.assertEqual(self.toggles, [])  # READ not touched
+        self.assertEqual(self.rect_toggles, [])
+        self.assertEqual(self.resets, [])
+        self.assertEqual(self.origin(), (100, 300))
+        self.assertEqual(self.changes, [])
+
+    def test_ocr_click_without_callback_sets_own_mode(self):
+        v = self.view
+        v.on_ocr = None
+        self.assertEqual(v.ocr, "burmese")
+        self.click_ocr(vx=86.0, vy=98.0)
+        self.assertEqual(v.ocr, "english")
+        self.click_ocr(vx=30.0, vy=98.0)
+        self.assertEqual(v.ocr, "burmese")
+        self.assertEqual(self.toggles, [])
+
+    def test_ocr_row_drag_moves_without_switching(self):
+        v = self.view
+        self.drag_by(v, 30, 98, 40, 25, steps=1)  # press on the OCR row and drag
+        self.assertEqual(self.origin(), (140, 325))
+        self.assertEqual(self.ocrs, [])
+        self.assertEqual(self.toggles, [])
+        self.assertEqual(self.rect_toggles, [])
+        self.assertEqual(self.resets, [])
+        self.assertEqual(len(self.changes), 1)
+
+    def test_set_ocr_accepts_only_known_modes(self):
+        v = self.view
+        v.set_ocr("klingon")
+        self.assertEqual(v.ocr, "burmese")
+        v.set_ocr("english")
+        self.assertEqual(v.ocr, "english")
+        v.set_ocr("burmese")
+        self.assertEqual(v.ocr, "burmese")
+
+    def test_ocr_read_rect_reset_rows_do_not_cross_trigger(self):
+        self.click_ocr(vx=86.0, vy=98.0)
+        self.assertEqual(self.ocrs, ["english"])
+        self.assertEqual(self.toggles, [])
+        self.assertEqual(self.rect_toggles, [])
+        self.assertEqual(self.resets, [])
+        self.click()  # READ row
+        self.assertEqual(self.ocrs, ["english"])
+        self.assertEqual(self.toggles, [True])
 
     def test_sync_follows_gate_and_click_flips_it(self):
         import threading
@@ -533,7 +598,7 @@ class ReadToggleTests(unittest.TestCase):
         self.assertEqual(escaped, [True])
 
     def test_draw_off_and_on_colors_and_knob(self):
-        rec = {"colors": [], "paths": [], "texts": []}
+        rec = {"colors": [], "paths": [], "texts": [], "text_colors": []}
 
         class _C:
             def __init__(self, rgb, alpha):
@@ -593,6 +658,7 @@ class ReadToggleTests(unittest.TestCase):
 
             def drawAtPoint_withAttributes_(self, point, attrs):
                 rec["texts"].append(self.s)
+                rec["text_colors"].append((self.s, attrs[wf.NSForegroundColorAttributeName].rgb))
 
         class _NSString:
             @staticmethod
@@ -605,47 +671,66 @@ class ReadToggleTests(unittest.TestCase):
             v = self.view
             v.on = False
             v.rect_on = True
-            rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear()
+            v.ocr = "burmese"
+            rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear(); rec["text_colors"].clear()
             v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
-            off = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"])}
+            off = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"]),
+                   "text_colors": list(rec["text_colors"])}
 
             v.on = True
-            rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear()
+            rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear(); rec["text_colors"].clear()
             v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
-            on = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"])}
+            on = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"]),
+                  "text_colors": list(rec["text_colors"])}
 
             v.on = False
             v.rect_on = False  # RECT switch off -> grey
-            rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear()
+            rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear(); rec["text_colors"].clear()
             v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
-            rect_off = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"])}
+            rect_off = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"]),
+                        "text_colors": list(rec["text_colors"])}
+
+            v.rect_on = True
+            v.ocr = "english"  # OCR switch: English segment highlighted
+            rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear(); rec["text_colors"].clear()
+            v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
+            ocr_en = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"]),
+                      "text_colors": list(rec["text_colors"])}
         finally:
             wf.NSColor, wf.NSBezierPath, wf.NSFont, wf.NSString = orig
         self.assertIn(((1.0, 0.7, 0.33), 0.85), off["colors"])  # amber border = paused
         self.assertIn(((0.0, 0.9, 0.6), 0.85), on["colors"])  # green border = reading
-        self.assertEqual(off["texts"], ["READ", "RECT", "Latest Subtitle"])
-        self.assertEqual(on["texts"], ["READ", "RECT", "Latest Subtitle"])
+        self.assertEqual(off["texts"], ["READ", "RECT", "Latest Subtitle", "မြန်မာ", "English"])
+        self.assertEqual(on["texts"], ["READ", "RECT", "Latest Subtitle", "မြန်မာ", "English"])
         off_ovals = [p for p in off["paths"] if p[0] == "oval"]
         on_ovals = [p for p in on["paths"] if p[0] == "oval"]
         self.assertEqual(len(off_ovals), 3)  # READ LED + READ knob + RECT knob
         self.assertEqual(len(on_ovals), 3)
-        self.assertEqual(off_ovals[0][2], 63.0)  # READ LED sits in the top row (y 48..86)
+        self.assertEqual(off_ovals[0][2], 63.0)  # READ LED sits in the READ row (y 48..86)
         self.assertEqual(off_ovals[1][1], 72.0)  # READ knob left when off
         self.assertEqual(on_ovals[1][1], 86.0)  # READ knob slid right when on
         self.assertEqual(off_ovals[2][1], 89.0)  # RECT knob right when shown
-        self.assertEqual(off_ovals[2][2], 30.0)  # RECT row is the middle row (y 24..48)
+        self.assertEqual(off_ovals[2][2], 30.0)  # RECT row is below READ (y 24..48)
         self.assertIn(((0.0, 1.0, 0.55), 1.0), on["colors"])  # RECT shown = frame green
         self.assertIn((("w", 0.62), 1.0), rect_off["colors"])  # RECT hidden = grey knob
         self.assertNotIn(((0.0, 1.0, 0.55), 1.0), rect_off["colors"])
         self.assertIn(((1.0, 0.45, 0.5), 1.0), off["colors"])  # Latest Subtitle label/icon colour
         rect_off_ovals = [p for p in rect_off["paths"] if p[0] == "oval"]
         self.assertEqual(rect_off_ovals[2][1], 79.0)
-        # hairline dividers between the three rows are drawn
+        # hairline dividers between the four rows are drawn
         dividers = [p for p in off["paths"] if p[0] == "rect" and p[2] == 1.0]
-        self.assertEqual(len(dividers), 2)
+        self.assertEqual(len(dividers), 3)
         # the bin icon (lid + body) is drawn in the Latest Subtitle row
         icon_rects = [p for p in off["paths"] if p[0] == "rect" and p[2] > 1.0]
         self.assertEqual(len(icon_rects), 2)
+        # OCR row: segmented track + highlighted active segment, active label dark / inactive grey
+        self.assertIn(("rounded", 96.0, 18.0), off["paths"])
+        self.assertIn(("rounded", 45.0, 15.0), off["paths"])
+        self.assertIn(((0.0, 0.9, 0.6), 0.88), off["colors"])  # active segment green
+        self.assertIn(("မြန်မာ", (0.02, 0.08, 0.06)), off["text_colors"])
+        self.assertIn(("English", ("w", 0.62)), off["text_colors"])
+        self.assertIn(("English", (0.02, 0.08, 0.06)), ocr_en["text_colors"])
+        self.assertIn(("မြန်မာ", ("w", 0.62)), ocr_en["text_colors"])
 
 
 class ToggleOriginTests(unittest.TestCase):
@@ -670,7 +755,7 @@ class ToggleOriginTests(unittest.TestCase):
         w = self.make(toggle_pos=(100, 50))  # global top-left px
         with unittest.mock.patch.object(wf, "_on_some_screen", return_value=True):
             tx, ty = w._toggle_origin(0.0, 0.0, 10.0, 10.0)
-        self.assertEqual((tx, ty), (100.0, 820.0))  # 956 - (50 + TOGGLE_H=86)
+        self.assertEqual((tx, ty), (100.0, 796.0))  # 956 - (50 + TOGGLE_H=110)
 
     def test_off_screen_saved_position_falls_back(self):
         import unittest.mock
@@ -703,9 +788,9 @@ class ToggleOriginTests(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             w._on_toggle_moved()
-        self.assertEqual(saved, [(1407, -110)])  # 956 - (980 + 86)
-        self.assertEqual(w._toggle_pos, (1407, -110))
-        self.assertIn("[toggle] READ button moved -> x=1407 y=-110", out.getvalue())
+        self.assertEqual(saved, [(1407, -134)])  # 956 - (980 + 110)
+        self.assertEqual(w._toggle_pos, (1407, -134))
+        self.assertIn("[toggle] READ button moved -> x=1407 y=-134", out.getvalue())
 
     # ---- RECT switch (rectangle overlay show/hide) -------------------------
     def test_rect_switch_defaults_to_shown(self):
@@ -746,6 +831,45 @@ class ToggleOriginTests(unittest.TestCase):
         w = self.make()
         w._on_reset_click()  # must not raise
         self.assertIsNone(w._on_reset_cb)
+
+    # ---- OCR engine switch row (top, above READ) ----------------------------
+    def test_ocr_defaults_to_burmese_and_unknown_falls_back(self):
+        self.assertEqual(self.make()._ocr, "burmese")
+        self.assertEqual(self.make(ocr="english")._ocr, "english")
+        self.assertEqual(self.make(ocr="klingon")._ocr, "burmese")
+
+    def test_ocr_click_switches_logs_and_reports(self):
+        import contextlib
+        import io
+        switched = []
+        w = self.make(ocr="burmese", on_ocr=switched.append)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            w._on_ocr_click("english")
+        self.assertEqual(w._ocr, "english")
+        self.assertEqual(switched, ["english"])
+        self.assertIn("[ocr] engine english", out.getvalue())
+        # clicking the already-active segment does nothing (no duplicate log / restart)
+        with contextlib.redirect_stdout(out):
+            w._on_ocr_click("english")
+        self.assertEqual(switched, ["english"])
+        self.assertEqual(out.getvalue().count("[ocr] engine english"), 1)
+        with contextlib.redirect_stdout(out):
+            w._on_ocr_click("burmese")
+        self.assertEqual(w._ocr, "burmese")
+        self.assertEqual(switched, ["english", "burmese"])
+        self.assertIn("[ocr] engine burmese", out.getvalue())
+
+    def test_ocr_click_without_callback_is_harmless(self):
+        import contextlib
+        import io
+        w = self.make(ocr="burmese")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            w._on_ocr_click("english")  # must not raise
+        self.assertEqual(w._ocr, "english")
+        self.assertIsNone(w._on_ocr_cb)
+        self.assertIn("[ocr] engine english", out.getvalue())
 
 
 class TogglePosFileTests(unittest.TestCase):

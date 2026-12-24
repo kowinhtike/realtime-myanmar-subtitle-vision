@@ -644,6 +644,7 @@ def main(argv: list[str] | None = None) -> int:
             rect_visible=capture.load_rect_visible(),
             on_rect_toggle=capture.save_rect_visible,
             on_reset=reset_control.reset,
+            ocr="english" if args.engine == "vision" else "burmese",
         )
         worker = threading.Thread(target=run_loop, args=(args, watcher.current, stop_event, read_gate, reset_control),
                                   daemon=True)
@@ -670,7 +671,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"watcher frame: x={region[0]} y={region[1]} w={region[2]} h={region[3]}")
         print(
             "drag inside the rectangle to move it, drag a handle to resize, "
-            "click the floating READ button to read/pause, RECT on it to show/hide the rectangle, "
+            "click မြန်မာ/English on the floating pill to switch the OCR engine, "
+            "click READ on it to read/pause, RECT on it to show/hide the rectangle, "
             "Latest Subtitle on it to clear old/misread text and start fresh "
             "(drag it to move), Esc or Ctrl+C to stop\n",
             flush=True,
