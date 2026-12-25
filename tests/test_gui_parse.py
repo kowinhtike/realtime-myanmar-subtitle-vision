@@ -189,6 +189,66 @@ class GuiParseTests(unittest.TestCase):
         self.assertEqual(app.heard_var.value, "")
         self.assertEqual(app.status, [])
 
+    def test_build_args_passes_the_subtitle_style(self):
+        app = make_app()
+        app.settings = {"speed": 1.4, "fps": 4, "idle": True, "ocr": "burmese"}
+        args = app.build_args()
+        self.assertEqual(args[args.index("--style") + 1], "auto")  # default
+        app.settings["style"] = "stream"
+        args = app.build_args()
+        self.assertEqual(args[args.index("--style") + 1], "stream")
+        app.settings["style"] = "klingon"  # stale value falls back to auto
+        args = app.build_args()
+        self.assertEqual(args[args.index("--style") + 1], "auto")
+
+    def test_style_line_calls_set_style_with_the_new_style(self):
+        app = make_app()
+        calls = []
+        app._set_style = calls.append
+        app._handle_line("  [style] subtitle style line")
+        self.assertEqual(app.state.style, "line")
+        self.assertEqual(calls, ["line"])
+        app._handle_line("  [style] subtitle style stream")
+        self.assertEqual(app.state.style, "stream")
+        self.assertEqual(calls, ["line", "stream"])
+        app._handle_line("  [style] subtitle style klingon")  # unknown style is ignored
+        self.assertEqual(calls, ["line", "stream"])
+        self.assertEqual(app.heard_var.value, "")  # not mistaken for OCR text
+        self.assertEqual(app.status, [])
+
+    def test_set_style_switches_live_and_never_restarts(self):
+        app = make_app()
+        app.settings = {"style": "auto"}
+        saved = []
+        app._save = lambda: saved.append(dict(app.settings))
+        app._refresh_buttons = lambda: None
+        writes = []
+
+        class _In:
+            def write(self, s):
+                writes.append(s)
+
+            def flush(self):
+                pass
+
+        app.proc = type("_P", (), {"stdin": _In()})()
+        restarts = []
+        app._restart_if_running = lambda: restarts.append(True)
+        app._set_style("line")
+        self.assertEqual(writes, ["style line\n"])  # live stdin command
+        self.assertEqual(app.settings["style"], "line")
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(restarts, [])  # no restart
+        app._set_style("line")  # unchanged -> nothing sent
+        self.assertEqual(writes, ["style line\n"])
+        app._set_style("klingon")  # unknown -> ignored
+        self.assertEqual(app.settings["style"], "line")
+        app.proc = None  # not running: saves the setting for the next start
+        app._set_style("stream")
+        self.assertEqual(app.settings["style"], "stream")
+        self.assertEqual(writes, ["style line\n"])
+        self.assertEqual(restarts, [])
+
 
 if __name__ == "__main__":
     unittest.main()

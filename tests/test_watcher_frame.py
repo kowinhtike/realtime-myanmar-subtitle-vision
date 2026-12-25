@@ -338,16 +338,20 @@ class ReadToggleTests(unittest.TestCase):
         v.on = False
         v.rect_on = True
         v.ocr = "burmese"
+        v.style = "auto"
         v.read_state = None
+        v.style_state = None
         v.on_toggle = None
         v.on_rect_toggle = None
         v.on_reset = None
         v.on_ocr = None
+        v.on_style = None
         v.on_change = None
         v.on_escape = None
         v.mode = None
         v._row = "read"
         v._ocr_pick = "burmese"
+        v._style_pick = "auto"
         v._dirty = False
         v.grab = (0.0, 0.0)
         v._press = (0.0, 0.0)
@@ -355,11 +359,13 @@ class ReadToggleTests(unittest.TestCase):
         self.rect_toggles = []
         self.resets = []
         self.ocrs = []
+        self.styles = []
         self.changes = []
         v.on_toggle = lambda: self.toggles.append(True)
         v.on_rect_toggle = lambda: self.rect_toggles.append(True)
         v.on_reset = lambda: self.resets.append(True)
         v.on_ocr = lambda mode: self.ocrs.append(mode)
+        v.on_style = lambda style: self.styles.append(style)
         v.on_change = lambda: self.changes.append(self.origin())
         CURSOR["now"] = "arrow"
 
@@ -384,8 +390,14 @@ class ReadToggleTests(unittest.TestCase):
         self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
 
     def click_ocr(self, vx=30.0, vy=98.0):
-        """Click on the OCR row at the very top of the container (y 86..110).
+        """Click on the OCR row of the container (y 86..110).
         x < 58 = မြန်မာ (BurVision), x >= 58 = English (Apple Vision)."""
+        self.view.mouseDown_(self.event(NSEventTypeLeftMouseDown, vx, vy))
+        self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
+
+    def click_style(self, vx=19.0, vy=122.0):
+        """Click on the STYLE row at the very top of the container (y 110..134).
+        thirds: x < 38.7 = Auto, < 77.3 = Line, else Word."""
         self.view.mouseDown_(self.event(NSEventTypeLeftMouseDown, vx, vy))
         self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
 
@@ -482,12 +494,16 @@ class ReadToggleTests(unittest.TestCase):
         self.assertEqual(self.resets, [])
 
     # ---- Latest Subtitle row (bottom) --------------------------------------
-    def test_container_has_four_rows(self):
-        self.assertEqual(wf.TOGGLE_H, wf.TOGGLE_OCR_H + wf.TOGGLE_ROW_H + wf.TOGGLE_RECT_H + wf.TOGGLE_RESET_H)
-        self.assertEqual((wf.TOGGLE_W, wf.TOGGLE_H), (116, 110))
-        # OCR row sits above READ (48..86), the very top of the container (86..110)
+    def test_container_has_five_rows(self):
+        self.assertEqual(wf.TOGGLE_H, wf.TOGGLE_STYLE_H + wf.TOGGLE_OCR_H + wf.TOGGLE_ROW_H
+                         + wf.TOGGLE_RECT_H + wf.TOGGLE_RESET_H)
+        self.assertEqual((wf.TOGGLE_W, wf.TOGGLE_H), (116, 134))
+        # OCR row sits above READ (48..86): y 86..110
         self.assertEqual(wf.TOGGLE_RESET_H + wf.TOGGLE_RECT_H + wf.TOGGLE_ROW_H, 86)
         self.assertEqual(wf.TOGGLE_OCR_H, 24)
+        # STYLE row is the very top: y 110..134
+        self.assertEqual(wf.TOGGLE_RESET_H + wf.TOGGLE_RECT_H + wf.TOGGLE_ROW_H + wf.TOGGLE_OCR_H, 110)
+        self.assertEqual(wf.TOGGLE_STYLE_H, 24)
 
     def test_latest_subtitle_click_calls_reset_only(self):
         self.click_reset()
@@ -564,6 +580,63 @@ class ReadToggleTests(unittest.TestCase):
         self.click()  # READ row
         self.assertEqual(self.ocrs, ["english"])
         self.assertEqual(self.toggles, [True])
+
+    # ---- STYLE switch row (very top, above OCR) ------------------------------
+    def test_style_click_picks_thirds_auto_line_word(self):
+        self.click_style(vx=19.0, vy=122.0)  # left third = Auto
+        self.assertEqual(self.styles, ["auto"])
+        self.click_style(vx=58.0, vy=122.0)  # middle third = Line
+        self.assertEqual(self.styles, ["auto", "line"])
+        self.click_style(vx=96.0, vy=122.0)  # right third = Word (stream)
+        self.assertEqual(self.styles, ["auto", "line", "stream"])
+        self.assertEqual(self.ocrs, [])  # OCR not touched
+        self.assertEqual(self.toggles, [])
+        self.assertEqual(self.rect_toggles, [])
+        self.assertEqual(self.resets, [])
+        self.assertEqual(self.origin(), (100, 300))
+        self.assertEqual(self.changes, [])
+
+    def test_style_click_without_callback_sets_own_style(self):
+        v = self.view
+        v.on_style = None
+        self.assertEqual(v.style, "auto")
+        self.click_style(vx=96.0, vy=122.0)
+        self.assertEqual(v.style, "stream")
+        self.click_style(vx=58.0, vy=122.0)
+        self.assertEqual(v.style, "line")
+        self.click_style(vx=19.0, vy=122.0)
+        self.assertEqual(v.style, "auto")
+        self.assertEqual(self.toggles, [])
+
+    def test_style_row_drag_moves_without_switching(self):
+        v = self.view
+        self.drag_by(v, 58, 122, 40, 25, steps=1)  # press on the STYLE row and drag
+        self.assertEqual(self.origin(), (140, 325))
+        self.assertEqual(self.styles, [])
+        self.assertEqual(self.ocrs, [])
+        self.assertEqual(self.toggles, [])
+        self.assertEqual(len(self.changes), 1)
+
+    def test_set_style_accepts_only_known_styles(self):
+        v = self.view
+        v.set_style("klingon")
+        self.assertEqual(v.style, "auto")
+        v.set_style("line")
+        self.assertEqual(v.style, "line")
+        v.set_style("stream")
+        self.assertEqual(v.style, "stream")
+        v.set_style("")
+        self.assertEqual(v.style, "auto")
+
+    def test_sync_follows_style_state(self):
+        v = self.view
+        cur = ["auto"]
+        v.style_state = lambda: cur[0]
+        v.sync()
+        self.assertEqual(v.style, "auto")
+        cur[0] = "stream"  # changed from the panel / stdin: the poll timer calls sync()
+        v.sync()
+        self.assertEqual(v.style, "stream")
 
     def test_sync_follows_gate_and_click_flips_it(self):
         import threading
@@ -675,6 +748,7 @@ class ReadToggleTests(unittest.TestCase):
             v.on = False
             v.rect_on = True
             v.ocr = "burmese"
+            v.style = "auto"
             rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear(); rec["text_colors"].clear()
             v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
             off = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"]),
@@ -699,12 +773,20 @@ class ReadToggleTests(unittest.TestCase):
             v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
             ocr_en = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"]),
                       "text_colors": list(rec["text_colors"])}
+
+            v.ocr = "burmese"
+            v.style = "stream"  # STYLE switch: Word segment highlighted
+            rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear(); rec["text_colors"].clear()
+            v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
+            style_stream = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"]),
+                            "text_colors": list(rec["text_colors"])}
         finally:
             wf.NSColor, wf.NSBezierPath, wf.NSFont, wf.NSString = orig
         self.assertIn(((1.0, 0.7, 0.33), 0.85), off["colors"])  # amber border = paused
         self.assertIn(((0.0, 0.9, 0.6), 0.85), on["colors"])  # green border = reading
-        self.assertEqual(off["texts"], ["READ", "RECT", "Latest Subtitle", "မြန်မာ", "English"])
-        self.assertEqual(on["texts"], ["READ", "RECT", "Latest Subtitle", "မြန်မာ", "English"])
+        labels = ["READ", "RECT", "Latest Subtitle", "မြန်မာ", "English", "Auto", "Line", "Word"]
+        self.assertEqual(off["texts"], labels)
+        self.assertEqual(on["texts"], labels)
         off_ovals = [p for p in off["paths"] if p[0] == "oval"]
         on_ovals = [p for p in on["paths"] if p[0] == "oval"]
         self.assertEqual(len(off_ovals), 3)  # READ LED + READ knob + RECT knob
@@ -720,9 +802,9 @@ class ReadToggleTests(unittest.TestCase):
         self.assertIn(((1.0, 0.45, 0.5), 1.0), off["colors"])  # Latest Subtitle label/icon colour
         rect_off_ovals = [p for p in rect_off["paths"] if p[0] == "oval"]
         self.assertEqual(rect_off_ovals[2][1], 79.0)
-        # hairline dividers between the four rows are drawn
+        # hairline dividers between the five rows are drawn
         dividers = [p for p in off["paths"] if p[0] == "rect" and p[2] == 1.0]
-        self.assertEqual(len(dividers), 3)
+        self.assertEqual(len(dividers), 4)
         # the bin icon (lid + body) is drawn in the Latest Subtitle row
         icon_rects = [p for p in off["paths"] if p[0] == "rect" and p[2] > 1.0]
         self.assertEqual(len(icon_rects), 2)
@@ -734,6 +816,13 @@ class ReadToggleTests(unittest.TestCase):
         self.assertIn(("English", ("w", 0.62)), off["text_colors"])
         self.assertIn(("English", (0.02, 0.08, 0.06)), ocr_en["text_colors"])
         self.assertIn(("မြန်မာ", ("w", 0.62)), ocr_en["text_colors"])
+        # STYLE row: three segments (96 / 3 = 32 wide, active 29), Auto active by default
+        self.assertIn(("rounded", 29.0, 15.0), off["paths"])
+        self.assertIn(("Auto", (0.02, 0.08, 0.06)), off["text_colors"])
+        self.assertIn(("Line", ("w", 0.62)), off["text_colors"])
+        self.assertIn(("Word", ("w", 0.62)), off["text_colors"])
+        self.assertIn(("Word", (0.02, 0.08, 0.06)), style_stream["text_colors"])
+        self.assertIn(("Auto", ("w", 0.62)), style_stream["text_colors"])
 
 
 class ToggleOriginTests(unittest.TestCase):
@@ -758,7 +847,7 @@ class ToggleOriginTests(unittest.TestCase):
         w = self.make(toggle_pos=(100, 50))  # global top-left px
         with unittest.mock.patch.object(wf, "_on_some_screen", return_value=True):
             tx, ty = w._toggle_origin(0.0, 0.0, 10.0, 10.0)
-        self.assertEqual((tx, ty), (100.0, 796.0))  # 956 - (50 + TOGGLE_H=110)
+        self.assertEqual((tx, ty), (100.0, 772.0))  # 956 - (50 + TOGGLE_H=134)
 
     def test_off_screen_saved_position_falls_back(self):
         import unittest.mock
@@ -791,9 +880,9 @@ class ToggleOriginTests(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             w._on_toggle_moved()
-        self.assertEqual(saved, [(1407, -134)])  # 956 - (980 + 110)
-        self.assertEqual(w._toggle_pos, (1407, -134))
-        self.assertIn("[toggle] READ button moved -> x=1407 y=-134", out.getvalue())
+        self.assertEqual(saved, [(1407, -158)])  # 956 - (980 + 134)
+        self.assertEqual(w._toggle_pos, (1407, -158))
+        self.assertIn("[toggle] READ button moved -> x=1407 y=-158", out.getvalue())
 
     # ---- RECT switch (rectangle overlay show/hide) -------------------------
     def test_rect_switch_defaults_to_shown(self):
@@ -873,6 +962,49 @@ class ToggleOriginTests(unittest.TestCase):
         self.assertEqual(w._ocr, "english")
         self.assertIsNone(w._on_ocr_cb)
         self.assertIn("[ocr] engine english", out.getvalue())
+
+    # ---- STYLE switch row (very top, above OCR) -----------------------------
+    def test_style_defaults_to_auto_and_unknown_falls_back(self):
+        self.assertEqual(self.make()._style, "auto")
+        self.assertEqual(self.make(style="line")._style, "line")
+        self.assertEqual(self.make(style="stream")._style, "stream")
+        self.assertEqual(self.make(style="klingon")._style, "auto")
+
+    def test_style_click_switches_logs_and_reports(self):
+        import contextlib
+        import io
+        switched = []
+        w = self.make(style="auto", on_style=switched.append)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            w._on_style_click("stream")
+        self.assertEqual(w._style, "stream")
+        self.assertEqual(switched, ["stream"])
+        self.assertIn("[style] subtitle style stream", out.getvalue())
+        # clicking the already-active segment does nothing (no duplicate log)
+        with contextlib.redirect_stdout(out):
+            w._on_style_click("stream")
+        self.assertEqual(switched, ["stream"])
+        self.assertEqual(out.getvalue().count("[style] subtitle style stream"), 1)
+        with contextlib.redirect_stdout(out):
+            w._on_style_click("line")
+        self.assertEqual(w._style, "line")
+        self.assertEqual(switched, ["stream", "line"])
+        self.assertIn("[style] subtitle style line", out.getvalue())
+        with contextlib.redirect_stdout(out):
+            w._on_style_click("klingon")
+        self.assertEqual(w._style, "line")
+
+    def test_style_click_without_callback_is_harmless(self):
+        import contextlib
+        import io
+        w = self.make(style="auto")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            w._on_style_click("line")  # must not raise
+        self.assertEqual(w._style, "line")
+        self.assertIsNone(w._on_style_cb)
+        self.assertIn("[style] subtitle style line", out.getvalue())
 
 
 class TogglePosFileTests(unittest.TestCase):

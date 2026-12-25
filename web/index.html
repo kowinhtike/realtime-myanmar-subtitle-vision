@@ -552,7 +552,7 @@
       <span class="step-num">2</span>
       <div>
         <div class="step-title">Start, then switch READ on</div>
-        <div class="step-desc">Press <b>Start listening</b>: a rectangle appears on screen — drag it over the video subtitles. Then click <b>READ</b> on the floating pill (or press <b>R</b>) to start reading. Use <b>မြန်မာ / English</b> on the pill to switch the OCR engine. အသေးစိတ် လမ်းညွှန်ကို ထိပ်က <b>Guide</b> ခလုတ်မှာ ကြည့်ပါ။</div>
+        <div class="step-desc">Press <b>Start listening</b>: a rectangle appears on screen — drag it over the video subtitles. Then click <b>READ</b> on the floating pill (or press <b>R</b>) to start reading. Use <b>Auto / Line / Word</b> on the pill for the subtitle style and <b>မြန်မာ / English</b> for the OCR engine. အသေးစိတ် လမ်းညွှန်ကို ထိပ်က <b>Guide</b> ခလုတ်မှာ ကြည့်ပါ။</div>
       </div>
     </div>
   </div>
@@ -615,6 +615,13 @@
               <div class="ctrl-desc" id="engineNote">—</div>
             </div>
             <div class="seg" id="ocrSeg" role="group" aria-label="OCR engine"></div>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-info">
+              <div class="ctrl-name">Subtitle style</div>
+              <div class="ctrl-desc" id="styleNote">—</div>
+            </div>
+            <div class="seg" id="styleSeg" role="group" aria-label="Subtitle style"></div>
           </div>
           <div class="ctrl-row switch-row">
             <div class="ctrl-info">
@@ -739,7 +746,7 @@
       <li>
         <div>
           <div class="g-t">Start listening နှိပ်ပါ</div>
-          <div class="g-d">မျက်နှာပြင်ပေါ်မှာ <b>rectangle (ဘောင်)</b> တစ်ခုနဲ့ အတန်း ၄ တန်းပါတဲ့ <b>floating pill</b> ပေါ်လာမယ်။ ဒီအချိန် <b>READ က OFF (PAUSED)</b> ဖြစ်နေပြီး ဘာမှ မဖတ်သေးပါ — ဗီဒီယိုဆီ ပြန်ကူးဖို့ အချိန် ၁၀ စက္ကန့်လောက် ရပါတယ်။</div>
+          <div class="g-d">မျက်နှာပြင်ပေါ်မှာ <b>rectangle (ဘောင်)</b> တစ်ခုနဲ့ အတန်း ၅ တန်းပါတဲ့ <b>floating pill</b> ပေါ်လာမယ်။ ဒီအချိန် <b>READ က OFF (PAUSED)</b> ဖြစ်နေပြီး ဘာမှ မဖတ်သေးပါ — ဗီဒီယိုဆီ ပြန်ကူးဖို့ အချိန် ၁၀ စက္ကန့်လောက် ရပါတယ်။</div>
         </div>
       </li>
       <li>
@@ -757,7 +764,13 @@
       <li>
         <div>
           <div class="g-t">OCR engine ရွေးပါ — မြန်မာ / English</div>
-          <div class="g-d">Pill ရဲ့ ထိပ်ဆုံးက <b>မြန်မာ | English</b> ခလုတ် (ဒါမှမဟုတ် panel က <b>OCR engine</b>) နဲ့ ရွေးပါ။ Subtitle က မြန်မာစာဆို <b>မြန်မာ</b> (BurVision)၊ English ဆို <b>English</b> (Apple Vision) — English ကို ဖတ်ပြီး မြန်မာလို ဘာသာပြန် (VoxNexus-MT) ပြီးမှ အသံထွက်ဖတ်တယ်။ ပြောင်းပြန် ရွေးထားရင် စာသား မဖတ်နိုင်ပါ။</div>
+          <div class="g-d">Pill ရဲ့ ဒုတိယတန်းက <b>မြန်မာ | English</b> ခလုတ် (ဒါမှမဟုတ် panel က <b>OCR engine</b>) နဲ့ ရွေးပါ။ Subtitle က မြန်မာစာဆို <b>မြန်မာ</b> (BurVision)၊ English ဆို <b>English</b> (Apple Vision) — English ကို ဖတ်ပြီး မြန်မာလို ဘာသာပြန် (VoxNexus-MT) ပြီးမှ အသံထွက်ဖတ်တယ်။ ပြောင်းပြန် ရွေးထားရင် စာသား မဖတ်နိုင်ပါ။</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <div class="g-t">Subtitle style ရွေးပါ — Auto / Line / Word</div>
+          <div class="g-d">Pill ရဲ့ ထိပ်ဆုံးတန်း <b>Auto | Line | Word</b> (ဒါမှမဟုတ် panel က <b>Subtitle style</b>) နဲ့ ရွေးပါ — ဖွင့်ထားစဉ်အတွင်း တိုက်ရိုက် ပြောင်းလို့ရတယ် (restart မလို၊ READ မပြောင်း)။ <b>Auto</b> — ရောနှောစာသားအတွက် (မူလအတိုင်း)။ <b>Line</b> — ဗီဒီယိုမှာပါပြီးသား subtitle / Telegram / creator captions (စာကြောင်းတစ်ခုလုံးကို subtitle တစ်ခုတည်းအဖြစ် ဖတ်)။ <b>Word</b> — YouTube ရဲ့ စာတစ်လုံးချင်း ပေါ်တဲ့ auto-captions (space ခြားတာနဲ့ အဲ့စကားလုံးကို ချက်ချင်းဖတ် — မြန်ပြီး ကျော်မသွား)။</div>
         </div>
       </li>
       <li>
@@ -770,7 +783,7 @@
     <div class="guide-sec">
       <div class="about-h">သိထားသင့်တာလေးများ</div>
       <ul class="guide-tips">
-        <li>အသံအမြန်နှုန်း (1.2×–1.6×) နဲ့ OCR rate (2–4 fps) ကို panel ရဲ့ <b>Controls</b> မှာ တိုက်ရိုက် ချိန်လို့ရတယ်။</li>
+        <li>အသံအမြန်နှုန်း (1.2×–1.6×) နဲ့ OCR rate (2–4 fps) ကို panel ရဲ့ <b>Controls</b> မှာ တိုက်ရိုက် ချိန်လို့ရတယ်။ Subtitle style ကိုလည်း <b>Controls</b> ဒါမှမဟုတ် pill ကနေ တိုက်ရိုက် ပြောင်းလို့ရတယ် — queue နဲ့ ဖတ်ပြီးသား မှတ်ဉာဏ် မပျောက်ဘူး။</li>
         <li>Subtitle မပြောင်းသေးရင် ထပ်မဖတ်ပါ — စာသားအသစ် ရောက်မှပဲ ဖတ်တယ်။ မှားဖတ်တာ/အဟောင်း ကျန်နေရင် <b>Latest Subtitle</b> (<code>C</code>) နှိပ်ပါ။</li>
         <li>ရပ်ချင်ရင် <b>Stop listening</b> (ဒါမှမဟုတ် <code>Space</code>)။ ပြန်စရင် Start listening — READ ရဲ့ ON/OFF ကို မှတ်ထားတယ်။</li>
         <li>App ကို ပိတ်ချင်ရင် <b>Quit app</b> (ဒါမှမဟုတ် <code>⌘Q</code>) — watcher နဲ့ translator အားလုံး သေချာပိတ်သွားတယ်။</li>
@@ -810,12 +823,18 @@
     { id: "speedSeg", key: "speed", options: [[1.2, "1.2×"], [1.3, "1.3×"], [1.4, "1.4×"], [1.5, "1.5×"], [1.6, "1.6×"]] },
     { id: "fpsSeg", key: "fps", options: [[4, "4 fps"], [3, "3 fps"], [2, "2 fps"]] },
     { id: "ocrSeg", key: "ocr", options: [["burmese", "Burmese"], ["english", "English"]] },
+    { id: "styleSeg", key: "style", options: [["auto", "Auto"], ["line", "Full line"], ["stream", "Word-by-word"]] },
   ];
   const ENGINE_NOTES = {
     burmese: "BurVision-Lite (PP-OCRv6) reads Myanmar subtitles directly.",
     english: "Apple Vision (en-US) reads English subtitles; each line is translated to Burmese (VoxNexus-MT) just before it is spoken.",
   };
   const ENGINE_CHIPS = { burmese: "Burmese OCR", english: "English OCR" };
+  const STYLE_NOTES = {
+    auto: "Mixed content: a line is read when punctuation or a stable tail says it is finished.",
+    line: "Full-line subtitles (video, Telegram, creator captions): the whole frame is read as one subtitle after 2 frames.",
+    stream: "Word-by-word YouTube captions: each word is read as soon as its space appears — fast, nothing skipped.",
+  };
 
   let state = null;
   let busy = false;
@@ -1001,6 +1020,7 @@
     state = st;
     const s = st.settings || {};
     const ocr = s.ocr === "english" ? "english" : "burmese";
+    const style = STYLE_NOTES[s.style] ? s.style : "auto";
 
     $("statusText").textContent = st.status || (st.running ? "On air" : "Off air");
     $("statusWrap").dataset.tone = st.tone || "muted";
@@ -1042,6 +1062,7 @@
     $("region").textContent = st.region || "unknown";
     $("engineChip").textContent = ENGINE_CHIPS[ocr];
     $("engineNote").textContent = ENGINE_NOTES[ocr];
+    $("styleNote").textContent = STYLE_NOTES[style];
     $("speedVal").textContent = Number(s.speed).toFixed(2) + "×";
 
     for (const seg of SEGMENTS) {

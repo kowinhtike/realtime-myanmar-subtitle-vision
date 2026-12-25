@@ -249,6 +249,28 @@ class WebPanel:
                 except Exception as exc:
                     raise RuntimeError(f"cannot control the watcher: {exc}") from exc
 
+    def set_style(self, style: str) -> None:
+        """Switch the subtitle style of the running watcher live (no restart, READ unchanged).
+
+        Sends "style auto|line|stream" over stdin; the watcher calls TextTank.set_style() and
+        echoes "[style] subtitle style ...". Raises ValueError for an unknown style and
+        RuntimeError when the watcher is not running (the saved setting still applies on start).
+        """
+        style = str(style or "").strip().lower()
+        if style not in panel_core.STYLES:
+            raise ValueError("style must be 'auto', 'line' or 'stream'")
+        with self._life:
+            with self._lock:
+                proc = self.proc
+                if proc is None or proc.stdin is None:
+                    raise RuntimeError("watcher is not running")
+                try:
+                    proc.stdin.write(f"style {style}\n")
+                    proc.stdin.flush()
+                except Exception as exc:
+                    raise RuntimeError(f"cannot control the watcher: {exc}") from exc
+                self.state.style = style
+
     def _close_log(self) -> None:
         if self._log_file is not None:
             try:
@@ -301,9 +323,16 @@ class WebPanel:
                     if line.strip().startswith("[gate]"):
                         self._read_on = self.state.reading
                     ocr_mode = self.state.ocr if "ocr" in changed else None
+                    style_mode = None
+                    if "style" in changed and self.state.style is not None:
+                        if str(self.settings.get("style", "auto")) != self.state.style:
+                            style_mode = self.state.style
                 if ocr_mode is not None:
                     # OCR row on the floating container: save + restart with the new engine
                     threading.Thread(target=self._apply_ocr_mode, args=(ocr_mode,), daemon=True).start()
+                if style_mode is not None:
+                    # STYLE row on the floating container: save + apply live (no restart)
+                    threading.Thread(target=self._apply_style_mode, args=(style_mode,), daemon=True).start()
         except Exception:
             pass
         finally:
@@ -323,6 +352,17 @@ class WebPanel:
         """
         try:
             self.update_settings({"ocr": mode})
+        except Exception:
+            pass
+
+    def _apply_style_mode(self, style: str) -> None:
+        """STYLE row click on the floating container: persist the style (already applied live).
+
+        The running watcher already switched; update_settings() saves radio.json and sends the
+        same "style X" once more (a no-op in the tank) — no restart, READ stays as it is.
+        """
+        try:
+            self.update_settings({"style": style})
         except Exception:
             pass
 
@@ -357,9 +397,15 @@ class WebPanel:
 
     # ---- settings ---------------------------------------------------------
     def update_settings(self, patch: dict) -> None:
-        """Validate + apply a settings patch (radio.json), restarting the watcher if needed."""
+        """Validate + apply a settings patch (radio.json), restarting the watcher if needed.
+
+        The subtitle style is applied LIVE over stdin ("style X") — no restart, READ unchanged;
+        every other setting still restarts the watcher (keeping the READ state).
+        """
         if not isinstance(patch, dict):
             raise ValueError("settings must be a JSON object")
+        style_live = None
+        restart = False
         with self._lock:
             s = self.settings
             changed = False
@@ -373,6 +419,7 @@ class WebPanel:
                 if abs(v - float(s["speed"])) > 1e-9:
                     s["speed"] = v
                     changed = True
+                    restart = True
             if "fps" in patch:
                 try:
                     v = int(patch["fps"])
@@ -383,11 +430,13 @@ class WebPanel:
                 if int(s["fps"]) != v:
                     s["fps"] = v
                     changed = True
+                    restart = True
             if "idle" in patch:
                 v = bool(patch["idle"])
                 if bool(s["idle"]) != v:
                     s["idle"] = v
                     changed = True
+                    restart = True
             if "ocr" in patch:
                 v = str(patch["ocr"])
                 if v not in ("burmese", "english"):
@@ -395,13 +444,27 @@ class WebPanel:
                 if str(s.get("ocr", "burmese")) != v:
                     s["ocr"] = v
                     changed = True
+                    restart = True
+            if "style" in patch:
+                v = str(patch["style"]).strip().lower()
+                if v not in panel_core.STYLES:
+                    raise ValueError("style must be 'auto', 'line' or 'stream'")
+                if str(s.get("style", "auto")) != v:
+                    s["style"] = v
+                    changed = True
+                    style_live = v
             if "translate" in patch:
                 # READ AS is fixed to Burmese and hidden from the UI: reject attempts to switch it off
                 if not bool(patch["translate"]):
                     raise ValueError("read-as is fixed to Burmese")
             if changed:
                 panel_core.save_settings(s, self.settings_path)
-        if changed:
+        if style_live is not None:
+            try:
+                self.set_style(style_live)  # live: stdin "style X", no restart
+            except RuntimeError:
+                pass  # not running: the saved style is passed as --style on the next start
+        if restart:
             self._restart_if_running()
 
     # ---- state for the browser -------------------------------------------
@@ -411,6 +474,7 @@ class WebPanel:
             return {
                 "running": self.proc is not None,
                 "read": bool(self._read_on),
+                "style": st.style or str(self.settings.get("style", "auto")),
                 "status": st.status_text,
                 "tone": st.status_tone,
                 "heard": st.heard,

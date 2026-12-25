@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from text_tank import TextTank  # noqa: E402
-from watch import ResetControl, Speaker, _grace_wait, _set_read, _stdin_control  # noqa: E402
+from watch import ResetControl, Speaker, StyleControl, _grace_wait, _set_read, _stdin_control  # noqa: E402
 
 
 class FakeTTS:
@@ -296,6 +296,30 @@ class StdinControlTests(unittest.TestCase):
             sys.stdin = old
         self.assertEqual(rc.calls, 2)
 
+    def test_style_command_switches_the_tank_live(self):
+        tank = TextTank(style="auto", duplicate=0.85, memory_ttl=60)
+        sc = StyleControl("auto")
+        sc.attach(tank)
+        gate = threading.Event()
+        gate.set()
+        stop = threading.Event()
+        old = sys.stdin
+        sys.stdin = io.StringIO("style line\nstyle stream\nstyle klingon\n")
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                _stdin_control(gate, stop, None, None, sc)
+        finally:
+            sys.stdin = old
+        self.assertEqual(tank.style(), "stream")  # last valid style wins
+        self.assertEqual(sc.current(), "stream")
+        self.assertTrue(gate.is_set())  # READ untouched
+        text = out.getvalue()
+        self.assertIn("[style] subtitle style line", text)
+        self.assertIn("[style] subtitle style stream", text)
+        self.assertNotIn("klingon", text)
+        self.assertEqual(text.count("[style] subtitle style stream"), 1)
+
     def test_set_read_is_shared_with_the_on_screen_button(self):
         # the floating READ button calls _set_read(not gate) directly; it must print the same
         # [gate] lines once per change (so the panels follow a click on the button)
@@ -312,6 +336,56 @@ class StdinControlTests(unittest.TestCase):
         self.assertEqual(text.count("reading paused"), 1)
         self.assertIn("  [gate] reading on", text)
         self.assertIn("  [gate] reading paused", text)
+
+
+class StyleControlTests(unittest.TestCase):
+    """Subtitle style control shared by --style, stdin "style X" and the floating STYLE row."""
+
+    def test_defaults_and_unknown_values(self):
+        self.assertEqual(StyleControl().current(), "auto")
+        self.assertEqual(StyleControl("line").current(), "line")
+        self.assertEqual(StyleControl("klingon").current(), "auto")
+        sc = StyleControl()
+        self.assertFalse(sc.set("klingon"))
+        self.assertEqual(sc.current(), "auto")
+
+    def test_switches_attached_tank_and_announces_once(self):
+        tank = TextTank(style="auto", duplicate=0.85, memory_ttl=60)
+        line = "I never thought it would end like this."
+        self.assertEqual(tank.feed(line, trusted=True), line)
+        sc = StyleControl("auto")
+        sc.attach(tank)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(sc.set("stream"))
+            self.assertFalse(sc.set("stream"))  # same style -> no change, no second line
+            self.assertFalse(sc.set("bogus"))
+        self.assertEqual(tank.style(), "stream")
+        self.assertEqual(sc.current(), "stream")
+        self.assertEqual(out.getvalue().count("[style] subtitle style stream"), 1)
+        self.assertEqual(tank.queue_size(), 1)  # queued line kept across the switch
+        self.assertIsNone(tank.feed(line, trusted=True))  # repeat memory kept: not read twice
+
+    def test_pending_style_before_the_tank_exists(self):
+        sc = StyleControl("auto")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(sc.set("line"))  # panel sent it before the models finished loading
+        self.assertEqual(sc.current(), "line")
+        tank = TextTank(style=sc.current())
+        sc.attach(tank)
+        self.assertEqual(tank.style(), "line")
+        self.assertEqual(sc.current(), "line")
+
+    def test_quiet_switch_does_not_print(self):
+        tank = TextTank(style="auto")
+        sc = StyleControl("auto")
+        sc.attach(tank)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(sc.set("line", announce=False))  # pill already printed its own line
+        self.assertEqual(tank.style(), "line")
+        self.assertEqual(out.getvalue(), "")
 
 
 class GraceWaitTests(unittest.TestCase):

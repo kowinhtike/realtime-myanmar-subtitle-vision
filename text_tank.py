@@ -1,28 +1,39 @@
 #!/usr/bin/env python3
-"""Text tank for typewriter-style YouTube subtitles.
+"""Text tank for screen subtitles.
 
-YouTube's auto subtitles reveal a line character by character; when the line is
-finished it scrolls up and the next line starts typing below it. So one OCR
-frame usually holds either a line still being typed, or a finished line on top
-plus the next line being typed underneath. The tank turns that stream into
-clean, non-repeating lines for TTS:
+Three subtitle styles, chosen with `style` (one tank, one completion policy per style):
 
-* a line ending with '။' (or . ! ? …) or '၊' is complete -> queued at once;
-* an English (no Myanmar letters) line ending with . ! ? … is a finished
-  sentence -> queued at once as well;
-* a line that has another line below it in the same frame has already scrolled
-  up -> it is complete even without closing punctuation -> queued at once;
-* the last line without closing punctuation is still being typed -> held as
-  pending; it is queued when it finishes, or after it stays unchanged for
-  `tail_frames` frames (fallback for subtitles that never get punctuation);
-* movie/SRT style subtitles show a complete line for only a second or two and
-  usually without '။': when the pending line disappears from the screen (or is
-  replaced by an unrelated line) instead of growing, it was a complete line ->
-  queued at once if it had been stable for 2 frames, or if it was a single
-  confident OCR frame (score >= fast_confirm_score) ending like a sentence;
-* recently queued lines are remembered: exact/near repeats are skipped, and if a
-  line keeps growing after a partial was already queued, only the new suffix is
-  queued (no sentence is read twice).
+* ``auto`` (default) — the heuristics below, a compromise that works for mixed content:
+  - a line ending with '။' (or . ! ? …) or '၊' is complete -> queued at once;
+  - an English (no Myanmar letters) line ending with . ! ? … is a finished
+    sentence -> queued at once as well;
+  - a line that has another line below it in the same frame has already scrolled
+    up -> it is complete even without closing punctuation -> queued at once;
+  - the last line without closing punctuation is still being typed -> held as
+    pending; it is queued when it finishes, or after it stays unchanged for
+    `tail_frames` frames (fallback for subtitles that never get punctuation);
+  - movie/SRT style subtitles show a complete line for only a second or two and
+    usually without '။': when the pending line disappears from the screen (or is
+    replaced by an unrelated line) instead of growing, it was a complete line ->
+    queued at once if it had been stable for 2 frames, or if it was a single
+    confident OCR frame (score >= fast_confirm_score) ending like a sentence;
+  - recently queued lines are remembered: exact/near repeats are skipped, and if a
+    line keeps growing after a partial was already queued, only the new suffix is
+    queued (no sentence is read twice).
+* ``line`` — full-line subtitles (movie, SRT, Telegram, creator captions): the whole
+  frame is ONE subtitle block. It is queued as soon as it was seen on
+  `stable_frames` frames (no waiting for it to disappear, no 6 s stall), or at once
+  when it ends a sentence and the OCR is confident / confirmed by the previous frame.
+* ``stream`` — word-by-word YouTube auto-captions: the frame is a sliding window
+  over a growing stream of words. Every word is queued as soon as the space after
+  it appears (the voice follows the captions word by word and nothing is skipped);
+  a word closing a sentence is queued at once; the last word of a caption is
+  queued when the next text replaces it, when the window goes blank, or after
+  `stream_stall_ms`; a window that scrolls keeps the overlap so only the new text
+  is queued; `stream_max_wait_ms` caps a word that keeps changing.
+
+The tank turns a stream of OCR frames into clean, non-repeating lines for TTS:
+queue = ready to speak (FIFO), pending = the text still being typed / held.
 """
 
 from __future__ import annotations
@@ -54,6 +65,7 @@ def similarity(a: str, b: str) -> float:
 
 SENTENCE_END = ("။", ".", "!", "?", "…")
 CLAUSE_END = ("၊",)
+STYLES = ("auto", "line", "stream")  # subtitle styles (completion policies), see module docstring
 _CLOSERS = "”\"’')]»"
 # Only '။' and '…' are safe to split on inside a line; '.' would break "3.5" / "U.S."
 _MID_SPLIT = ("။", "…")
@@ -104,6 +116,28 @@ def is_plausible(line: str) -> bool:
 def has_content(text: str) -> bool:
     """True when the text has at least one letter/digit (not just punctuation)."""
     return bool(_WORD_CHAR.search(text))
+
+
+def split_words(text: str) -> list[str]:
+    """Stream text -> word tokens. A punctuation-only token ("…", "-") sticks to a neighbour
+    instead of becoming a word of its own."""
+    words: list[str] = []
+    lead = ""
+    for token in text.split():
+        if not has_content(token):
+            if words:
+                words[-1] = f"{words[-1]} {token}"
+            else:
+                lead = f"{lead} {token}".strip()
+            continue
+        words.append(f"{lead} {token}".strip() if lead else token)
+        lead = ""
+    if lead:
+        if words:
+            words[-1] = f"{words[-1]} {lead}"
+        else:
+            words.append(lead)
+    return words
 
 
 def is_junk(line: str, trusted: bool = False) -> bool:
@@ -216,11 +250,27 @@ def split_sentences(text: str, trusted: bool = False) -> tuple[list[str], str]:
     return finished, tail
 
 
+def _sentence_chunks(words: list[str]) -> list[str]:
+    """Stream word tokens -> chunks: one chunk per finished sentence when the frame already
+    holds several words, otherwise the single finished word (or group of words)."""
+    chunks: list[str] = []
+    current: list[str] = []
+    for word in words:
+        current.append(word)
+        if ends_sentence(word):
+            chunks.append(" ".join(current))
+            current = []
+    if current:
+        chunks.append(" ".join(current))
+    return chunks
+
+
 class TextTank:
     def __init__(self, stable_frames: int = 2, refine: float = 0.6, duplicate: float = 0.85,
                  tail_similar: float = 0.9, tail_frames: int = 10, memory: int = 30,
                  confirm_similar: float = 0.9, memory_ttl: float = 10.0, max_queue: int = 30,
-                 transcript_size: int = 30, fast_confirm_score: float = 0.9):
+                 transcript_size: int = 30, fast_confirm_score: float = 0.9,
+                 style: str = "auto", stream_stall_ms: int = 900, stream_max_wait_ms: int = 4500):
         self.stable_frames = max(1, stable_frames)
         self.refine = refine  # similarity above which a change is a refinement of the same subtitle
         self.duplicate = duplicate  # similarity above which a committed line counts as a repeat
@@ -232,6 +282,10 @@ class TextTank:
         # OCR score at which a plausible line is trusted on its first sighting (fast subtitles
         # that are on screen for a single frame); lower scores still need 2-frame confirmation
         self.fast_confirm_score = fast_confirm_score
+        # subtitle style (completion policy): "auto" | "line" | "stream" — see module docstring
+        self._style = style if style in STYLES else "auto"
+        self.stream_stall_ms = max(50, int(stream_stall_ms))  # stream: word unchanged this long = done
+        self.stream_max_wait_ms = max(self.stream_stall_ms, int(stream_max_wait_ms))  # stream: hard cap
 
         self._cond = threading.Condition()
         self._queue: deque[str] = deque()
@@ -246,6 +300,57 @@ class TextTank:
         self.dropped = 0  # lines rejected because the unspoken queue was full
         self._epoch = 0  # bumped by clear(): lines from an older epoch must not be spoken
         self.taken_epoch = 0  # epoch of the line last returned by take() (set atomically under the lock)
+        # stream style state: text of the current caption stream already queued, + the pending word
+        self._stream_committed = ""
+        self._stream_pending = ""
+        self._stream_pending_key = ""
+        self._stream_pending_score = 0.0
+        self._stream_stable = 0
+        self._stream_grow_t = 0.0  # monotonic time the pending word last grew
+        self._stream_start_t = 0.0  # monotonic time the pending word first appeared
+
+    # ---- style (completion policy) ------------------------------------------
+    def style(self) -> str:
+        """Current subtitle style: "auto" | "line" | "stream"."""
+        with self._cond:
+            return self._style
+
+    def set_style(self, style: str) -> bool:
+        """Switch the subtitle style while running. Returns True when it changed.
+
+        The queue and the repeat memory are kept (a line that was spoken is not spoken again);
+        only the held pending text is dropped so the new policy starts from the next frame.
+        """
+        style = str(style or "").strip().lower()
+        if style not in STYLES:
+            return False
+        with self._cond:
+            if style == self._style:
+                return False
+            self._style = style
+            self._reset_pending()
+            self._reset_stream()
+            self._prev_units = []
+        return True
+
+    def _reset_pending(self) -> None:
+        self._pending = ""
+        self._pending_key = ""
+        self._pending_score = 0.0
+        self._stable = 0
+        self._tail_done_key = ""
+
+    def _reset_stream(self) -> None:
+        self._stream_committed = ""
+        self._clear_stream_pending()
+
+    def _clear_stream_pending(self) -> None:
+        self._stream_pending = ""
+        self._stream_pending_key = ""
+        self._stream_pending_score = 0.0
+        self._stream_stable = 0
+        self._stream_grow_t = 0.0
+        self._stream_start_t = 0.0
 
     # ---- producer (OCR loop) ----------------------------------------------
     def _expire_recent(self) -> None:
@@ -404,14 +509,9 @@ class TextTank:
         `trusted` marks non-Burmese-OCR text (Vision English / machine translation): the OCR
         symbol-soup filter is skipped so '$20', 'C#', '[music]' survive.
 
-        Handles the typewriter layout line by line: an upper line is already
-        finished (typing has moved below it), so each of its sentences/clauses is
-        queued as soon as it is seen. The bottom line is still being typed, so it
-        is held as pending until a '။' / '၊' arrives or it stops changing.
-
-        A lower-confidence unit needs a 2-frame confirmation: a unit that was not
-        on screen in the previous frame is held back one frame, so a one-frame
-        OCR glitch (fade/scroll frame) is dropped instead of being spoken.
+        The completion rules depend on the subtitle style (`style`): "auto" = the heuristics
+        described in the module docstring, "line" = the whole frame is one full-line subtitle,
+        "stream" = word-by-word captions, each word queued as soon as its space appears.
         """
         score_list = scores or []
         items: list[tuple[str, float]] = []
@@ -420,96 +520,297 @@ class TextTank:
             if line:
                 score = float(score_list[index]) if index < len(score_list) else 1.0
                 items.append((line, score))
-        queued_now: list[str] = []
         with self._cond:
-            seen: list[str] = []
-            if not items:
-                # subtitle left the screen completely: a pending unpunctuated line was complete
-                self._flush_pending(queued_now, blank=True)
-                self._pending, self._pending_key, self._pending_score, self._stable = "", "", 0.0, 0
-                self._tail_done_key = ""
-                self._prev_units = []
-                return "\n".join(queued_now) if queued_now else None
+            if self._style == "line":
+                queued_now = self._feed_line(items)
+            elif self._style == "stream":
+                queued_now = self._feed_stream(items)
+            else:
+                queued_now = self._feed_auto(items, trusted)
+            return "\n".join(queued_now) if queued_now else None
 
-            def offer(unit: str, score: float = 1.0) -> None:
-                key = normalize(unit)
-                seen.append(key)
-                if self._is_repeat(key):
-                    return  # already read (e.g. the upper line while the lower line is typed)
-                # trusted on first sighting when the OCR is confident; otherwise wait one frame
-                if score < self.fast_confirm_score and not self._confirmed(unit):
-                    return
-                queued = self._commit(unit)
-                if queued:
-                    queued_now.append(queued)
+    def _feed_auto(self, items: list[tuple[str, float]], trusted: bool = False) -> list[str]:
+        """Style "auto": mixed heuristics — the typewriter layout is handled line by line: an
+        upper line is already finished (typing has moved below it), so each of its
+        sentences/clauses is queued as soon as it is seen. The bottom line is still being
+        typed, so it is held as pending until a '။' / '၊' arrives or it stops changing.
 
-            carry = ""  # very short upper-line tail ("သူ", "ငါ") joined to the next line
-            carry_score = 1.0
-            last_tail = ""
-            last_score = 1.0
-            for index, (line, score) in enumerate(items):
-                segments, rest = split_line(line, trusted)
-                if index < len(items) - 1:
-                    # upper line: complete, read it now
-                    for segment in segments:
-                        full = f"{carry} {segment}".strip() if carry else segment
-                        offer(full, min(score, carry_score))
-                        carry, carry_score = "", 1.0
-                    if rest:
-                        if len(compact(rest)) >= 4:
-                            full = f"{carry} {rest}".strip() if carry else rest
-                            offer(full, min(score, carry_score))
-                            carry, carry_score = "", 1.0
-                        else:
-                            carry = f"{carry} {rest}".strip() if carry else rest
-                            carry_score = min(score, carry_score)
-                            seen.append(normalize(rest))
-                    continue
+        A lower-confidence unit needs a 2-frame confirmation: a unit that was not
+        on screen in the previous frame is held back one frame, so a one-frame
+        OCR glitch (fade/scroll frame) is dropped instead of being spoken.
+        """
+        queued_now: list[str] = []
+        seen: list[str] = []
+        if not items:
+            # subtitle left the screen completely: a pending unpunctuated line was complete
+            self._flush_pending(queued_now, blank=True)
+            self._reset_pending()
+            self._prev_units = []
+            return queued_now
 
-                # bottom line: still being typed
-                if segments:
-                    first = segments[0]
-                    full = f"{carry} {first}".strip() if carry else first
+        def offer(unit: str, score: float = 1.0) -> None:
+            key = normalize(unit)
+            seen.append(key)
+            if self._is_repeat(key):
+                return  # already read (e.g. the upper line while the lower line is typed)
+            # trusted on first sighting when the OCR is confident; otherwise wait one frame
+            if score < self.fast_confirm_score and not self._confirmed(unit):
+                return
+            queued = self._commit(unit)
+            if queued:
+                queued_now.append(queued)
+
+        carry = ""  # very short upper-line tail ("သူ", "ငါ") joined to the next line
+        carry_score = 1.0
+        last_tail = ""
+        last_score = 1.0
+        for index, (line, score) in enumerate(items):
+            segments, rest = split_line(line, trusted)
+            if index < len(items) - 1:
+                # upper line: complete, read it now
+                for segment in segments:
+                    full = f"{carry} {segment}".strip() if carry else segment
                     offer(full, min(score, carry_score))
                     carry, carry_score = "", 1.0
-                    for segment in segments[1:]:
-                        offer(segment, score)
-                    last_tail = rest
-                    last_score = score
-                else:
-                    if carry and rest:
-                        last_tail = f"{carry} {rest}"
-                        last_score = min(score, carry_score)
+                if rest:
+                    if len(compact(rest)) >= 4:
+                        full = f"{carry} {rest}".strip() if carry else rest
+                        offer(full, min(score, carry_score))
+                        carry, carry_score = "", 1.0
                     else:
-                        last_tail = rest or carry
-                        last_score = score if rest else carry_score
+                        carry = f"{carry} {rest}".strip() if carry else rest
+                        carry_score = min(score, carry_score)
+                        seen.append(normalize(rest))
+                continue
 
-            if last_tail:
-                seen.append(normalize(last_tail))
-
-            if not last_tail:
-                self._flush_pending(queued_now)
-                self._pending, self._pending_key, self._pending_score, self._stable = "", "", 0.0, 0
-                self._tail_done_key = ""
-            elif ends_clause(last_tail):
-                # a visual line that wraps at a comma '၊' is a complete line
-                if self._pending_key and not self._is_continuation(normalize(last_tail)):
-                    self._flush_pending(queued_now)
-                offer(last_tail, last_score)
-                self._pending, self._pending_key, self._pending_score, self._stable = "", "", 0.0, 0
-                self._tail_done_key = ""
-            elif ends_sentence(last_tail) and not _MYANMAR.search(last_tail):
-                # English line closed with . ! ? … -> a finished sentence, read it at once
-                if self._pending_key and not self._is_continuation(normalize(last_tail)):
-                    self._flush_pending(queued_now)
-                offer(last_tail, last_score)
-                self._pending, self._pending_key, self._pending_score, self._stable = "", "", 0.0, 0
-                self._tail_done_key = ""
+            # bottom line: still being typed
+            if segments:
+                first = segments[0]
+                full = f"{carry} {first}".strip() if carry else first
+                offer(full, min(score, carry_score))
+                carry, carry_score = "", 1.0
+                for segment in segments[1:]:
+                    offer(segment, score)
+                last_tail = rest
+                last_score = score
             else:
-                self._feed_tail(last_tail, last_score, queued_now)
+                if carry and rest:
+                    last_tail = f"{carry} {rest}"
+                    last_score = min(score, carry_score)
+                else:
+                    last_tail = rest or carry
+                    last_score = score if rest else carry_score
 
-            self._prev_units = seen[-8:]
-            return "\n".join(queued_now) if queued_now else None
+        if last_tail:
+            seen.append(normalize(last_tail))
+
+        if not last_tail:
+            self._flush_pending(queued_now)
+            self._reset_pending()
+        elif ends_clause(last_tail):
+            # a visual line that wraps at a comma '၊' is a complete line
+            if self._pending_key and not self._is_continuation(normalize(last_tail)):
+                self._flush_pending(queued_now)
+            offer(last_tail, last_score)
+            self._reset_pending()
+        elif ends_sentence(last_tail) and not _MYANMAR.search(last_tail):
+            # English line closed with . ! ? … -> a finished sentence, read it at once
+            if self._pending_key and not self._is_continuation(normalize(last_tail)):
+                self._flush_pending(queued_now)
+            offer(last_tail, last_score)
+            self._reset_pending()
+        else:
+            self._feed_tail(last_tail, last_score, queued_now)
+
+        self._prev_units = seen[-8:]
+        return queued_now
+
+    def _feed_line(self, items: list[tuple[str, float]]) -> list[str]:
+        """Style "line" (movie / SRT / Telegram / creator captions): the whole frame is ONE
+        subtitle block. A block is queued as soon as it was seen on `stable_frames` frames —
+        no waiting for it to disappear and no 6 s stall — and a block that closes a sentence
+        (။ . ! ? … ၊) is queued at once when the OCR is confident or the previous frame showed it."""
+        queued_now: list[str] = []
+        if not items:
+            # the line left the screen: a pending unpunctuated block was a complete subtitle
+            self._flush_pending(queued_now, blank=True)
+            self._reset_pending()
+            self._prev_units = []
+            return queued_now
+
+        block = " ".join(line for line, _ in items)
+        score = min(sc for _, sc in items)
+        key = normalize(block)
+        confirmed = self._confirmed(block)
+        self._prev_units = [key]
+        if self._is_repeat(key):
+            return queued_now
+
+        if ends_sentence(block) or ends_clause(block):
+            if score >= self.fast_confirm_score or confirmed:
+                if self._pending_key and self._pending_key != key:
+                    self._flush_pending(queued_now)  # an older unfinished block is replaced
+                queued = self._commit(block)
+                if queued:
+                    queued_now.append(queued)
+                self._reset_pending()
+            # else: low confidence first sighting -> wait one frame for confirmation
+            return queued_now
+
+        # no closing punctuation: a full line that simply has none -> stable_frames sightings
+        if self._pending_key and (
+            similarity(key, self._pending_key) >= self.tail_similar
+            or compact(key).startswith(compact(self._pending_key))
+        ):
+            self._pending = block
+            self._pending_key = key
+            self._pending_score = max(self._pending_score, score)
+            self._stable += 1
+        else:
+            if self._pending_key:
+                self._flush_pending(queued_now)  # the previous block was replaced
+            self._pending = block
+            self._pending_key = key
+            self._pending_score = score
+            self._stable = 1
+            self._tail_done_key = ""
+        if self._stable >= self.stable_frames and key != self._tail_done_key:
+            self._tail_done_key = key
+            queued = self._commit(block)
+            if queued:
+                queued_now.append(queued)
+            self._reset_pending()  # queued: nothing held any more (paused frames hit _is_repeat)
+        return queued_now
+
+    # ---- stream style helpers ------------------------------------------------
+    def _stream_new_part(self, window: str) -> tuple[str, bool]:
+        """Part of the stream `window` that was not queued yet, plus whether it continues
+        the text already spoken. An unrelated window starts a brand-new stream."""
+        committed = self._stream_committed
+        if not committed:
+            return window, True
+        c = compact(committed)
+        w = compact(window)
+        if not w:
+            return "", True
+        k = 0
+        for kk in range(min(len(c), len(w)), 0, -1):
+            if c.endswith(w[:kk]):
+                k = kk
+                break
+        if k == 0:
+            self._stream_committed = ""  # nothing in common: a brand-new caption stream
+            return window, False
+        seen = 0
+        for i, ch in enumerate(window):
+            if not ch.isspace():
+                seen += 1
+                if seen == k:
+                    return window[i + 1:].strip(), True
+        return "", True
+
+    def _flush_stream_pending(self, queued_now: list[str]) -> None:
+        """A pending word that vanished from the window was a finished caption: queue it."""
+        pending = self._stream_pending
+        if pending and has_content(pending):
+            queued = self._commit(pending)
+            if queued:
+                queued_now.append(queued)
+        self._clear_stream_pending()
+
+    def _stream_check_stall(self, queued_now: list[str], now: float) -> None:
+        """Queue the pending word when it stopped growing for stream_stall_ms (the caption
+        finished / the video paused) or when it has been pending for stream_max_wait_ms."""
+        if not self._stream_pending_key:
+            return
+        stalled = (now - self._stream_grow_t) * 1000.0 >= self.stream_stall_ms
+        too_long = (now - self._stream_start_t) * 1000.0 >= self.stream_max_wait_ms
+        if not (stalled or too_long):
+            return
+        pending = self._stream_pending
+        if not has_content(pending):
+            self._clear_stream_pending()
+            return
+        queued = self._commit(pending)
+        if queued:
+            queued_now.append(queued)
+        self._stream_committed = f"{self._stream_committed} {pending}".strip() if self._stream_committed else pending
+        self._clear_stream_pending()
+
+    def _feed_stream(self, items: list[tuple[str, float]]) -> list[str]:
+        """Style "stream" (word-by-word YouTube auto-captions): the frame is a sliding window
+        over a growing stream. Every word is queued as soon as the space after it appears —
+        the voice follows the captions word by word, nothing is skipped; a word closing a
+        sentence is queued at once; the last word of a caption is queued when the next text
+        replaces it, when the window goes blank, or after stream_stall_ms."""
+        queued_now: list[str] = []
+        if not items:
+            # the caption left the screen: the pending word was a finished line
+            pending = self._stream_pending
+            if pending and has_content(pending) and (
+                    self._stream_stable >= 2 or self._stream_pending_score >= self.fast_confirm_score):
+                queued = self._commit(pending)
+                if queued:
+                    queued_now.append(queued)
+            self._reset_stream()
+            self._prev_units = []
+            return queued_now
+
+        window = " ".join(line for line, _ in items)
+        score = min(sc for _, sc in items)
+        key = normalize(window)
+        now = time.monotonic()
+        confirmed = self._confirmed(window) or score >= self.fast_confirm_score
+        new_part, _related = self._stream_new_part(window)
+        self._prev_units = [key]
+        if not new_part:
+            self._stream_check_stall(queued_now, now)
+            return queued_now
+
+        tokens = split_words(new_part)
+        if not tokens:
+            return queued_now
+        # a pending word that is no longer in the window was complete (the caption jumped on)
+        if self._stream_pending_key and not (
+            compact(new_part).startswith(compact(self._stream_pending_key))
+            or similarity(tokens[0], self._stream_pending_key) >= self.tail_similar
+        ):
+            self._flush_stream_pending(queued_now)
+
+        complete = tokens[:-1]  # words whose following space already appeared -> finished
+        tail = tokens[-1]  # the word still being typed
+        if ends_sentence(tail) and confirmed:
+            complete, tail = tokens, ""
+        committed_now = bool(complete) and confirmed
+        if committed_now:
+            for chunk in _sentence_chunks(complete):
+                queued = self._commit(chunk)
+                if queued:
+                    queued_now.append(queued)
+                self._stream_committed = (
+                    f"{self._stream_committed} {chunk}".strip() if self._stream_committed else chunk
+                )
+            self._clear_stream_pending()
+        pending = tail if committed_now else new_part
+        if not pending:
+            self._clear_stream_pending()
+            return queued_now
+        pkey = normalize(pending)
+        prev_key = self._stream_pending_key
+        if prev_key and (pkey == prev_key or compact(pkey).startswith(compact(prev_key))):
+            if len(compact(pkey)) > len(compact(prev_key)):
+                self._stream_grow_t = now  # the word grew: reset the stall timer
+            self._stream_pending_score = max(self._stream_pending_score, score)
+            self._stream_stable += 1
+        else:
+            self._stream_pending_score = score
+            self._stream_stable = 1
+            self._stream_grow_t = now
+            self._stream_start_t = now
+        self._stream_pending = pending
+        self._stream_pending_key = pkey
+        self._stream_check_stall(queued_now, now)
+        return queued_now
 
     # ---- control ------------------------------------------------------------
     def clear(self) -> int:
@@ -522,14 +823,12 @@ class TextTank:
         speaker thread already took out of the tank is dropped instead of spoken.
         """
         with self._cond:
-            dropped = len(self._queue) + (1 if self._pending_key else 0)
+            held = 1 if (self._pending_key or self._stream_pending_key) else 0
+            dropped = len(self._queue) + held
             self._epoch += 1
             self._queue.clear()
-            self._pending = ""
-            self._pending_key = ""
-            self._pending_score = 0.0
-            self._stable = 0
-            self._tail_done_key = ""
+            self._reset_pending()
+            self._reset_stream()
             self._recent.clear()
             self._prev_units = []
             self.transcript.clear()
@@ -555,15 +854,20 @@ class TextTank:
 
     def pending(self) -> str:
         with self._cond:
-            return self._pending
+            return self._stream_pending if self._style == "stream" else self._pending
 
     def snapshot(self) -> dict:
         """Thread-safe view of the tank for the control panel / debugging."""
         with self._cond:
+            if self._style == "stream":
+                pending, stable = self._stream_pending, self._stream_stable
+            else:
+                pending, stable = self._pending, self._stable
             return {
-                "pending": self._pending,  # held line (still typing / not confirmed yet)
-                "stable": self._stable,
+                "pending": pending,  # held text (still typing / not confirmed yet)
+                "stable": stable,
                 "queue": list(self._queue),  # ready to read, in speaking order (first = next)
                 "spoken": list(self.transcript)[-3:],  # last lines already handed to TTS
                 "dropped": self.dropped,
+                "style": self._style,
             }

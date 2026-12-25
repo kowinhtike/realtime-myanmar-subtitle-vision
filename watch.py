@@ -292,6 +292,51 @@ class ResetControl:
         return False
 
 
+class StyleControl:
+    """Subtitle style (completion policy): "auto" | "line" | "stream" — switched live.
+
+    Shared by the panel over stdin ("style line"), the floating STYLE row and the startup
+    --style flag. Switching calls TextTank.set_style(): the queue and the repeat memory are
+    kept, only the held pending text is dropped, so no line is read twice and no restart is
+    needed. The watcher prints "[style] subtitle style <x>" once per real change.
+    """
+
+    def __init__(self, initial: str = "auto"):
+        from text_tank import STYLES
+
+        self._lock = threading.Lock()
+        self._tank = None
+        self._style = initial if initial in STYLES else "auto"
+
+    def attach(self, tank) -> None:
+        with self._lock:
+            self._tank = tank
+            if tank is not None:
+                self._style = tank.style()
+
+    def current(self) -> str:
+        with self._lock:
+            return self._style
+
+    def set(self, style: str, announce: bool = True) -> bool:
+        """Switch the subtitle style live. Returns True when it changed."""
+        from text_tank import STYLES
+
+        style = str(style or "").strip().lower()
+        if style not in STYLES:
+            return False
+        with self._lock:
+            tank = self._tank
+            if tank is not None:
+                changed = tank.set_style(style)
+            else:
+                changed = style != self._style
+            self._style = style
+        if changed and announce:
+            print(f"  [style] subtitle style {style}\n", flush=True)
+        return changed
+
+
 def _set_read(read_gate: threading.Event, on: bool, lock: threading.Lock | None = None) -> None:
     """Open/close the read gate; prints the [gate] line once per state change.
 
@@ -315,10 +360,12 @@ def _set_read(read_gate: threading.Event, on: bool, lock: threading.Lock | None 
 
 
 def _stdin_control(read_gate: threading.Event, stop_event: threading.Event,
-                   lock: threading.Lock | None = None, reset_control: ResetControl | None = None) -> None:
-    """Control the watcher from the panel over stdin: "read on" / "read off" / "reset".
+                   lock: threading.Lock | None = None, reset_control: ResetControl | None = None,
+                   style_control: StyleControl | None = None) -> None:
+    """Control the watcher from the panel over stdin: "read on" / "read off" / "reset" / "style X".
 
     "reset" is the "Latest Subtitle" button: drop old / misread text and start fresh.
+    "style auto|line|stream" switches the subtitle style live (no restart, READ unchanged).
     The watcher never reads stdin for anything else, so a line-based protocol is safe. Runs in a
     daemon thread; on EOF (panel gone / stdin closed) it simply ends and the gate keeps its state.
     """
@@ -336,6 +383,8 @@ def _stdin_control(read_gate: threading.Event, stop_event: threading.Event,
                 _set_read(read_gate, False, lock)
             elif cmd in ("reset", "clear") and reset_control is not None:
                 reset_control.reset()
+            elif cmd.startswith("style ") and style_control is not None:
+                style_control.set(cmd[len("style "):].strip())
     except Exception:
         pass
 
@@ -364,7 +413,8 @@ def _grace_wait(seconds: float, started_at: float, stop_event: threading.Event) 
 
 
 def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading.Event | None = None,
-             reset_control: ResetControl | None = None) -> None:
+             reset_control: ResetControl | None = None,
+             style_control: StyleControl | None = None) -> None:
     started_at = time.monotonic()  # the legacy grace period (--start-delay) is measured from here
     with capture.new_session() as sct:
         burmese_engine = None
@@ -394,11 +444,14 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
 
         tank = None
         speaker = None
+        if style_control is None:
+            style_control = StyleControl(getattr(args, "style", "auto"))
         if args.speak:
             import tts_nara
             from text_tank import TextTank
 
-            tank = TextTank(stable_frames=args.stable, duplicate=args.similar, tail_frames=args.tail_frames)
+            tank = TextTank(stable_frames=args.stable, duplicate=args.similar, tail_frames=args.tail_frames,
+                            style=style_control.current())
             speaker = Speaker(
                 tts_nara.NaraTTS(threads=args.tts_threads),
                 tank,
@@ -407,8 +460,10 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
                 translate=translator.translate_lines if translator is not None else None,
             )
             speaker.start()
+        style_control.attach(tank)
         if reset_control is not None:
             reset_control.attach(tank, speaker)  # "Latest Subtitle" can be pressed even before this
+        print(f"  [style] subtitle style {style_control.current()}\n", flush=True)
 
         region = get_region()
         print(
@@ -571,6 +626,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="treat a queued line as a repeat if similarity is at least this (default 0.85)")
     parser.add_argument("--tail-frames", type=int, default=10,
                         help="frames a still-typing line must stay unchanged before it is read (default 10)")
+    parser.add_argument("--style", choices=("auto", "line", "stream"), default="auto",
+                        help="subtitle style: auto = mixed heuristics (default), line = full-line subtitles "
+                             "(movie / SRT / Telegram / creator captions, whole frame = one subtitle), "
+                             "stream = word-by-word YouTube captions (each word read as soon as its space "
+                             "appears); can be switched live with stdin 'style X' or the floating STYLE row")
     parser.add_argument("--start-delay", type=float, default=0.0,
                         help="legacy: seconds to wait after startup before the first OCR read (the frame is "
                              "shown at once; the control panels use --start-paused instead; default 0)")
@@ -596,8 +656,10 @@ def main(argv: list[str] | None = None) -> int:
         read_gate.set()
     gate_lock = threading.Lock()
     reset_control = ResetControl()  # "Latest Subtitle" button / stdin "reset": drop old text
+    style_control = StyleControl(args.style)  # subtitle style: --style / stdin "style X" / pill row
     if sys.stdin is not None:
-        threading.Thread(target=_stdin_control, args=(read_gate, stop_event, gate_lock, reset_control),
+        threading.Thread(target=_stdin_control,
+                         args=(read_gate, stop_event, gate_lock, reset_control, style_control),
                          name="stdin-control", daemon=True).start()
 
     def _toggle_read():
@@ -641,8 +703,12 @@ def main(argv: list[str] | None = None) -> int:
             on_rect_toggle=capture.save_rect_visible,
             on_reset=reset_control.reset,
             ocr="english" if args.engine == "vision" else "burmese",
+            style=style_control.current(),
+            on_style=lambda s: style_control.set(s, announce=False),
+            style_state=style_control.current,
         )
-        worker = threading.Thread(target=run_loop, args=(args, watcher.current, stop_event, read_gate, reset_control),
+        worker = threading.Thread(target=run_loop,
+                                  args=(args, watcher.current, stop_event, read_gate, reset_control, style_control),
                                   daemon=True)
         worker.start()
 
@@ -668,6 +734,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             "drag inside the rectangle to move it, drag a handle to resize, "
             "click မြန်မာ/English on the floating pill to switch the OCR engine, "
+            "click Auto/Line/Word on it to switch the subtitle style, "
             "click READ on it to read/pause, RECT on it to show/hide the rectangle, "
             "Latest Subtitle on it to clear old/misread text and start fresh "
             "(drag it to move), Esc or Ctrl+C to stop\n",
@@ -703,7 +770,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 return 2
 
-    run_loop(args, lambda: region, stop_event, read_gate, reset_control)
+    run_loop(args, lambda: region, stop_event, read_gate, reset_control, style_control)
     return 0
 
 

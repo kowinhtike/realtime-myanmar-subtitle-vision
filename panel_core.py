@@ -22,7 +22,8 @@ import paths
 ROOT = paths.code_root()
 WATCH = ROOT / "watch.py"
 
-DEFAULTS = {"speed": 1.4, "fps": 3, "idle": True, "ocr": "burmese", "translate": True}
+DEFAULTS = {"speed": 1.4, "fps": 3, "idle": True, "ocr": "burmese", "translate": True, "style": "auto"}
+STYLES = ("auto", "line", "stream")  # subtitle styles: completion policies of the text tank
 
 # START press: the watcher shows the frame at once but starts PAUSED (--start-paused); OCR only
 # begins when the user switches the READ toggle on (stdin "read on" -> watcher), so there is no
@@ -52,6 +53,8 @@ def load_settings(settings_path: Path | str) -> dict:
     # READ AS is fixed to Burmese (its control was removed from both panels): English OCR text is
     # always translated to Burmese right before TTS. A stale "translate": false in radio.json is ignored.
     data["translate"] = True
+    if data.get("style") not in STYLES:
+        data["style"] = "auto"  # unknown / stale subtitle style -> default heuristics
     return data
 
 
@@ -79,12 +82,16 @@ def build_args(settings: dict, python: str | None = None, watch: Path | str | No
     interval = 1.0 / float(s["fps"])
     tail_frames = max(10, int(round(6.0 / interval)))  # hold a punctuation-less line ~6 s
     english = str(s.get("ocr", "burmese")) == "english"
+    style = str(s.get("style", "auto"))
+    if style not in STYLES:
+        style = "auto"
     args = [
         python or sys.executable, "-u", str(watch or WATCH),
         "--engine", "vision" if english else "burmese", "--speak", "--frame",
         "--interval", f"{interval:.3f}",
         "--speed", f"{float(s['speed']):.2f}",
         "--tail-frames", str(tail_frames),
+        "--style", style,
     ]
     if english:
         args += ["--lang", "en-US"]  # Apple Vision, accurate level (default)
@@ -114,6 +121,7 @@ class PanelState:
         self.tank_state: dict = {}
         self.reading = False  # READ toggle state reported by the watcher ([gate] lines)
         self.ocr: str | None = None  # OCR engine reported by the watcher ([ocr] lines)
+        self.style: str | None = None  # subtitle style reported by the watcher ([style] lines)
         self._heard_parts: list[str] = []
         self._heard_open = False
 
@@ -132,6 +140,7 @@ class PanelState:
         self.tank_state = {}
         self.reading = False
         self.ocr = None
+        self.style = None
         self.set_status("STARTING…", "warn")
 
     def reset_for_stop(self) -> None:
@@ -145,12 +154,13 @@ class PanelState:
         self.tank_state = {}
         self.reading = False
         self.ocr = None
+        self.style = None
         self.set_status("OFF AIR", "muted")
 
     def feed(self, line: str) -> set[str]:
         """Consume one watcher stdout line; return the names of the fields that changed.
 
-        Fields: "status", "heard", "translated", "speak", "hint", "tank", "ocr".
+        Fields: "status", "heard", "translated", "speak", "hint", "tank", "ocr", "style".
         """
         changed: set[str] = set()
         s = (line or "").strip()
@@ -229,6 +239,12 @@ class PanelState:
             if m and m.group(1) in ("burmese", "english"):
                 self.ocr = m.group(1)
                 changed.add("ocr")
+        elif s.startswith("[style]"):
+            # STYLE row / stdin "style X": "  [style] subtitle style line"
+            m = re.search(r"\[style\]\s*subtitle style\s+(\w+)", s)
+            if m and m.group(1) in STYLES:
+                self.style = m.group(1)
+                changed.add("style")
         elif s.startswith("["):
             m = re.match(r"\[(\d\d:\d\d:\d\d)\] (.*)", s)
             if m:

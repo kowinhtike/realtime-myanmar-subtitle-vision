@@ -318,6 +318,16 @@ class RadioApp:
             b.pack(side="right", padx=(4, 0))
             self.ocr_buttons[key] = b
 
+        row_style = tk.Frame(controls, bg=PANEL)
+        row_style.pack(fill="x", padx=12, pady=(2, 4))
+        tk.Label(row_style, text="SUBTITLE STYLE", bg=PANEL, fg=MUTED, font=(FONT, 9, "bold")).pack(side="left")
+        self.style_buttons: dict[str, FlatButton] = {}
+        # packed right-to-left: Auto | Line | Word (switches live, no restart)
+        for key, label in (("stream", "Word"), ("line", "Line"), ("auto", "Auto")):
+            b = FlatButton(row_style, label, lambda k=key: self._set_style(k), padx=10, pady=3)
+            b.pack(side="right", padx=(4, 0))
+            self.style_buttons[key] = b
+
         # READ AS is fixed to Burmese (English OCR text is always translated for the voice) and is
         # deliberately not shown in the panel: see panel_core.load_settings().
 
@@ -400,6 +410,10 @@ class RadioApp:
         for key, b in self.ocr_buttons.items():
             on = key == ocr
             b.set_style(ACCENT if on else PANEL2, "#04150e" if on else TEXT)
+        style = str(self.settings.get("style", "auto"))
+        for key, b in self.style_buttons.items():
+            on = key == style
+            b.set_style(ACCENT if on else PANEL2, "#04150e" if on else TEXT)
 
     def _set_status(self, text: str, color: str, dot: str) -> None:
         try:
@@ -474,6 +488,23 @@ class RadioApp:
         self._save()
         self._refresh_buttons()
         self._restart_if_running()
+
+    def _set_style(self, value: str) -> None:
+        """Switch the subtitle style live (auto | line | stream): no restart, READ unchanged."""
+        if value not in panel_core.STYLES:
+            return
+        if str(self.settings.get("style", "auto")) == value:
+            return
+        self.settings["style"] = value
+        self._save()
+        self._refresh_buttons()
+        proc = self.proc
+        if proc is not None and proc.stdin is not None:
+            try:
+                proc.stdin.write(f"style {value}\n")
+                proc.stdin.flush()
+            except Exception as exc:
+                print(f"[gui] cannot control the watcher: {exc}", flush=True)
 
     def _save(self) -> None:
         panel_core.save_settings(self.settings, SETTINGS)
@@ -671,6 +702,9 @@ class RadioApp:
         if "ocr" in changed and self.state.ocr in ("burmese", "english"):
             # OCR row click on the floating container: save + restart with the new engine
             self._set_ocr(self.state.ocr)
+        if "style" in changed and self.state.style in panel_core.STYLES:
+            # STYLE row click on the floating container: save (already applied live)
+            self._set_style(self.state.style)
 
     def _on_tank_wheel(self, event):
         """Scroll the tank list with the mouse wheel (works while the Text is disabled)."""
