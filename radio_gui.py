@@ -323,7 +323,7 @@ class RadioApp:
         tk.Label(row_style, text="SUBTITLE STYLE", bg=PANEL, fg=MUTED, font=(FONT, 9, "bold")).pack(side="left")
         self.style_buttons: dict[str, FlatButton] = {}
         # packed right-to-left: Auto | Line | Phrase (switches live, no restart)
-        for key, label in (("stream", "Phrase"), ("line", "Line"), ("auto", "Auto")):
+        for key, label in (("line", "Line"), ("stream", "Phrase")):
             b = FlatButton(row_style, label, lambda k=key: self._set_style(k), padx=10, pady=3)
             b.pack(side="right", padx=(4, 0))
             self.style_buttons[key] = b
@@ -410,7 +410,7 @@ class RadioApp:
         for key, b in self.ocr_buttons.items():
             on = key == ocr
             b.set_style(ACCENT if on else PANEL2, "#04150e" if on else TEXT)
-        style = str(self.settings.get("style", "auto"))
+        style = str(self.settings.get("style", "line"))
         for key, b in self.style_buttons.items():
             on = key == style
             b.set_style(ACCENT if on else PANEL2, "#04150e" if on else TEXT)
@@ -490,10 +490,10 @@ class RadioApp:
         self._restart_if_running()
 
     def _set_style(self, value: str) -> None:
-        """Switch the subtitle style live (auto | line | stream): no restart, READ unchanged."""
+        """Switch the subtitle style live (line | stream): no restart, READ unchanged."""
         if value not in panel_core.STYLES:
             return
-        if str(self.settings.get("style", "auto")) == value:
+        if str(self.settings.get("style", "line")) == value:
             return
         self.settings["style"] = value
         self._save()

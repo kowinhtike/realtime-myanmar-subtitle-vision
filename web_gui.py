@@ -252,13 +252,13 @@ class WebPanel:
     def set_style(self, style: str) -> None:
         """Switch the subtitle style of the running watcher live (no restart, READ unchanged).
 
-        Sends "style auto|line|stream" over stdin; the watcher calls TextTank.set_style() and
+        Sends "style line|stream" over stdin; the watcher calls TextTank.set_style() and
         echoes "[style] subtitle style ...". Raises ValueError for an unknown style and
         RuntimeError when the watcher is not running (the saved setting still applies on start).
         """
         style = str(style or "").strip().lower()
         if style not in panel_core.STYLES:
-            raise ValueError("style must be 'auto', 'line' or 'stream'")
+            raise ValueError("style must be 'line' or 'stream'")
         with self._life:
             with self._lock:
                 proc = self.proc
@@ -325,7 +325,7 @@ class WebPanel:
                     ocr_mode = self.state.ocr if "ocr" in changed else None
                     style_mode = None
                     if "style" in changed and self.state.style is not None:
-                        if str(self.settings.get("style", "auto")) != self.state.style:
+                        if str(self.settings.get("style", "line")) != self.state.style:
                             style_mode = self.state.style
                 if ocr_mode is not None:
                     # OCR row on the floating container: save + restart with the new engine
@@ -448,8 +448,8 @@ class WebPanel:
             if "style" in patch:
                 v = str(patch["style"]).strip().lower()
                 if v not in panel_core.STYLES:
-                    raise ValueError("style must be 'auto', 'line' or 'stream'")
-                if str(s.get("style", "auto")) != v:
+                    raise ValueError("style must be 'line' or 'stream'")
+                if str(s.get("style", "line")) != v:
                     s["style"] = v
                     changed = True
                     style_live = v
@@ -474,7 +474,7 @@ class WebPanel:
             return {
                 "running": self.proc is not None,
                 "read": bool(self._read_on),
-                "style": st.style or str(self.settings.get("style", "auto")),
+                "style": st.style or str(self.settings.get("style", "line")),
                 "status": st.status_text,
                 "tone": st.status_tone,
                 "heard": st.heard,

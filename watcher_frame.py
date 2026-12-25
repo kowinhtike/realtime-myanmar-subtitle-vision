@@ -8,7 +8,7 @@ frame. The 8 handles resize it.
 
     drag inside the rectangle     move the frame (across any monitors)
     drag a handle                 resize it
-    click the floating STYLE row  switch the subtitle style: Auto / Line / Phrase (live, no restart)
+    click the floating STYLE row  switch the subtitle style: Line / Phrase (live, no restart)
     click the floating OCR row    switch the OCR engine: မြန်မာ (BurVision) / English (Apple Vision)
     click the floating READ pill  switch reading on/off (green = reading, amber = paused)
     click RECT on that pill       show/hide the rectangle overlay (hidden = fully invisible, clicks pass through)
@@ -23,7 +23,7 @@ rectangle completely (opacity 0, the window ignores mouse events, so clicks go
 straight through to the video) and shows it again — capture keeps reading the
 same region either way. The Latest Subtitle row at the bottom of the pill clears old /
 misread text from the tank and speaker so the next subtitle starts fresh. The STYLE row at
-the very top switches the subtitle style (Auto | Line | Phrase) live: the watcher prints
+the very top switches the subtitle style (Line | Phrase) live: the watcher prints
 "[style] subtitle style ..." and the control panel saves radio.json — no restart. The OCR
 row below it switches the OCR engine between မြန်မာ (BurVision) and English (Apple Vision):
 the watcher prints "[ocr] engine ..." and the control panel saves the setting and restarts
@@ -86,11 +86,11 @@ BORDER_W = 2.0  # border line width
 FILL_ALPHA = 6.0 / 255.0
 
 # Floating READ toggle button (a small pill next to the frame): click = READ on/off, drag = move.
-# Top row: the subtitle style switch (Auto / Line / Phrase). Below it: the OCR engine switch
+# Top row: the subtitle style switch (Line / Phrase). Below it: the OCR engine switch
 # (မြန်မာ / English). Below READ: a RECT switch (show/hide the rectangle overlay) and a
 # "Latest Subtitle" row (clear old / misread text and start fresh).
 TOGGLE_W = 116  # window width (px)
-TOGGLE_STYLE_H = 24  # top row: subtitle style switch (Auto | Line | Phrase)
+TOGGLE_STYLE_H = 24  # top row: subtitle style switch (Line | Phrase)
 TOGGLE_OCR_H = 24  # second row: OCR engine switch (မြန်မာ | English)
 TOGGLE_ROW_H = 38  # READ row: LED + READ + switch
 TOGGLE_RECT_H = 24  # RECT row: RECT icon + label + small switch
@@ -108,7 +108,7 @@ RESET_RGB = (1.0, 0.45, 0.50)  # soft red = Latest Subtitle (clears old text)
 OCR_ACTIVE_RGB = (0.0, 0.90, 0.60)  # green = active OCR engine segment
 OCR_TEXT_RGB = (0.016, 0.082, 0.055)  # dark text on the active segment (#04150e)
 OCR_LABELS = (("burmese", "မြန်မာ"), ("english", "English"))  # left | right segment
-STYLE_LABELS = (("auto", "Auto"), ("line", "Line"), ("stream", "Phrase"))  # left | middle | right
+STYLE_LABELS = (("line", "Line"), ("stream", "Phrase"))  # left | right
 STYLE_ACTIVE_RGB = OCR_ACTIVE_RGB  # green = active subtitle style segment
 STYLE_TEXT_RGB = OCR_TEXT_RGB
 
@@ -418,11 +418,11 @@ class WatchFrameView(NSView):
 
 
 class ReadToggleView(NSView):
-    """The floating container, five rows from top to bottom: subtitle style switch (Auto | Line |
+    """The floating container, five rows from top to bottom: subtitle style switch (Line |
     Phrase), OCR engine switch (မြန်မာ | English), READ on/off, RECT show/hide, and "Latest
     Subtitle" (clear old / misread text and start fresh).
 
-    Click the style row to switch the subtitle style live (auto / line / stream);
+    Click the style row to switch the subtitle style live (line / stream);
     click the OCR row to switch the OCR engine between မြန်မာ (BurVision) and English (Apple Vision);
     click the READ row to switch reading on/off (green = reading, amber = paused);
     click the RECT row to show/hide the rectangle overlay (green = shown, grey = hidden);
@@ -438,20 +438,20 @@ class ReadToggleView(NSView):
         self.on = False  # READ state (green when True)
         self.rect_on = True  # rectangle overlay shown (green when True)
         self.ocr = "burmese"  # active OCR engine: "burmese" | "english"
-        self.style = "auto"  # active subtitle style: "auto" | "line" | "stream"
+        self.style = "line"  # active subtitle style: "line" | "stream"
         self.read_state = None  # callable() -> bool, polled by sync()
         self.style_state = None  # callable() -> str, polled by sync()
         self.on_toggle = None  # callback() on a click on the READ row
         self.on_rect_toggle = None  # callback() on a click on the RECT row
         self.on_reset = None  # callback() on a click on the "Latest Subtitle" row
         self.on_ocr = None  # callback(mode) on a click on the OCR row ("burmese" | "english")
-        self.on_style = None  # callback(style) on a click on the STYLE row ("auto" | "line" | "stream")
+        self.on_style = None  # callback(style) on a click on the STYLE row ("line" | "stream")
         self.on_change = None  # callback() after the container was dragged to a new place
         self.on_escape = None  # callback() on Esc
         self.mode = None  # "press" while the mouse is down on the button
         self._row = "read"  # row where the press started: "style" | "ocr" | "read" | "rect" | "reset"
         self._ocr_pick = "burmese"  # segment clicked on the OCR row
-        self._style_pick = "auto"  # segment clicked on the STYLE row
+        self._style_pick = "line"  # segment clicked on the STYLE row
         self.grab = (0.0, 0.0)  # last mouse position in screen coords (Cocoa)
         self._press = (0.0, 0.0)  # where the press started
         self._dirty = False  # the button was dragged during this press
@@ -478,8 +478,8 @@ class ReadToggleView(NSView):
 
     def set_style(self, style):
         style = str(style or "").strip().lower()
-        if style not in ("auto", "line", "stream"):
-            style = "auto"
+        if style not in ("line", "stream"):
+            style = "line"
         if style != self.style:
             self.style = style
             self.setNeedsDisplay_(True)
@@ -521,9 +521,9 @@ class ReadToggleView(NSView):
             self._ocr_pick = "burmese" if float(point.x) < float(TOGGLE_W) / 2.0 else "english"
         else:
             self._row = "style"
-            # thirds: Auto | Line | Phrase
-            third = float(TOGGLE_W) / 3.0
-            idx = int(float(point.x) / third)
+            # halves: Line | Phrase
+            segment = float(TOGGLE_W) / float(len(STYLE_LABELS))
+            idx = int(float(point.x) / segment)
             idx = min(max(idx, 0), len(STYLE_LABELS) - 1)
             self._style_pick = STYLE_LABELS[idx][0]
         screen = self.window().convertPointToScreen_(event.locationInWindow())
@@ -779,11 +779,11 @@ class ReadToggleView(NSView):
             except Exception:
                 pass
 
-        # ---- STYLE row (top): segmented switch "Auto" | "Line" | "Phrase" ----
-        style = str(self.style) if str(self.style) in ("auto", "line", "stream") else "auto"
+        # ---- STYLE row (top): segmented switch "Line" | "Phrase" ----
+        style = str(self.style) if str(self.style) in ("line", "stream") else "line"
         st_x, st_w, st_h = 10.0, w - 20.0, 18.0
         st_y = style_bottom + (TOGGLE_STYLE_H - st_h) / 2.0
-        third = st_w / 3.0
+        segment = st_w / float(len(STYLE_LABELS))
         NSColor.colorWithCalibratedWhite_alpha_(0.18, 0.9).set()
         NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
             NSMakeRect(st_x, st_y, st_w, st_h), st_h / 2.0, st_h / 2.0
@@ -792,7 +792,7 @@ class ReadToggleView(NSView):
         srr, srg, srb = STYLE_ACTIVE_RGB
         NSColor.colorWithCalibratedRed_green_blue_alpha_(srr, srg, srb, 0.88).set()
         NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
-            NSMakeRect(st_x + third * active_idx + 1.5, st_y + 1.5, third - 3.0, st_h - 3.0),
+            NSMakeRect(st_x + segment * active_idx + 1.5, st_y + 1.5, segment - 3.0, st_h - 3.0),
             (st_h - 3.0) / 2.0, (st_h - 3.0) / 2.0
         ).fill()
         for i, (key, text) in enumerate(STYLE_LABELS):
@@ -809,7 +809,7 @@ class ReadToggleView(NSView):
                 label5 = NSString.stringWithString_(text)
                 size5 = label5.sizeWithAttributes_(attrs5)
                 label5.drawAtPoint_withAttributes_(
-                    NSMakePoint(st_x + third * i + (third - float(size5.width)) / 2.0,
+                    NSMakePoint(st_x + segment * i + (segment - float(size5.width)) / 2.0,
                                 style_bottom + (TOGGLE_STYLE_H - float(size5.height)) / 2.0),
                     attrs5,
                 )
@@ -848,9 +848,9 @@ class WatcherFrame:
         # OCR engine switch row: current mode ("burmese" | "english") + change callback
         self._ocr = "english" if str(ocr) == "english" else "burmese"
         self._on_ocr_cb = on_ocr
-        # subtitle style row (top): current style ("auto" | "line" | "stream"), change callback,
+        # subtitle style row (top): current style ("line" | "stream"), change callback,
         # getter polled by the view (a panel / stdin change keeps the pill in sync)
-        self._style = str(style) if str(style) in ("auto", "line", "stream") else "auto"
+        self._style = str(style) if str(style) in ("line", "stream") else "line"
         self._on_style_cb = on_style
         self._style_state = style_state
         self._toggle_window = None
@@ -1087,13 +1087,13 @@ class WatcherFrame:
                 pass
 
     def _on_style_click(self, style):
-        """STYLE row click: switch the subtitle style live (auto / line / stream).
+        """STYLE row click: switch the subtitle style live (line / stream).
 
         No restart: the callback calls TextTank.set_style() (queue + repeat memory kept, READ
         unchanged). Prints "[style] subtitle style ..." so the control panel saves radio.json.
         """
         style = str(style or "").strip().lower()
-        if style not in ("auto", "line", "stream"):
+        if style not in ("line", "stream"):
             return
         if style == self._style:
             return

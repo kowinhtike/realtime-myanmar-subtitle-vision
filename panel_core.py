@@ -22,8 +22,8 @@ import paths
 ROOT = paths.code_root()
 WATCH = ROOT / "watch.py"
 
-DEFAULTS = {"speed": 1.4, "fps": 3, "idle": True, "ocr": "burmese", "translate": True, "style": "auto"}
-STYLES = ("auto", "line", "stream")  # subtitle styles: completion policies of the text tank
+DEFAULTS = {"speed": 1.4, "fps": 3, "idle": True, "ocr": "burmese", "translate": True, "style": "line"}
+STYLES = ("line", "stream")  # subtitle styles: completion policies of the text tank
 
 # START press: the watcher shows the frame at once but starts PAUSED (--start-paused); OCR only
 # begins when the user switches the READ toggle on (stdin "read on" -> watcher), so there is no
@@ -54,7 +54,7 @@ def load_settings(settings_path: Path | str) -> dict:
     # always translated to Burmese right before TTS. A stale "translate": false in radio.json is ignored.
     data["translate"] = True
     if data.get("style") not in STYLES:
-        data["style"] = "auto"  # unknown / stale subtitle style -> default heuristics
+        data["style"] = "line"  # unknown / stale subtitle style (incl. the old "auto") -> Line
     return data
 
 
@@ -80,17 +80,15 @@ def build_args(settings: dict, python: str | None = None, watch: Path | str | No
     """
     s = settings
     interval = 1.0 / float(s["fps"])
-    tail_frames = max(10, int(round(6.0 / interval)))  # hold a punctuation-less line ~6 s
     english = str(s.get("ocr", "burmese")) == "english"
-    style = str(s.get("style", "auto"))
+    style = str(s.get("style", "line"))
     if style not in STYLES:
-        style = "auto"
+        style = "line"
     args = [
         python or sys.executable, "-u", str(watch or WATCH),
         "--engine", "vision" if english else "burmese", "--speak", "--frame",
         "--interval", f"{interval:.3f}",
         "--speed", f"{float(s['speed']):.2f}",
-        "--tail-frames", str(tail_frames),
         "--style", style,
     ]
     if english:

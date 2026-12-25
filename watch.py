@@ -444,7 +444,7 @@ class ResetControl:
 
 
 class StyleControl:
-    """Subtitle style (completion policy): "auto" | "line" | "stream" — switched live.
+    """Subtitle style (completion policy): "line" | "stream" — switched live.
 
     Shared by the panel over stdin ("style line"), the floating STYLE row and the startup
     --style flag. Switching calls TextTank.set_style(): the queue and the repeat memory are
@@ -452,12 +452,12 @@ class StyleControl:
     needed. The watcher prints "[style] subtitle style <x>" once per real change.
     """
 
-    def __init__(self, initial: str = "auto"):
+    def __init__(self, initial: str = "line"):
         from text_tank import STYLES
 
         self._lock = threading.Lock()
         self._tank = None
-        self._style = initial if initial in STYLES else "auto"
+        self._style = initial if initial in STYLES else "line"
 
     def attach(self, tank) -> None:
         with self._lock:
@@ -516,7 +516,7 @@ def _stdin_control(read_gate: threading.Event, stop_event: threading.Event,
     """Control the watcher from the panel over stdin: "read on" / "read off" / "reset" / "style X".
 
     "reset" is the "Latest Subtitle" button: drop old / misread text and start fresh.
-    "style auto|line|stream" switches the subtitle style live (no restart, READ unchanged).
+    "style line|stream" switches the subtitle style live (no restart, READ unchanged).
     The watcher never reads stdin for anything else, so a line-based protocol is safe. Runs in a
     daemon thread; on EOF (panel gone / stdin closed) it simply ends and the gate keeps its state.
     """
@@ -596,12 +596,12 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
         tank = None
         speaker = None
         if style_control is None:
-            style_control = StyleControl(getattr(args, "style", "auto"))
+            style_control = StyleControl(getattr(args, "style", "line"))
         if args.speak:
             import tts_nara
             from text_tank import TextTank
 
-            tank = TextTank(stable_frames=args.stable, duplicate=args.similar, tail_frames=args.tail_frames,
+            tank = TextTank(stable_frames=args.stable, duplicate=args.similar,
                             style=style_control.current(), frame_interval=args.interval)
             speaker = Speaker(
                 tts_nara.NaraTTS(threads=args.tts_threads),
@@ -775,13 +775,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="frames a subtitle must stay unchanged before it is queued (default 2)")
     parser.add_argument("--similar", type=float, default=0.85,
                         help="treat a queued line as a repeat if similarity is at least this (default 0.85)")
-    parser.add_argument("--tail-frames", type=int, default=10,
-                        help="frames a still-typing line must stay unchanged before it is read (default 10)")
-    parser.add_argument("--style", choices=("auto", "line", "stream"), default="auto",
-                        help="subtitle style: auto = mixed heuristics (default), line = full-line subtitles "
-                             "(movie / SRT / Telegram / creator captions, whole frame = one subtitle), "
-                             "stream = word-by-word YouTube captions (each word read as soon as its space "
-                             "appears); can be switched live with stdin 'style X' or the floating STYLE row")
+    parser.add_argument("--style", choices=("line", "stream"), default="line",
+                        help="subtitle style: line = full-line subtitles (default; movie / SRT / Telegram / "
+                             "creator captions, whole frame = one subtitle), stream = Phrase mode (rolling "
+                             "YouTube captions collected into sentences and cut at punctuation); can be "
+                             "switched live with stdin 'style X' or the floating STYLE row")
     parser.add_argument("--start-delay", type=float, default=0.0,
                         help="legacy: seconds to wait after startup before the first OCR read (the frame is "
                              "shown at once; the control panels use --start-paused instead; default 0)")
@@ -885,7 +883,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             "drag inside the rectangle to move it, drag a handle to resize, "
             "click မြန်မာ/English on the floating pill to switch the OCR engine, "
-            "click Auto/Line/Word on it to switch the subtitle style, "
+            "click Line/Phrase on it to switch the subtitle style, "
             "click READ on it to read/pause, RECT on it to show/hide the rectangle, "
             "Latest Subtitle on it to clear old/misread text and start fresh "
             "(drag it to move), Esc or Ctrl+C to stop\n",

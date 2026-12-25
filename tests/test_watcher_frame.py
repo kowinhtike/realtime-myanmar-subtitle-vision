@@ -338,7 +338,7 @@ class ReadToggleTests(unittest.TestCase):
         v.on = False
         v.rect_on = True
         v.ocr = "burmese"
-        v.style = "auto"
+        v.style = "line"
         v.read_state = None
         v.style_state = None
         v.on_toggle = None
@@ -351,7 +351,7 @@ class ReadToggleTests(unittest.TestCase):
         v.mode = None
         v._row = "read"
         v._ocr_pick = "burmese"
-        v._style_pick = "auto"
+        v._style_pick = "line"
         v._dirty = False
         v.grab = (0.0, 0.0)
         v._press = (0.0, 0.0)
@@ -397,7 +397,7 @@ class ReadToggleTests(unittest.TestCase):
 
     def click_style(self, vx=19.0, vy=122.0):
         """Click on the STYLE row at the very top of the container (y 110..134).
-        thirds: x < 38.7 = Auto, < 77.3 = Line, else Phrase."""
+        halves: x < 58 = Line, else Phrase."""
         self.view.mouseDown_(self.event(NSEventTypeLeftMouseDown, vx, vy))
         self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
 
@@ -582,13 +582,13 @@ class ReadToggleTests(unittest.TestCase):
         self.assertEqual(self.toggles, [True])
 
     # ---- STYLE switch row (very top, above OCR) ------------------------------
-    def test_style_click_picks_thirds_auto_line_phrase(self):
-        self.click_style(vx=19.0, vy=122.0)  # left third = Auto
-        self.assertEqual(self.styles, ["auto"])
-        self.click_style(vx=58.0, vy=122.0)  # middle third = Line
-        self.assertEqual(self.styles, ["auto", "line"])
-        self.click_style(vx=96.0, vy=122.0)  # right third = Phrase (stream)
-        self.assertEqual(self.styles, ["auto", "line", "stream"])
+    def test_style_click_picks_halves_line_phrase(self):
+        self.click_style(vx=30.0, vy=122.0)  # left half = Line
+        self.assertEqual(self.styles, ["line"])
+        self.click_style(vx=86.0, vy=122.0)  # right half = Phrase (stream)
+        self.assertEqual(self.styles, ["line", "stream"])
+        self.click_style(vx=57.0, vy=122.0)  # just left of the middle = Line again
+        self.assertEqual(self.styles, ["line", "stream", "line"])
         self.assertEqual(self.ocrs, [])  # OCR not touched
         self.assertEqual(self.toggles, [])
         self.assertEqual(self.rect_toggles, [])
@@ -599,13 +599,11 @@ class ReadToggleTests(unittest.TestCase):
     def test_style_click_without_callback_sets_own_style(self):
         v = self.view
         v.on_style = None
-        self.assertEqual(v.style, "auto")
-        self.click_style(vx=96.0, vy=122.0)
-        self.assertEqual(v.style, "stream")
-        self.click_style(vx=58.0, vy=122.0)
         self.assertEqual(v.style, "line")
-        self.click_style(vx=19.0, vy=122.0)
-        self.assertEqual(v.style, "auto")
+        self.click_style(vx=86.0, vy=122.0)
+        self.assertEqual(v.style, "stream")
+        self.click_style(vx=30.0, vy=122.0)
+        self.assertEqual(v.style, "line")
         self.assertEqual(self.toggles, [])
 
     def test_style_row_drag_moves_without_switching(self):
@@ -619,21 +617,23 @@ class ReadToggleTests(unittest.TestCase):
 
     def test_set_style_accepts_only_known_styles(self):
         v = self.view
-        v.set_style("klingon")
-        self.assertEqual(v.style, "auto")
-        v.set_style("line")
-        self.assertEqual(v.style, "line")
         v.set_style("stream")
         self.assertEqual(v.style, "stream")
+        v.set_style("klingon")
+        self.assertEqual(v.style, "line")  # unknown -> default Line
+        v.set_style("stream")
+        self.assertEqual(v.style, "stream")
+        v.set_style("auto")  # removed style -> default Line
+        self.assertEqual(v.style, "line")
         v.set_style("")
-        self.assertEqual(v.style, "auto")
+        self.assertEqual(v.style, "line")
 
     def test_sync_follows_style_state(self):
         v = self.view
-        cur = ["auto"]
+        cur = ["line"]
         v.style_state = lambda: cur[0]
         v.sync()
-        self.assertEqual(v.style, "auto")
+        self.assertEqual(v.style, "line")
         cur[0] = "stream"  # changed from the panel / stdin: the poll timer calls sync()
         v.sync()
         self.assertEqual(v.style, "stream")
@@ -748,7 +748,7 @@ class ReadToggleTests(unittest.TestCase):
             v.on = False
             v.rect_on = True
             v.ocr = "burmese"
-            v.style = "auto"
+            v.style = "line"
             rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear(); rec["text_colors"].clear()
             v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
             off = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"]),
@@ -784,7 +784,7 @@ class ReadToggleTests(unittest.TestCase):
             wf.NSColor, wf.NSBezierPath, wf.NSFont, wf.NSString = orig
         self.assertIn(((1.0, 0.7, 0.33), 0.85), off["colors"])  # amber border = paused
         self.assertIn(((0.0, 0.9, 0.6), 0.85), on["colors"])  # green border = reading
-        labels = ["READ", "RECT", "Latest Subtitle", "မြန်မာ", "English", "Auto", "Line", "Phrase"]
+        labels = ["READ", "RECT", "Latest Subtitle", "မြန်မာ", "English", "Line", "Phrase"]
         self.assertEqual(off["texts"], labels)
         self.assertEqual(on["texts"], labels)
         off_ovals = [p for p in off["paths"] if p[0] == "oval"]
@@ -816,13 +816,12 @@ class ReadToggleTests(unittest.TestCase):
         self.assertIn(("English", ("w", 0.62)), off["text_colors"])
         self.assertIn(("English", (0.02, 0.08, 0.06)), ocr_en["text_colors"])
         self.assertIn(("မြန်မာ", ("w", 0.62)), ocr_en["text_colors"])
-        # STYLE row: three segments (96 / 3 = 32 wide, active 29), Auto active by default
-        self.assertIn(("rounded", 29.0, 15.0), off["paths"])
-        self.assertIn(("Auto", (0.02, 0.08, 0.06)), off["text_colors"])
-        self.assertIn(("Line", ("w", 0.62)), off["text_colors"])
+        # STYLE row: two segments (96 / 2 = 48 wide, active 45), Line active by default
+        self.assertIn(("rounded", 45.0, 15.0), off["paths"])
+        self.assertIn(("Line", (0.02, 0.08, 0.06)), off["text_colors"])
         self.assertIn(("Phrase", ("w", 0.62)), off["text_colors"])
         self.assertIn(("Phrase", (0.02, 0.08, 0.06)), style_stream["text_colors"])
-        self.assertIn(("Auto", ("w", 0.62)), style_stream["text_colors"])
+        self.assertIn(("Line", ("w", 0.62)), style_stream["text_colors"])
 
 
 class ToggleOriginTests(unittest.TestCase):
@@ -964,17 +963,17 @@ class ToggleOriginTests(unittest.TestCase):
         self.assertIn("[ocr] engine english", out.getvalue())
 
     # ---- STYLE switch row (very top, above OCR) -----------------------------
-    def test_style_defaults_to_auto_and_unknown_falls_back(self):
-        self.assertEqual(self.make()._style, "auto")
-        self.assertEqual(self.make(style="line")._style, "line")
+    def test_style_defaults_to_line_and_unknown_falls_back(self):
+        self.assertEqual(self.make()._style, "line")
         self.assertEqual(self.make(style="stream")._style, "stream")
-        self.assertEqual(self.make(style="klingon")._style, "auto")
+        self.assertEqual(self.make(style="klingon")._style, "line")
+        self.assertEqual(self.make(style="auto")._style, "line")  # removed style -> Line
 
     def test_style_click_switches_logs_and_reports(self):
         import contextlib
         import io
         switched = []
-        w = self.make(style="auto", on_style=switched.append)
+        w = self.make(style="line", on_style=switched.append)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             w._on_style_click("stream")
@@ -993,12 +992,14 @@ class ToggleOriginTests(unittest.TestCase):
         self.assertIn("[style] subtitle style line", out.getvalue())
         with contextlib.redirect_stdout(out):
             w._on_style_click("klingon")
+            w._on_style_click("auto")  # removed style is ignored too
         self.assertEqual(w._style, "line")
+        self.assertEqual(switched, ["stream", "line"])
 
     def test_style_click_without_callback_is_harmless(self):
         import contextlib
         import io
-        w = self.make(style="auto")
+        w = self.make(style="stream")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             w._on_style_click("line")  # must not raise

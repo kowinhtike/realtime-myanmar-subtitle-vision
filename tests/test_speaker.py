@@ -28,7 +28,7 @@ class FakeTTS:
 
 class SpeakerTests(unittest.TestCase):
     def make_speaker(self, translate=None, expect=1):
-        tank = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        tank = TextTank(stable_frames=2, duplicate=0.85)
         tts = FakeTTS()
         done = threading.Event()
         played = []
@@ -130,7 +130,7 @@ class SpeakerClearTests(unittest.TestCase):
     """"Latest Subtitle": clear() cuts off the playing line, drops waiting WAVs and old syntheses."""
 
     def test_clear_stops_current_playback_and_drops_waiting_wavs(self):
-        tank = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        tank = TextTank(stable_frames=2, duplicate=0.85)
         tts = FakeTTS()
         started = threading.Event()
         stopped = threading.Event()
@@ -166,7 +166,7 @@ class SpeakerClearTests(unittest.TestCase):
         self.assertEqual(tank.snapshot()["spoken"], [])
 
     def test_line_being_synthesized_when_cleared_is_dropped(self):
-        tank = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        tank = TextTank(stable_frames=2, duplicate=0.85)
         in_synth = threading.Event()
         release = threading.Event()
 
@@ -364,7 +364,7 @@ class SpeakerLedgerTests(unittest.TestCase):
 class ResetControlTests(unittest.TestCase):
     def test_reset_clears_tank_and_speaker_and_prints_reset_line(self):
         rc = ResetControl()
-        tank = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        tank = TextTank(stable_frames=2, duplicate=0.85)
         tank.feed("Old line.", trusted=True)
 
         class _Speaker:
@@ -387,7 +387,7 @@ class ResetControlTests(unittest.TestCase):
 
     def test_reset_wakes_run_loop_wait(self):
         rc = ResetControl()
-        tank = TextTank(stable_frames=2, duplicate=0.85, tail_frames=24)
+        tank = TextTank(stable_frames=2, duplicate=0.85)
         speaker = Speaker(FakeTTS(), tank)
         rc.attach(tank, speaker)
         t0 = time.monotonic()
@@ -459,28 +459,28 @@ class StdinControlTests(unittest.TestCase):
         self.assertEqual(rc.calls, 2)
 
     def test_style_command_switches_the_tank_live(self):
-        tank = TextTank(style="auto", duplicate=0.85, memory_ttl=60)
-        sc = StyleControl("auto")
+        tank = TextTank(style="line", duplicate=0.85, memory_ttl=60)
+        sc = StyleControl("line")
         sc.attach(tank)
         gate = threading.Event()
         gate.set()
         stop = threading.Event()
         old = sys.stdin
-        sys.stdin = io.StringIO("style line\nstyle stream\nstyle klingon\n")
+        sys.stdin = io.StringIO("style line\nstyle stream\nstyle line\nstyle klingon\n")
         out = io.StringIO()
         try:
             with contextlib.redirect_stdout(out):
                 _stdin_control(gate, stop, None, None, sc)
         finally:
             sys.stdin = old
-        self.assertEqual(tank.style(), "stream")  # last valid style wins
-        self.assertEqual(sc.current(), "stream")
+        self.assertEqual(tank.style(), "line")  # last valid style wins
+        self.assertEqual(sc.current(), "line")
         self.assertTrue(gate.is_set())  # READ untouched
         text = out.getvalue()
-        self.assertIn("[style] subtitle style line", text)
-        self.assertIn("[style] subtitle style stream", text)
         self.assertNotIn("klingon", text)
+        self.assertNotIn("style auto", text)
         self.assertEqual(text.count("[style] subtitle style stream"), 1)
+        self.assertEqual(text.count("[style] subtitle style line"), 1)  # the first "style line" is a no-op
 
     def test_set_read_is_shared_with_the_on_screen_button(self):
         # the floating READ button calls _set_read(not gate) directly; it must print the same
@@ -504,18 +504,20 @@ class StyleControlTests(unittest.TestCase):
     """Subtitle style control shared by --style, stdin "style X" and the floating STYLE row."""
 
     def test_defaults_and_unknown_values(self):
-        self.assertEqual(StyleControl().current(), "auto")
-        self.assertEqual(StyleControl("line").current(), "line")
-        self.assertEqual(StyleControl("klingon").current(), "auto")
+        self.assertEqual(StyleControl().current(), "line")
+        self.assertEqual(StyleControl("stream").current(), "stream")
+        self.assertEqual(StyleControl("klingon").current(), "line")
+        self.assertEqual(StyleControl("auto").current(), "line")  # removed style -> default Line
         sc = StyleControl()
         self.assertFalse(sc.set("klingon"))
-        self.assertEqual(sc.current(), "auto")
+        self.assertFalse(sc.set("auto"))
+        self.assertEqual(sc.current(), "line")
 
     def test_switches_attached_tank_and_announces_once(self):
-        tank = TextTank(style="auto", duplicate=0.85, memory_ttl=60)
+        tank = TextTank(style="line", duplicate=0.85, memory_ttl=60)
         line = "I never thought it would end like this."
         self.assertEqual(tank.feed(line, trusted=True), line)
-        sc = StyleControl("auto")
+        sc = StyleControl("line")
         sc.attach(tank)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -529,19 +531,19 @@ class StyleControlTests(unittest.TestCase):
         self.assertIsNone(tank.feed(line, trusted=True))  # repeat memory kept: not read twice
 
     def test_pending_style_before_the_tank_exists(self):
-        sc = StyleControl("auto")
+        sc = StyleControl("line")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertTrue(sc.set("line"))  # panel sent it before the models finished loading
-        self.assertEqual(sc.current(), "line")
+            self.assertTrue(sc.set("stream"))  # panel sent it before the models finished loading
+        self.assertEqual(sc.current(), "stream")
         tank = TextTank(style=sc.current())
         sc.attach(tank)
-        self.assertEqual(tank.style(), "line")
-        self.assertEqual(sc.current(), "line")
+        self.assertEqual(tank.style(), "stream")
+        self.assertEqual(sc.current(), "stream")
 
     def test_quiet_switch_does_not_print(self):
-        tank = TextTank(style="auto")
-        sc = StyleControl("auto")
+        tank = TextTank(style="stream")
+        sc = StyleControl("stream")
         sc.attach(tank)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

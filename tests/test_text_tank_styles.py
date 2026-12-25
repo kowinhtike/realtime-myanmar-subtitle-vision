@@ -12,34 +12,38 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import text_tank  # noqa: E402
-from text_tank import STYLES, TextTank, split_phrases, split_words  # noqa: E402
+from text_tank import STYLES, TextTank, split_phrases  # noqa: E402
 
 
 class StyleSwitchTests(unittest.TestCase):
-    def test_default_is_auto_and_unknown_falls_back(self):
-        self.assertEqual(TextTank().style(), "auto")
+    def test_default_is_line_and_unknown_falls_back(self):
+        self.assertEqual(TextTank().style(), "line")
         self.assertEqual(TextTank(style="line").style(), "line")
         self.assertEqual(TextTank(style="stream").style(), "stream")
-        self.assertEqual(TextTank(style="klingon").style(), "auto")
-        self.assertEqual(STYLES, ("auto", "line", "stream"))
+        self.assertEqual(TextTank(style="klingon").style(), "line")
+        self.assertEqual(TextTank(style="auto").style(), "line")  # the old default is gone -> Line
+        self.assertEqual(STYLES, ("line", "stream"))
 
     def test_set_style_validates_and_reports_change(self):
         t = TextTank()
-        self.assertTrue(t.set_style("line"))
         self.assertEqual(t.style(), "line")
         self.assertEqual(t.snapshot()["style"], "line")
         self.assertFalse(t.set_style("line"))  # unchanged
+        self.assertFalse(t.set_style("auto"))  # removed style -> ignored
         self.assertFalse(t.set_style("klingon"))  # unknown -> ignored
         self.assertFalse(t.set_style(""))
         self.assertEqual(t.style(), "line")
         self.assertTrue(t.set_style("stream"))
-        self.assertTrue(t.set_style("auto"))
+        self.assertEqual(t.style(), "stream")
+        self.assertEqual(t.snapshot()["style"], "stream")
+        self.assertTrue(t.set_style("line"))
+        self.assertEqual(t.style(), "line")
 
     def test_set_style_keeps_queue_and_repeat_memory(self):
         t = TextTank(duplicate=0.85, memory_ttl=60)
         line = "I never thought it would end like this."
-        self.assertEqual(t.feed(line), line)
-        self.assertTrue(t.set_style("line"))
+        self.assertEqual(t.feed(line), line)  # line style queued the whole sentence
+        self.assertTrue(t.set_style("stream"))
         self.assertEqual(t.queue_size(), 1)  # queued line kept
         self.assertIsNone(t.feed(line))  # already spoken -> not repeated in the new style
         self.assertIsNone(t.feed(line))
@@ -125,26 +129,6 @@ class LineStyleTests(unittest.TestCase):
         self.assertIsNone(t.feed("ငါ ဒီမှာ ရှိတယ်", [0.5]))
         self.assertIsNone(t.feed("", []))
         self.assertEqual(t.queue_size(), 0)
-
-    def test_auto_style_keeps_its_six_second_stall_for_unpunctuated_lines(self):
-        t = TextTank(style="auto", stable_frames=2, tail_frames=18)
-        line = "ဒီညမှာ မိုးရွာမယ်လို့ သတင်းရတယ်"
-        self.assertIsNone(t.feed(line, [0.95]))
-        self.assertIsNone(t.feed(line, [0.95]))  # auto: still held on screen
-        self.assertEqual(t.snapshot()["pending"], line)
-
-
-class SplitWordsTests(unittest.TestCase):
-    def test_splits_on_spaces_and_keeps_punctuation_with_its_word(self):
-        self.assertEqual(split_words("Ugh, not again."), ["Ugh,", "not", "again."])
-        self.assertEqual(split_words("ငါ ဒီမှာ ရှိတယ်။"), ["ငါ", "ဒီမှာ", "ရှိတယ်။"])
-
-    def test_punctuation_only_tokens_stick_to_a_neighbour(self):
-        self.assertEqual(split_words("… hello world"), ["… hello", "world"])
-        self.assertEqual(split_words("well - ok"), ["well -", "ok"])
-        self.assertEqual(split_words("hello …"), ["hello …"])
-        self.assertEqual(split_words("   "), [])
-
 
 class PhraseSplitTests(unittest.TestCase):
     """Sentence boundaries of Phrase mode (English . ! ? … and Burmese ။ ၊)."""
@@ -330,7 +314,7 @@ class StreamStyleTests(unittest.TestCase):
     def test_switching_to_stream_mid_sentence_does_not_repeat(self):
         t = TextTank(duplicate=0.85, memory_ttl=60)
         line = "I never thought it would end like this."
-        self.assertEqual(t.feed(line), line)  # auto style spoke the whole sentence
+        self.assertEqual(t.feed(line), line)  # line style spoke the whole sentence
         self.assertTrue(t.set_style("stream"))
         self.assertIsNone(t.feed(line))  # same caption on screen -> not spoken again
         self.assertEqual(t.queue_size(), 1)

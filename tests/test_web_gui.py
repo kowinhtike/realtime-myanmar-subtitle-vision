@@ -84,7 +84,8 @@ class PanelControllerTests(_PanelCase):
         self.assertIn("--translate", args)
         self.assertEqual(args[args.index("--speed") + 1], "1.30")
         self.assertEqual(args[args.index("--interval") + 1], "0.250")
-        self.assertEqual(args[args.index("--tail-frames") + 1], "24")
+        self.assertNotIn("--tail-frames", args)  # removed with Auto mode
+        self.assertEqual(args[args.index("--style") + 1], "line")  # default subtitle style
         # START press: the watcher starts paused; READ toggle switches reading on (no countdown)
         self.assertIn("--start-paused", args)
         self.assertNotIn("--start-delay", args)
@@ -279,10 +280,10 @@ class PanelControllerTests(_PanelCase):
         self.assertIs(self.panel.proc, first)
         self.panel.stop()
 
-    # ---- subtitle style (auto | line | stream): live switch, no restart ----------
+    # ---- subtitle style (line | stream): live switch, no restart ------------------
     def test_style_setting_saved_and_passed_to_watcher(self):
         args = self.panel.build_args()
-        self.assertEqual(args[args.index("--style") + 1], "auto")  # default when radio.json has none
+        self.assertEqual(args[args.index("--style") + 1], "line")  # default when radio.json has none
         self.panel.update_settings({"style": "stream"})  # not running -> just saves
         self.assertEqual(self.panel.settings["style"], "stream")
         saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
@@ -290,6 +291,8 @@ class PanelControllerTests(_PanelCase):
         self.assertEqual(self.panel.build_args()[self.panel.build_args().index("--style") + 1], "stream")
         with self.assertRaises(ValueError):
             self.panel.update_settings({"style": "klingon"})
+        with self.assertRaises(ValueError):
+            self.panel.update_settings({"style": "auto"})  # removed style is rejected
         self.assertEqual(self.panel.settings["style"], "stream")  # bad patch changed nothing
 
     def test_style_switch_is_live_without_restart(self):
@@ -306,24 +309,24 @@ class PanelControllerTests(_PanelCase):
         self.panel.set_read(True)
         self.assertTrue(wait_for(lambda: self.panel.snapshot()["read"]))
         first = self.panel.proc
-        self.panel.update_settings({"style": "line"})
+        self.panel.update_settings({"style": "stream"})  # default is Line -> switch to Phrase
         # no restart: same watcher process, same start count, READ stays on
         self.assertIs(self.panel.proc, first)
         self.assertEqual(len(seen), 1)
-        self.assertEqual(self.panel.settings["style"], "line")
+        self.assertEqual(self.panel.settings["style"], "stream")
         saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
-        self.assertEqual(saved["style"], "line")
+        self.assertEqual(saved["style"], "stream")
         self.assertTrue(self.panel.snapshot()["read"])
-        # the watcher echoed "[style] subtitle style line" and the state follows it
-        self.assertTrue(wait_for(lambda: self.panel.snapshot()["style"] == "line"))
-        self.assertTrue(wait_for(lambda: any("[style] subtitle style line" in l
+        # the watcher echoed "[style] subtitle style stream" and the state follows it
+        self.assertTrue(wait_for(lambda: self.panel.snapshot()["style"] == "stream"))
+        self.assertTrue(wait_for(lambda: any("[style] subtitle style stream" in l
                                              for l in self.panel.snapshot()["log"])))
         self.assertIs(self.panel.proc, first)
         self.panel.stop()
 
     def test_floating_style_row_saves_without_restart(self):
         # Simulates the STYLE row on the floating container: the watcher prints
-        # "[style] subtitle style line"; the panel saves radio.json and keeps the same process.
+        # "[style] subtitle style stream"; the panel saves radio.json and keeps the same process.
         style_watch = self.tmpdir / "fake_style_watch.py"
         style_watch.write_text(
             "import sys, threading, time\n"
@@ -333,7 +336,7 @@ class PanelControllerTests(_PanelCase):
             "        if cmd.startswith('style '):\n"
             "            print('  [style] subtitle style ' + cmd[6:], flush=True)\n"
             "print('watching: x=1 y=2 w=300 h=100  |  interval: 0.250s  |  engine: vision', flush=True)\n"
-            "print('  [style] subtitle style auto', flush=True)\n"
+            "print('  [style] subtitle style line', flush=True)\n"
             "threading.Thread(target=control, daemon=True).start()\n"
             "time.sleep(30)\n",
             encoding="utf-8",
@@ -347,18 +350,18 @@ class PanelControllerTests(_PanelCase):
         self.panel.build_args = fake_args
         self.panel.start()
         self.assertTrue(wait_for(lambda: self.panel.proc is not None))
-        self.assertTrue(wait_for(lambda: self.panel.snapshot()["style"] == "auto"))
+        self.assertTrue(wait_for(lambda: self.panel.snapshot()["style"] == "line"))
         first = self.panel.proc
-        first.stdin.write("style line\n")  # what the pill does when Line is clicked
+        first.stdin.write("style stream\n")  # what the pill does when Phrase is clicked
         first.stdin.flush()
-        self.assertTrue(wait_for(lambda: self.panel.settings["style"] == "line"))
+        self.assertTrue(wait_for(lambda: self.panel.settings["style"] == "stream"))
         self.assertIs(self.panel.proc, first)  # live: never restarted
         self.assertEqual(len(seen), 1)
         saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
-        self.assertEqual(saved["style"], "line")
+        self.assertEqual(saved["style"], "stream")
         time.sleep(0.4)
         self.assertEqual(len(seen), 1)  # converges: no restart / no loop
-        self.assertEqual(self.panel.snapshot()["style"], "line")
+        self.assertEqual(self.panel.snapshot()["style"], "stream")
         self.panel.stop()
 
 
@@ -411,11 +414,13 @@ class HttpApiTests(_PanelCase):
         self.assertIn("Latest Subtitle", html)
         self.assertNotIn("Read as", html)  # READ AS is fixed to Burmese and hidden from the UI
         self.assertNotIn("trSeg", html)
-        # subtitle style control: Auto | Full line | Phrase, live switch
-        for marker in ("styleSeg", "Subtitle style", "STYLE_NOTES", '["auto", "Auto"]',
-                       '["line", "Full line"]', '["stream", "Phrase"]'):
+        # subtitle style control: Line | Phrase, live switch (Auto mode removed)
+        for marker in ("styleSeg", "Subtitle style", "STYLE_NOTES", '["line", "Line"]',
+                       '["stream", "Phrase"]'):
             self.assertIn(marker, html)
         self.assertIn('key: "style"', html)
+        self.assertNotIn('["auto", "Auto"]', html)
+        self.assertNotIn("Full line", html)
         # OCR rate options include the slow 1 fps choice for word-by-word captions
         self.assertIn('[1, "1 fps"]', html)
         self.assertIn("Phrase mode for rolling captions", html)
@@ -697,7 +702,8 @@ class PanelStateResetTests(unittest.TestCase):
         self.assertEqual(st.status_text, "OFF AIR")
         st.reset_for_start()
         self.assertIsNone(st.style)
-        st.feed("  [style] subtitle style auto")
+        self.assertEqual(st.feed("  [style] subtitle style auto"), set())  # removed style ignored
+        self.assertIsNone(st.style)
         st.reset_for_stop()
         self.assertIsNone(st.style)
 
