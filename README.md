@@ -17,6 +17,10 @@ OCR ဖတ် → Text Tank ထဲ သိမ်း → (English စာတန်�
 ဖတ်ပေးတဲ့ realtime system ပါ။ Control panel ကို **web browser** (http://127.0.0.1:8765/) ဒါမှမဟုတ်
 **Tk panel** ("Subtitle Radio") ကနေ ထိန်းချုပ်နိုင်ပြီး အားလုံး သင့် Mac ပေါ်မှာပဲ run တယ် — account မလို၊ cloud မတင်။
 
+![RMSV project preview — ဗီဒီယို subtitle ကို rectangle နဲ့ ဖမ်းပြီး မြန်မာအသံနဲ့ ဖတ်နေစဉ် — ညာဘက်အောက်မှာ floating pill](docs/shot-preview.jpg)
+
+*Project preview — rectangle က subtitle ကို ဖမ်းပြီး RMSV က မြန်မာအသံနဲ့ ဖတ်နေစဉ် (ညာဘက်အောက်က pill: Line/Phrase · မြန်မာ/English · READ · RECT · Latest Subtitle)။ App UI ပုံကို အောက်က [Web panel](#2-web-panel-http1270018765) မှာ ကြည့်ပါ။*
+
 | ① YouTube · English subtitle | ② Telegram · Korea ဇာတ်လမ်း · မြန်မာ subtitle |
 |---|---|
 | ![RMSV ကို တကယ်သုံးနေစဉ် — YouTube video ရဲ့ English subtitle ကို English OCR နဲ့ ဖတ်ပြီး မြန်မာလို ဖတ်နေစဉ်](docs/shot-real.jpg) | ![RMSV ကို တကယ်သုံးနေစဉ် — Telegram က Korea ဇာတ်လမ်းရဲ့ မြန်မာ subtitle ကို မြန်မာ OCR (BurVision) နဲ့ ဖတ်နေစဉ်](docs/shot-real-my.jpg) |
@@ -217,6 +221,10 @@ python3.13 -m venv .venv
   OCR ဖတ်သွားမယ်။
 
 ### 2. Web panel (http://127.0.0.1:8765/)
+
+![RMSV App UI — web panel: Now reading, Controls, Text Tank, Watcher log, ထိပ်မှာ About · Guide · ကော်ဖီတိုက်ရန် · Stop listening](docs/shot-panel.jpg)
+
+*App UI — control panel (Now reading · Controls · Text Tank · Watcher log)၊ ထိပ်ဘားမှာ About · Guide · အဝါရောင် ကော်ဖီတိုက်ရန် · Start/Stop listening။*
 
 | အပိုင်း | ဘာလုပ်လဲ |
 |---|---|
@@ -509,7 +517,7 @@ vendor/
 | `scripts/collect_licenses.py` | Regenerates `LICENSES/python-packages/` from the installed venv (licence files + `THIRD-PARTY.md`) |
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
-| `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
+| `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-preview.jpg` project preview, `shot-panel.jpg` App UI, `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
 | `tests/` | 339 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent/setup သုံးတယ်) |
 | `requirements.txt` | Python dependencies (macOS Apple Silicon ပေါ် Python 3.13) |
 | `LICENSE` | MIT license — project code အတွက်ပဲ (model တွေက သီးခြား license) |

@@ -43,7 +43,10 @@ class LandingPageTests(unittest.TestCase):
         self.assertIn("shot-real.jpg", self.html)
         self.assertIn("REAL USAGE", self.html)
         self.assertIn("တကယ်သုံးနေစဉ်", self.html)
-        self.assertIn("shot-real.jpg", self.html.split("</head>")[0])  # og:image / twitter:image
+        # social preview (og:image / twitter:image) + hero use the project preview picture
+        self.assertIn("shot-preview.jpg", self.html.split("</head>")[0])
+        self.assertIn('src="shot-preview.jpg"', self.html)
+        self.assertIn("shot-panel.jpg", self.html)  # App UI picture in the gallery
         # second real-usage shot: Korean drama in Telegram with မြန်မာ subtitles (မြန်မာ OCR)
         self.assertIn("shot-real-my.jpg", self.html)
         self.assertIn("Telegram", self.html)
@@ -69,7 +72,7 @@ class LandingPageTests(unittest.TestCase):
 
     def test_local_images_exist(self):
         refs = set(re.findall(r'(?:src|href)="([^"#:]+\.(?:png|jpg|jpeg|svg|webp))"', self.html))
-        for shot in ("icon.png", "shot-real.jpg", "shot-real-my.jpg", "shot-real-words.jpg",
+        for shot in ("icon.png", "shot-preview.jpg", "shot-real.jpg", "shot-real-my.jpg", "shot-real-words.jpg",
                      "shot-real-wwdc.jpg", "shot-panel.jpg", "shot-guide.jpg", "shot-about.jpg"):
             self.assertIn(shot, refs)
         for ref in refs:

@@ -17,6 +17,10 @@ English text **once** to Burmese right before TTS, and speaks every line with a 
 (Nara Mini v1, `shoon`). You control it from a **web panel** (`http://127.0.0.1:8765/`) or the **Tk panel**
 ("Subtitle Radio"). Everything runs locally on your Mac — no account, no cloud.
 
+![RMSV project preview — a video subtitle captured by the rectangle and read aloud in Burmese, with the floating pill at the bottom right](docs/shot-preview.jpg)
+
+*Project preview — RMSV reads the subtitle inside the rectangle aloud in Burmese (the pill at bottom right: Line/Phrase · မြန်မာ/English · READ · RECT · Latest Subtitle). See the App UI picture under [Web panel](#2-web-panel-http1270018765).*
+
 | ① YouTube · English subtitle | ② Telegram · Korean drama · မြန်မာ subtitle |
 |---|---|
 | ![RMSV in real use — a YouTube video with English subtitles read by English OCR and spoken in Burmese](docs/shot-real.jpg) | ![RMSV in real use — a Korean drama in Telegram with မြန်မာ subtitles read by မြန်မာ OCR (BurVision) and spoken in Burmese](docs/shot-real-my.jpg) |
@@ -216,6 +220,10 @@ python3.13 -m venv .venv
 - ⚠️ Keep the frame over the **subtitle area**, not over the web panel — otherwise OCR reads the panel's own text.
 
 ### 2. Web panel (`http://127.0.0.1:8765/`)
+
+![RMSV App UI — web panel: Now reading, Controls, Text Tank, Watcher log, and the top bar with About · Guide · ကော်ဖီတိုက်ရန် · Stop listening](docs/shot-panel.jpg)
+
+*App UI — the control panel (Now reading · Controls · Text Tank · Watcher log) with About · Guide · the gold ကော်ဖီတိုက်ရန် tip button · Start/Stop listening in the top bar.*
 
 | Section | What it does |
 |---|---|
@@ -510,7 +518,7 @@ vendor/
 | `scripts/collect_licenses.py` | Regenerates `LICENSES/python-packages/` from the installed venv (licence files + `THIRD-PARTY.md`) |
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
-| `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
+| `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-preview.jpg` project preview, `shot-panel.jpg` App UI, `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
 | `tests/` | 339 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
 | `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
 | `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
