@@ -2,7 +2,7 @@
 
 **Realtime screen subtitles read aloud in Burmese — on macOS**
 
-![Tests: 324 passed](https://img.shields.io/badge/tests-324%20passed-brightgreen.svg)
+![Tests: 328 passed](https://img.shields.io/badge/tests-328%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -80,7 +80,7 @@ Python, all models and the translator engine are bundled inside the app — no i
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | how to run the 324 tests |
+| [Tests](#-tests) | how to run the 328 tests |
 | [Troubleshooting](#-troubleshooting) | symptom → fix table |
 | [Privacy & security](#-privacy--security) | local-only, LAN caveat |
 | [Limitations & roadmap](#-limitations--roadmap) | what is not done yet |
@@ -108,6 +108,8 @@ Python, all models and the translator engine are bundled inside the app — no i
   whole sentence and reads it when it ends (English `. ! ? …`, Burmese `။ ၊`).
   Choose it from **Subtitle style** in the panel or **Line | Phrase** on the pill (stdin `style X`, `--style X`,
   log `[style] subtitle style …`).
+- **Pause = silence** — switching READ off silences immediately: queued / held text is dropped, the line playing is
+  cut off, and no old text is spoken while paused; READ on reads the subtitle on screen fresh.
 - **No repeated speech** — the Text Tank checks OCR stability / duplicates, so each subtitle line is spoken once.
   A line without closing punctuation is held until it was stable for 2 frames (or flushed when it vanishes).
   There is one tank with a per-style completion policy, not one tank per style.
@@ -187,7 +189,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (this also stops the watcher child).
 - Tk panel instead: `.venv/bin/python -u radio_gui.py --autostart` (do not autostart both at the same time —
   you would get two watchers).
-- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 324 tests OK.
+- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 328 tests OK.
 
 ---
 
@@ -300,8 +302,12 @@ removed; an old `"style": "auto"` in `radio.json` falls back to Line.)
     away — the READ state is kept (ON keeps reading, OFF stays paused). Same setting as OCR ENGINE in the web/Tk
     panels.
   - **click READ** → READ on/off (green = `ON AIR — listening`, log `[gate] reading on` · amber = `PAUSED — READ is
-    off`, log `[gate] reading paused`). The pill syncs automatically when READ is changed from the web popup,
-    `R` key, Tk or the API.
+    off`, log `[gate] reading paused`). **READ off means silence at once**: the speaker waits while READ is off and
+    the watcher drops everything unspoken — text held in the tank, lines queued for TTS, finished WAVs waiting to
+    play — and cuts off the line playing right now (same clear as Latest Subtitle, log `[reset] old text cleared
+    (queued N, speaking M)`); a frame still being OCR'd when READ is switched off is never queued. Turning READ on
+    again reads the subtitle currently on screen fresh (the repeat memory was cleared). The pill syncs
+    automatically when READ is changed from the web popup, `R` key, Tk or the API.
   - **click RECT** → show/hide the rectangle overlay (green = shown, grey = hidden; log `[rect] rectangle shown` /
     `[rect] rectangle hidden`). Hidden means fully invisible and **click-through** (`setIgnoresMouseEvents_`), so it
     never blocks clicks on the video while you move around; reading keeps working either way. The state is saved in
@@ -498,7 +504,7 @@ vendor/
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
 | `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
-| `tests/` | 324 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
+| `tests/` | 328 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
 | `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
 | `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | How to contribute · Contributor Covenant 2.1 · how to report a vulnerability privately |
@@ -644,7 +650,7 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 324 tests ... OK   (no models needed, ~5 s)
+# → Ran 328 tests ... OK   (no models needed, ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
@@ -654,7 +660,7 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 - `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`), `[gate]` lines → READ state, `[ocr]` line → `_set_ocr`, `[style]` line → `_set_style` (live stdin, no restart), `[my]` translated line, `[reset]` clears the transcript
 - `test_tts_english.py` — English number verbalization
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
-- `test_speaker.py` — tank keeps English, translate once per line, volatile output causes no repeats, fallback, disable after 3 failures, spoken style applied before TTS, `_stdin_control` gate (`read off`/`read on`/`reset`/`style X`, last command wins, EOF keeps state), `StyleControl` (live tank switch, pending before attach, quiet pill switch), `_set_read` shared with the on-screen button, `_grace_wait`, `Speaker.clear()` stops the playing line + drops waiting WAVs, a line being synthesized when cleared is never spoken, `ResetControl` pending-before-ready + wake, new lines still work after a clear
+- `test_speaker.py` — tank keeps English, translate once per line, volatile output causes no repeats, fallback, disable after 3 failures, spoken style applied before TTS, `_stdin_control` gate (`read off`/`read on`/`reset`/`style X`, last command wins, EOF keeps state), `StyleControl` (live tank switch, pending before attach, quiet pill switch), `_set_read` shared with the on-screen button, `_grace_wait`, `Speaker.clear()` stops the playing line + drops waiting WAVs, a line being synthesized when cleared is never spoken, `ResetControl` pending-before-ready + wake, new lines still work after a clear, READ gate (closed gate blocks synthesis, READ off silences queued + playing lines, `_set_read` on_pause fires only on the on→off change, stdin `read off` clears old text)
 - `test_spoken_style.py` — `သည်။` → random `ပါတယ်။` / `တယ်။`, `ပါသည်။` never doubled, multi-sentence lines, other endings untouched
 - `test_paths.py` — dev vs bundled resolution, env overrides (`RMSV_DATA_DIR`, `RMSV_RESOURCE_ROOT`, `RMSV_LOG_DIR`), `app_data_dir` for darwin/win/linux, `data_file`/`settings_path`/`region_path`/`toggle_path`, `ensure_data_dir`
 - `test_backends.py` — `platform_name`, `available()`, `BackendUnavailable`, macOS adapters (overlay/ocr/audio/permissions), `parent_gone`, Windows stubs, unknown platform

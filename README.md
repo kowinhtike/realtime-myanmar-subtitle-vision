@@ -2,7 +2,7 @@
 
 **မျက်နှာပြင်ပေါ်က စာတန်း (subtitle) တွေကို မြန်မာအသံနဲ့ အချိန်နဲ့တပြေးညီ ဖတ်ပေးတဲ့ macOS app**
 
-![Tests: 324 passed](https://img.shields.io/badge/tests-324%20passed-brightgreen.svg)
+![Tests: 328 passed](https://img.shields.io/badge/tests-328%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -80,7 +80,7 @@ Python, model များ၊ translator engine အားလုံး app ထဲ
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI Reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | 324 tests ဘယ်လိုမောင်းမလဲ |
+| [Tests](#-tests) | 328 tests ဘယ်လိုမောင်းမလဲ |
 | [Troubleshooting](#-troubleshooting) | ပြဿနာဖြစ်ရင် ဘာစစ်မလဲ |
 | [Privacy](#-privacy--security) | local-only, LAN သတိထားရမယ့်အချက် |
 | [ကန့်သတ်ချက်များ / Roadmap](#-ကန့်သတ်ချက်များနဲ့-roadmap) | လက်ရှိ မလုပ်ရသေးတာ |
@@ -109,6 +109,8 @@ Python, model များ၊ translator engine အားလုံး app ထဲ
   auto-captions (စကားစုတစ်ခုချင်းလာတာ၊ အောက်ကနေပြည့်ပြီး အပေါ်ကို scroll တက်တာ) — tank ထဲမှာ စာကြောင်းစုပြီး
   ပုဒ်ဖြတ်နဲ့ ဆုံးမှ တစ်ကြောင်းလုံးဖတ် (English `. ! ? …` · မြန်မာ `။ ၊`)။ Panel ရဲ့
   **Subtitle style** (သို့) pill ရဲ့ **Line | Phrase** ကနေ ရွေးတယ် (stdin `style X`, `--style X`, log `[style] subtitle style …`)။
+- **ရပ်လိုက်ရင် အသံ ချက်ချင်းရပ်** — READ ကို ပိတ်လိုက်တာနဲ့ မဖတ်ရသေးတဲ့ စာသားတွေ ရှင်းပြီး အခုဖတ်နေတဲ့
+  စာကြောင်းကို ဖြတ်တယ် — ရပ်ထားချိန်မှာ ဘာစကားသံမှ မထွက်ဘူး။ READ ပြန်ဖွင့်ရင် လက်ရှိ subtitle ကို အသစ်ဖတ်တယ်။
 - **ထပ်မဖတ်အောင် Text Tank** — OCR စာသားကို stability/dedupe စစ်ပြီး စာကြောင်းတစ်ကြောင်းကို တစ်ခါပဲ
   ဖတ်တယ်။ ပုဒ်ဖြတ်မပါတဲ့ စာကြောင်းကို ၂ frame တည်ငြိမ်မှ ဖတ်တယ် (မျက်နှာပြင်ကနေ ပျောက်သွားရင်လည်း flush လုပ်တယ်)။
   Style တစ်ခုတည်းသော tank တစ်ခုပဲ ရှိတယ် — style ကို ပြောင်းရင် completion policy ပဲ ပြောင်းတယ်။
@@ -186,7 +188,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (watcher child ပါ ပိတ်သွားတယ်)။
 - Tk panel သုံးချင်ရင်: `.venv/bin/python -u radio_gui.py --autostart` (web panel နဲ့ တစ်ချိန်တည်း autostart
   မလုပ်ပါနဲ့ — watcher နှစ်ခု ဖြစ်သွားမယ်)။
-- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 324 tests OK။
+- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 328 tests OK။
 
 ---
 
@@ -300,8 +302,12 @@ Status pill မှာ မြင်ရနိုင်တဲ့ စကားလု
     လုပ်တယ် — READ state ဆက်ထိန်းတယ် (ON ဆိုရင် ချက်ချင်း ဆက်ဖတ်၊ OFF ဆိုရင် ရပ်ထားတယ်)။ Web/Tk panel ရဲ့
     OCR ENGINE ရွေးချယ်မှုနဲ့ တူတူ setting ပဲ။
   - **READ ကို click** → READ on/off (စိမ်း = `ON AIR — listening`၊ log `[gate] reading on` · ရွှေဝါ =
-    `PAUSED — READ is off`၊ log `[gate] reading paused`)။ Web popup / `R` key / Tk / API ကနေ ပြောင်းလည်း pill က
-    အလိုလို sync ဖြစ်တယ်။
+    `PAUSED — READ is off`၊ log `[gate] reading paused`)။ **READ ပိတ်တာနဲ့ အသံ ချက်ချင်းရပ်တယ်** — ရပ်ထားချိန်မှာ
+    speaker က ဘာမှမဖတ်ဘဲ စောင့်နေပြီး watcher က မဖတ်ရသေးတာတွေအားလုံး (tank ထဲက စာသား၊ TTS အတွက် queue ထဲက
+    စာကြောင်းတွေ၊ ဖွင့်ဖို့ စောင့်နေတဲ့ WAV တွေ) ကို ရှင်းပြီး အခုဖတ်နေတဲ့ စာကြောင်းကိုပါ ဖြတ်တယ် (Latest Subtitle နဲ့
+    အတူတူ clear၊ log `[reset] old text cleared (queued N, speaking M)`)။ READ ပိတ်ချိန်မှာ OCR လုပ်နေဆဲ frame ကိုလည်း
+    tank ထဲ မထည့်တော့ဘူး။ READ ပြန်ဖွင့်ရင် screen ပေါ်မှာ ရှိနေတဲ့ subtitle ကို အသစ်အတိုင်း ပြန်ဖတ်တယ် (repeat
+    memory ကိုပါ ရှင်းထားလို့)။ Web popup / `R` key / Tk / API ကနေ ပြောင်းလည်း pill က အလိုလို sync ဖြစ်တယ်။
   - **RECT ကို click** → rectangle overlay show/hide (စိမ်း = ပြ၊ မီးခိုး = ပျောက်၊ log `[rect] rectangle shown` /
     `[rect] rectangle hidden`)။ ပိတ်ထားရင် လုံးဝ မမြင်ရဘဲ **click-through** ဖြစ်တယ် (`setIgnoresMouseEvents_`) —
     video ပေါ် click တွေ မစားတော့ဘူး၊ ဖတ်တာကတော့ ဆက်လုပ်နေတယ်။ State ကို `toggle.json` (`"rect"`) မှာ သိမ်းပြီး
@@ -497,7 +503,7 @@ vendor/
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
 | `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
-| `tests/` | 324 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent/setup သုံးတယ်) |
+| `tests/` | 328 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent/setup သုံးတယ်) |
 | `requirements.txt` | Python dependencies (macOS Apple Silicon ပေါ် Python 3.13) |
 | `LICENSE` | MIT license — project code အတွက်ပဲ (model တွေက သီးခြား license) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | ပါဝင်နည်း · Contributor Covenant 2.1 · security ပြဿနာကို လျှို့ဝှက်စွာ တင်ပြနည်း |
@@ -641,7 +647,7 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 324 tests ... OK   (model မလို၊ ~5 s)
+# → Ran 328 tests ... OK   (model မလို၊ ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
@@ -651,7 +657,7 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 - `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`, `--style`), `[gate]` lines → READ state, `[ocr]` line → `_set_ocr`, `[style]` line → `_set_style` (live stdin, no restart), `[my]` translated line, `[reset]` က transcript ရှင်း
 - `test_tts_english.py` — English number verbalization
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
-- `test_speaker.py` — tank keeps English, translate once per line, volatile output no repeats, fallback, 3-failure disable, spoken style applied before TTS, `_stdin_control` gate (`read off`/`read on`/`reset`/`style X`, last command wins, EOF keeps state), `StyleControl` (live tank switch, pending before attach, quiet pill switch), `_grace_wait`, `Speaker.clear()` က ဖတ်နေတဲ့အသံ ရပ် + စောင့်နေတဲ့ WAV ဖျက်, ရှင်းချိန် synthesize လုပ်နေတဲ့ စာကြောင်း ဘယ်တော့မှ မဖတ်, `ResetControl` ready မဖြစ်ခင် နှိပ်ထားရင် pending + wake, ရှင်းပြီးနောက် စာကြောင်းအသစ် ပုံမှန်အလုပ်
+- `test_speaker.py` — tank keeps English, translate once per line, volatile output no repeats, fallback, 3-failure disable, spoken style applied before TTS, `_stdin_control` gate (`read off`/`read on`/`reset`/`style X`, last command wins, EOF keeps state), `StyleControl` (live tank switch, pending before attach, quiet pill switch), `_grace_wait`, `Speaker.clear()` က ဖတ်နေတဲ့အသံ ရပ် + စောင့်နေတဲ့ WAV ဖျက်, ရှင်းချိန် synthesize လုပ်နေတဲ့ စာကြောင်း ဘယ်တော့မှ မဖတ်, `ResetControl` ready မဖြစ်ခင် နှိပ်ထားရင် pending + wake, ရှင်းပြီးနောက် စာကြောင်းအသစ် ပုံမှန်အလုပ်, READ gate (gate ပိတ်ထားရင် synthesis စောင့်, READ ပိတ်ရင် queue/playing အသံအားလုံးရပ်, `_set_read` on_pause က on→off ပြောင်းချိန်မှပဲ ခေါ်, stdin `read off` က စာဟောင်းရှင်း)
 - `test_spoken_style.py` — `သည်။` → random `ပါတယ်။` / `တယ်။`, `ပါသည်။` never doubled, multi-sentence lines, other endings untouched
 - `test_paths.py` — dev vs bundled resolution, env overrides (`RMSV_DATA_DIR`, `RMSV_RESOURCE_ROOT`, `RMSV_LOG_DIR`), `app_data_dir` for darwin/win/linux, `data_file`/`settings_path`/`region_path`/`toggle_path`, `ensure_data_dir`
 - `test_backends.py` — `platform_name`, `available()`, `BackendUnavailable`, macOS adapters (overlay/ocr/audio/permissions), `parent_gone`, Windows stubs, unknown platform

@@ -200,6 +200,59 @@ class SpeakerClearTests(unittest.TestCase):
         self.assertEqual(played, ["/tmp/realtime-vision-fake.wav"])
 
 
+class ReadGateSpeakerTests(unittest.TestCase):
+    """READ off = silence: the speaker waits while the gate is closed and never plays old tank text."""
+
+    def test_gate_closed_blocks_synthesis_until_read_is_on(self):
+        gate = threading.Event()  # cleared = READ off
+        tank = TextTank(stable_frames=2, duplicate=0.85)
+        tts = FakeTTS()
+        played = []
+        speaker = Speaker(tts, tank, speed=1.3, play_audio=lambda p: played.append(p), gate=gate)
+        speaker.start()
+        tank.feed("First line.", trusted=True)
+        time.sleep(0.3)
+        self.assertEqual(tts.spoken, [])  # READ off: not even synthesized
+        self.assertEqual(played, [])
+        gate.set()  # READ on -> the queued line is read now
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not played:
+            time.sleep(0.01)
+        self.assertEqual(tts.spoken, ["First line."])
+        self.assertEqual(len(played), 1)
+
+    def test_read_off_silences_queued_and_playing_lines(self):
+        gate = threading.Event()
+        gate.set()
+        tank = TextTank(stable_frames=2, duplicate=0.85)
+        tts = FakeTTS()
+        played = []
+        speaker = Speaker(tts, tank, speed=1.3, play_audio=lambda p: played.append(p), gate=gate)
+        speaker.start()
+        tank.feed("First line.", trusted=True)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not played:
+            time.sleep(0.01)
+        self.assertEqual(tts.spoken, ["First line."])
+        # READ off (what _set_read does): close the gate, then clear like Latest Subtitle
+        gate.clear()
+        speaker.clear()
+        # even a line that slips into the tank while READ is off is dropped, never spoken
+        tank.feed("Second line.", trusted=True)
+        tank.feed("Third line.", trusted=True)
+        time.sleep(0.3)
+        self.assertEqual(played, ["/tmp/realtime-vision-fake.wav"])  # only the first line
+        self.assertEqual(tts.spoken, ["First line."])
+        # READ on again: the next subtitle is read normally
+        gate.set()
+        tank.feed("Fourth line.", trusted=True)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and len(played) < 2:
+            time.sleep(0.01)
+        self.assertEqual(tts.spoken, ["First line.", "Fourth line."])
+        self.assertEqual(len(played), 2)
+
+
 class UsedTextLedgerTests(unittest.TestCase):
     """Used-text tank: the secondary pre-TTS check that stops repeated / overlapped words."""
 
@@ -457,6 +510,44 @@ class StdinControlTests(unittest.TestCase):
         finally:
             sys.stdin = old
         self.assertEqual(rc.calls, 2)
+
+    def test_read_off_clears_old_text_and_silences(self):
+        class _RC:
+            def __init__(self):
+                self.calls = 0
+
+            def reset(self):
+                self.calls += 1
+
+        rc = _RC()
+        gate = threading.Event()
+        gate.set()
+        stop = threading.Event()
+        old = sys.stdin
+        sys.stdin = io.StringIO("read off\nread on\n")
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                _stdin_control(gate, stop, None, rc)
+        finally:
+            sys.stdin = old
+        self.assertTrue(gate.is_set())  # last command wins
+        self.assertEqual(rc.calls, 1)  # READ off silenced the speaker once; READ on does not
+        self.assertIn("reading paused", out.getvalue())
+        self.assertIn("reading on", out.getvalue())
+
+    def test_set_read_off_calls_on_pause_only_when_turning_off(self):
+        gate = threading.Event()
+        calls = []
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            _set_read(gate, True, None, on_pause=lambda: calls.append("off"))
+            _set_read(gate, False, None, on_pause=lambda: calls.append("off"))
+            _set_read(gate, False, None, on_pause=lambda: calls.append("off"))  # already off: no-op
+            _set_read(gate, True, None, on_pause=lambda: calls.append("off"))
+        self.assertEqual(calls, ["off"])  # only the on -> off change silences
+        self.assertEqual(out.getvalue().count("reading paused"), 1)
+        self.assertEqual(out.getvalue().count("reading on"), 2)
 
     def test_style_command_switches_the_tank_live(self):
         tank = TextTank(style="line", duplicate=0.85, memory_ttl=60)

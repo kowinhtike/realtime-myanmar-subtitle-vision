@@ -241,13 +241,19 @@ class Speaker:
     synthesis and playback all overlap. clear() (the "Latest Subtitle" button) drops
     everything old: queued WAVs, the line playing now, and lines still being translated
     or synthesized (the tank epoch is bumped so they are thrown away, not spoken).
+
+    `gate` is the READ gate (threading.Event, set = reading on). While it is closed the
+    synth thread waits and never starts a new line, so READ off means silence even if
+    something was left in the tank; READ off also calls clear() (see _set_read) to cut
+    off the line playing right now.
     """
 
     def __init__(self, tts, tank, speed: float = 1.0, play_audio=None, translate=None,
-                 ledger_size: int = 10, ledger_ttl: float = 8.0):
+                 ledger_size: int = 10, ledger_ttl: float = 8.0, gate=None):
         self.tts = tts
         self.tank = tank
         self.speed = speed
+        self._gate = gate  # READ gate: while cleared the speaker stays silent (None = always on)
         self._play_audio = play_audio
         self._translate = translate  # callable(text) -> text for TTS; None = speak the tank text as is
         self._translate_fails = 0
@@ -322,6 +328,10 @@ class Speaker:
 
     def _synth_loop(self) -> None:
         while True:
+            if self._gate is not None:
+                # READ is off: stay silent, do not even take a line out of the tank
+                while not self._gate.wait(0.05):
+                    pass
             text = self.tank.take()
             gen = self.tank.taken_epoch  # epoch of the line that was popped (set under the tank lock)
             skipped = False
@@ -330,6 +340,8 @@ class Speaker:
             with self._lock:
                 if gen != self.tank.epoch():
                     continue  # cleared while this line was waiting: drop the old text
+                if self._gate is not None and not self._gate.is_set():
+                    continue  # READ was switched off: never speak text read before the pause
                 action, say = self.ledger.check(text)  # used-text tank: secondary pre-TTS check
                 if action == "skip":
                     skipped = True
@@ -488,10 +500,14 @@ class StyleControl:
         return changed
 
 
-def _set_read(read_gate: threading.Event, on: bool, lock: threading.Lock | None = None) -> None:
+def _set_read(read_gate: threading.Event, on: bool, lock: threading.Lock | None = None,
+              on_pause=None) -> None:
     """Open/close the read gate; prints the [gate] line once per state change.
 
     Used by the stdin control (panel: "read on" / "read off") and by the on-screen READ button.
+    Turning READ off also calls `on_pause` (the watcher passes ResetControl.reset): READ off
+    must mean silence at once — queued / held text is dropped and the line playing now is cut
+    off, instead of the tank draining its old lines while OCR is paused.
     """
     def apply():
         if on:
@@ -502,6 +518,8 @@ def _set_read(read_gate: threading.Event, on: bool, lock: threading.Lock | None 
             if read_gate.is_set():
                 read_gate.clear()
                 print("  [gate] reading paused\n", flush=True)
+                if on_pause is not None:
+                    on_pause()
 
     if lock is not None:
         with lock:
@@ -516,6 +534,7 @@ def _stdin_control(read_gate: threading.Event, stop_event: threading.Event,
     """Control the watcher from the panel over stdin: "read on" / "read off" / "reset" / "style X".
 
     "reset" is the "Latest Subtitle" button: drop old / misread text and start fresh.
+    "read off" pauses reading and silences the speaker (same clear as "reset").
     "style line|stream" switches the subtitle style live (no restart, READ unchanged).
     The watcher never reads stdin for anything else, so a line-based protocol is safe. Runs in a
     daemon thread; on EOF (panel gone / stdin closed) it simply ends and the gate keeps its state.
@@ -531,7 +550,8 @@ def _stdin_control(read_gate: threading.Event, stop_event: threading.Event,
             if cmd == "read on":
                 _set_read(read_gate, True, lock)
             elif cmd == "read off":
-                _set_read(read_gate, False, lock)
+                _set_read(read_gate, False, lock,
+                          on_pause=reset_control.reset if reset_control is not None else None)
             elif cmd in ("reset", "clear") and reset_control is not None:
                 reset_control.reset()
             elif cmd.startswith("style ") and style_control is not None:
@@ -609,6 +629,7 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
                 speed=args.speed,
                 play_audio=tts_nara.play_audio,
                 translate=translator.translate_lines if translator is not None else None,
+                gate=read_gate,  # READ off = silence: the speaker waits while the gate is closed
             )
             speaker.start()
         style_control.attach(tank)
@@ -684,6 +705,8 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
                 print(f"[{stamp}] {text if text else '(no text)'}{score_note}\n", flush=True)
                 last_key = key
 
+            if tank is not None and read_gate is not None and not read_gate.is_set():
+                continue  # READ was switched off while this frame was captured: never queue it
             if tank is not None:
                 # The tank always gets the ORIGINAL OCR text (English in English mode): its
                 # stability / duplicate rules must run on the source, not on a translation
@@ -814,7 +837,7 @@ def main(argv: list[str] | None = None) -> int:
     def _toggle_read():
         """On-screen READ button click: flip the gate (same effect as stdin "read on"/"read off")."""
         with gate_lock:
-            _set_read(read_gate, not read_gate.is_set())
+            _set_read(read_gate, not read_gate.is_set(), on_pause=reset_control.reset)
 
     if args.frame:
         overlay = backends.overlay()
