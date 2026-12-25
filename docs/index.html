@@ -91,6 +91,19 @@
   .btn-win { background: linear-gradient(180deg, #6cb6ff, #2f81f7); color: #06121f; box-shadow: 0 10px 28px rgba(47, 129, 247, 0.24); }
   .btn-win:hover { filter: brightness(1.06); text-decoration: none; transform: translateY(-1px); }
   .btn small { font-weight: 600; opacity: 0.72; font-size: 11.5px; }
+  /* download buttons with OS icons + hover sheen */
+  .btn-dl { position: relative; overflow: hidden; height: 56px; padding: 0 26px 0 20px; gap: 12px; border-radius: 15px; transition: filter 0.15s, transform 0.15s, box-shadow 0.2s; }
+  .btn-dl::after { content: ""; position: absolute; top: 0; left: 0; width: 45%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.5), transparent); transform: translateX(-180%) skewX(-18deg); transition: transform 0.6s ease; pointer-events: none; }
+  .btn-dl:hover::after { transform: translateX(300%) skewX(-18deg); }
+  .btn-dl:hover { transform: translateY(-2px); }
+  .btn-dl .os-ico { width: 25px; height: 25px; flex: none; display: block; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.22)); }
+  .btn-dl .dl-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.15; text-align: left; }
+  .btn-dl .dl-txt small { font-size: 11.5px; font-weight: 700; opacity: 0.8; letter-spacing: 0.01em; }
+  .btn-dl.btn-primary { background: linear-gradient(180deg, #2af7ae, #00c878 70%, #00b96e); box-shadow: 0 12px 30px rgba(0, 224, 138, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+  .btn-dl.btn-win { background: linear-gradient(180deg, #7cc2ff, #2f81f7 70%, #1f6fe0); box-shadow: 0 12px 30px rgba(47, 129, 247, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+  .btn-dl.btn-primary:hover { filter: brightness(1.04); box-shadow: 0 16px 38px rgba(0, 224, 138, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.55); }
+  .btn-dl.btn-win:hover { filter: brightness(1.04); box-shadow: 0 16px 38px rgba(47, 129, 247, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.55); }
+  @media (prefers-reduced-motion: reduce) { .btn-dl::after { display: none; } .btn-dl:hover { transform: none; } }
   .hero-note { margin: 14px 0 0; font-size: 12.5px; color: var(--muted); }
 
   .stage { position: relative; padding: 0; }
@@ -202,7 +215,9 @@
   .dl-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; background: linear-gradient(135deg, rgba(0, 224, 138, 0.10), rgba(17, 24, 34, 0.9) 55%); border: 1px solid rgba(0, 224, 138, 0.3); border-radius: 18px; padding: 18px 20px; margin-bottom: 18px; }
   .dl-meta { display: flex; align-items: center; gap: 14px; min-width: 0; }
   .dl-meta img { width: 52px; height: 52px; border-radius: 13px; flex: none; }
-  .dl-meta b { display: block; font-size: 16px; }
+  .dl-meta b { display: flex; align-items: center; gap: 7px; font-size: 16px; }
+  .dl-meta b .os-ico { width: 17px; height: 17px; flex: none; color: var(--text); }
+  .dl-meta b > span { display: inline; }
   .dl-meta span { display: block; font-size: 12.5px; color: var(--muted); margin-top: 1px; }
   .dl-meta code { font-size: 11px; }
   .dl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
@@ -315,11 +330,13 @@
         <span class="chip">Nara Mini v1 · shoon</span>
       </div>
       <div class="cta">
-        <a class="btn btn-primary" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0.dmg" target="_blank" rel="noopener">
-          <span class="my">⬇ macOS အတွက် ဒေါင်းလုဒ် <small>dmg · ~803 MB</small></span><span class="en">⬇ Download for macOS <small>dmg · ~803 MB</small></span>
+        <a class="btn btn-primary btn-dl" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0.dmg" target="_blank" rel="noopener">
+          <svg class="os-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+          <span class="dl-txt"><span class="my">macOS အတွက် ဒေါင်းလုဒ်</span><span class="en">Download for macOS</span><small>dmg · ~803 MB</small></span>
         </a>
-        <a class="btn btn-win" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0-win64.zip" target="_blank" rel="noopener">
-          <span class="my">⬇ Windows အတွက် ဒေါင်းလုဒ် <small>zip · ~876 MB</small></span><span class="en">⬇ Download for Windows <small>zip · ~876 MB</small></span>
+        <a class="btn btn-win btn-dl" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0-win64.zip" target="_blank" rel="noopener">
+          <svg class="os-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M0 3.449 9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
+          <span class="dl-txt"><span class="my">Windows အတွက် ဒေါင်းလုဒ်</span><span class="en">Download for Windows</span><small>zip · ~876 MB</small></span>
         </a>
         <a class="btn btn-ghost" href="#guide"><span class="my">ဘယ်လိုသုံးမလဲ →</span><span class="en">How to use →</span></a>
       </div>
@@ -493,26 +510,26 @@
           <div class="dl-meta">
             <img src="icon.png" alt="">
             <div>
-              <b>macOS · <code>RMSV-1.0.0.dmg</code></b>
+              <b><svg class="os-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span>macOS · <code>RMSV-1.0.0.dmg</code></span></b>
               <span><span class="my">macOS 13+ · Apple Silicon · 841,758,383 bytes</span><span class="en">macOS 13+ · Apple Silicon · 841,758,383 bytes</span></span>
               <span>sha256 <code>f5393144…cb06</code></span>
             </div>
           </div>
           <div class="cta" style="margin-top:0">
-            <a class="btn btn-primary" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0.dmg" target="_blank" rel="noopener"><span class="my">⬇ macOS dmg ဒေါင်းလုဒ်</span><span class="en">⬇ Download macOS dmg</span></a>
+            <a class="btn btn-primary btn-dl" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0.dmg" target="_blank" rel="noopener"><svg class="os-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span class="dl-txt"><span class="my">macOS dmg ဒေါင်းလုဒ်</span><span class="en">Download macOS dmg</span></span></a>
           </div>
         </div>
         <div class="dl-card win-card">
           <div class="dl-meta">
             <img src="icon.png" alt="">
             <div>
-              <b>Windows · <code>RMSV-1.0.0-win64.zip</code></b>
+              <b><svg class="os-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M0 3.449 9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg><span>Windows · <code>RMSV-1.0.0-win64.zip</code></span></b>
               <span><span class="my">Windows 10/11 · 64-bit · 918,166,902 bytes</span><span class="en">Windows 10/11 · 64-bit · 918,166,902 bytes</span></span>
               <span>sha256 <code>6fb6f850…fbd6</code></span>
             </div>
           </div>
           <div class="cta" style="margin-top:0">
-            <a class="btn btn-win" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0-win64.zip" target="_blank" rel="noopener"><span class="my">⬇ Windows zip ဒေါင်းလုဒ်</span><span class="en">⬇ Download Windows zip</span></a>
+            <a class="btn btn-win btn-dl" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0-win64.zip" target="_blank" rel="noopener"><svg class="os-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M0 3.449 9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg><span class="dl-txt"><span class="my">Windows zip ဒေါင်းလုဒ်</span><span class="en">Download Windows zip</span></span></a>
           </div>
         </div>
       </div>
