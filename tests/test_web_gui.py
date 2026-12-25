@@ -411,14 +411,14 @@ class HttpApiTests(_PanelCase):
         self.assertIn("Latest Subtitle", html)
         self.assertNotIn("Read as", html)  # READ AS is fixed to Burmese and hidden from the UI
         self.assertNotIn("trSeg", html)
-        # subtitle style control: Auto | Full line | Word-by-word, live switch
+        # subtitle style control: Auto | Full line | Phrase, live switch
         for marker in ("styleSeg", "Subtitle style", "STYLE_NOTES", '["auto", "Auto"]',
-                       '["line", "Full line"]', '["stream", "Word-by-word"]'):
+                       '["line", "Full line"]', '["stream", "Phrase"]'):
             self.assertIn(marker, html)
         self.assertIn('key: "style"', html)
         # OCR rate options include the slow 1 fps choice for word-by-word captions
         self.assertIn('[1, "1 fps"]', html)
-        self.assertIn("2 fps (or 1 fps", html)
+        self.assertIn("Phrase mode for rolling captions", html)
         # desktop-app additions: onboarding, About/Licences modal, Quit app, version
         for marker in ("setupBanner", "permBtn", "permCheckBtn", "aboutBtn", "aboutModal",
                        "quitBtn", "api/quit", "api/permission", "aboutVersion", "/icon.png"):

@@ -24,13 +24,18 @@ Three subtitle styles, chosen with `style` (one tank, one completion policy per 
   frame is ONE subtitle block. It is queued as soon as it was seen on
   `stable_frames` frames (no waiting for it to disappear, no 6 s stall), or at once
   when it ends a sentence and the OCR is confident / confirmed by the previous frame.
-* ``stream`` — word-by-word YouTube auto-captions: the frame is a sliding window
-  over a growing stream of words. Every word is queued as soon as the space after
-  it appears (the voice follows the captions word by word and nothing is skipped);
-  a word closing a sentence is queued at once; the last word of a caption is
-  queued when the next text replaces it, when the window goes blank, or after
-  `stream_stall_ms`; a window that scrolls keeps the overlap so only the new text
-  is queued; `stream_max_wait_ms` caps a word that keeps changing.
+* ``stream`` — Phrase mode for rolling captions (YouTube auto-captions, phrases that
+  arrive one after another, a line that completes, a filled lower line that scrolls up):
+  each frame's window (1–2 lines) is merged into an unfinished phrase buffer using
+  overlap, and **complete sentences are cut at punctuation and queued**: English OCR
+  cuts at . ! ? … (decimals like 3.5 and abbreviations like Mr. / U.S. / e.g. are not
+  cuts), Burmese OCR cuts at ။ and ၊. Several sentences in one window are queued one
+  after another. Text without punctuation stays in the buffer and is flushed only when
+  the caption vanishes, the screen goes blank, an unrelated caption starts, the phrase
+  stops growing for `stream_stall_ms` (~1.2 s), or it gets too long
+  (`phrase_max_words` / `phrase_max_chars`, cut at the last comma) — and only once the
+  text was confirmed (seen on 2 frames or a confident single frame). Low-confidence
+  one-frame text is dropped instead of spoken.
 
 The tank turns a stream of OCR frames into clean, non-repeating lines for TTS:
 queue = ready to speak (FIFO), pending = the text still being typed / held.
@@ -282,12 +287,156 @@ def _sentence_chunks(words: list[str]) -> list[str]:
     return chunks
 
 
+# ---- Phrase mode: sentence boundaries --------------------------------------
+_PHRASE_CLOSERS = "”\"’')]»"
+# Latin abbreviations: the '.' after these does not finish a sentence ("Mr. Smith", "U.S. Army")
+_ABBREV = {
+    "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "e.g", "i.e",
+    "u.s", "u.k", "a.m", "p.m", "inc", "ltd", "co", "fig", "dept", "est", "vol",
+    "approx", "nos", "pp", "pg", "gen", "col", "sgt", "capt", "lt", "mt", "ft",
+}
+
+
+def _is_abbrev(text: str, dot_index: int) -> bool:
+    """True when the '.' at `dot_index` belongs to an abbreviation or an initial ("J.")."""
+    j = dot_index - 1
+    while j >= 0 and (text[j].isalpha() or text[j] == "."):
+        j -= 1
+    token = text[j + 1:dot_index].lower()
+    if not token:
+        return False
+    if token in _ABBREV:
+        return True
+    if len(token) == 1 and token.isalpha():
+        return True  # initial: "J. K. Rowling"
+    if "." in token and all(len(part) <= 2 for part in token.split(".")):
+        return True  # dotted acronym: "U.S", "e.g", "i.e"
+    return False
+
+
+def _sentence_cut_index(text: str, i: int) -> int | None:
+    """If text[i] finishes a sentence, return the index just after it (incl. closers); else None.
+
+    Myanmar ။ and ၊ always cut; Latin . ! ? … cut, but a '.' between digits (3.5) or after
+    an abbreviation (Mr., U.S., e.g.) does not, and a '.' must be followed by the end or by
+    a space + a new sentence (capital / digit / quote / Myanmar letter).
+    """
+    ch = text[i]
+    n = len(text)
+    if ch in "။၊":
+        j = i + 1
+        while j < n and text[j] in _PHRASE_CLOSERS:
+            j += 1
+        return j
+    if ch == "…":
+        j = i + 1
+        while j < n and (text[j] == "…" or text[j] in _PHRASE_CLOSERS):
+            j += 1
+        return j
+    if ch in "!?":
+        j = i + 1
+        while j < n and (text[j] in "!?" or text[j] in _PHRASE_CLOSERS):
+            j += 1
+        return j
+    if ch != ".":
+        return None
+    if i + 1 < n and text[i + 1] == ".":
+        j = i + 1  # ellipsis "..."
+        while j < n and (text[j] == "." or text[j] in _PHRASE_CLOSERS):
+            j += 1
+        return j
+    if i > 0 and i + 1 < n and text[i - 1].isdigit() and text[i + 1].isdigit():
+        return None  # decimal number
+    if _is_abbrev(text, i):
+        return None
+    j = i + 1
+    while j < n and text[j] in _PHRASE_CLOSERS:
+        j += 1
+    if j >= n:
+        return j
+    if not text[j].isspace():
+        return None  # "abc.def", "3.5", "example.com"
+    k = j
+    while k < n and text[k].isspace():
+        k += 1
+    if k >= n:
+        return j
+    nxt = text[k]
+    if nxt.isupper() or nxt.isdigit() or nxt in "\"“'‘([«" or _MYANMAR.match(nxt):
+        return j
+    return None
+
+
+def split_phrases(text: str) -> tuple[list[str], str]:
+    """Split accumulated caption text into finished sentences + unfinished remainder.
+
+    Cut at Myanmar ။ ၊ and Latin . ! ? … (decimals and abbreviations are not cuts).
+    """
+    sentences: list[str] = []
+    start = 0
+    i = 0
+    n = len(text)
+    while i < n:
+        cut = _sentence_cut_index(text, i)
+        if cut is not None and cut > i:
+            seg = text[start:cut].strip()
+            if has_content(seg):
+                sentences.append(seg)
+            start = cut
+            i = cut
+            continue
+        i += 1
+    rest = text[start:].strip()
+    if rest and not has_content(rest):
+        rest = ""
+    return sentences, rest
+
+
+def _join_text(left: str, right: str) -> str:
+    """Join two pieces of caption text; punctuation / closers stick to the left part."""
+    if not left:
+        return right
+    if not right:
+        return left
+    if right[0] in ".,!?;:…။၊”\"’')]»":
+        return left + right
+    return f"{left} {right}"
+
+
+def _long_phrase_cut(text: str, max_words: int, max_chars: int) -> tuple[str, str]:
+    """A punctuation-less phrase that grew too long: cut at the last comma, else at a word
+    boundary. Returns (head, rest); head is "" when the phrase is still short enough."""
+    if len(text) <= max_chars and len(text.split()) <= max_words:
+        return "", text
+    limit = min(len(text), max_chars)
+    comma = max(text.rfind(",", 0, limit), text.rfind(";", 0, limit))
+    if comma > 0:
+        head, rest = text[:comma + 1].strip(), text[comma + 1:].strip()
+        if has_content(head) and has_content(rest):
+            return head, rest
+    words = text.split()
+    if len(words) > max_words:
+        head = " ".join(words[:max_words])
+        rest = " ".join(words[max_words:])
+    else:
+        cut = text.rfind(" ", 0, max_chars)
+        if cut <= 0:
+            cut = max_chars
+        head, rest = text[:cut].strip(), text[cut:].strip()
+    if has_content(head) and has_content(rest):
+        return head, rest
+    if has_content(head) and not has_content(rest):
+        return head, ""
+    return "", text
+
+
 class TextTank:
     def __init__(self, stable_frames: int = 2, refine: float = 0.6, duplicate: float = 0.85,
                  tail_similar: float = 0.9, tail_frames: int = 10, memory: int = 30,
                  confirm_similar: float = 0.9, memory_ttl: float = 10.0, max_queue: int = 30,
                  transcript_size: int = 30, fast_confirm_score: float = 0.9,
-                 style: str = "auto", stream_stall_ms: int = 900, stream_max_wait_ms: int = 4500,
+                 style: str = "auto", stream_stall_ms: int = 1200, stream_max_wait_ms: int = 8000,
+                 phrase_max_words: int = 25, phrase_max_chars: int = 120,
                  frame_interval: float = 0.0):
         self.stable_frames = max(1, stable_frames)
         self.refine = refine  # similarity above which a change is a refinement of the same subtitle
@@ -305,8 +454,10 @@ class TextTank:
         self.frame_interval = max(0.0, float(frame_interval))
         # subtitle style (completion policy): "auto" | "line" | "stream" — see module docstring
         self._style = style if style in STYLES else "auto"
-        self.stream_stall_ms = max(50, int(stream_stall_ms))  # stream: word unchanged this long = done
+        self.stream_stall_ms = max(50, int(stream_stall_ms))  # stream: phrase unchanged this long = flush
         self.stream_max_wait_ms = max(self.stream_stall_ms, int(stream_max_wait_ms))  # stream: hard cap
+        self.phrase_max_words = max(4, int(phrase_max_words))  # stream: punctuation-less phrase cut
+        self.phrase_max_chars = max(20, int(phrase_max_chars))
 
         self._cond = threading.Condition()
         self._queue: deque[str] = deque()
@@ -321,14 +472,16 @@ class TextTank:
         self.dropped = 0  # lines rejected because the unspoken queue was full
         self._epoch = 0  # bumped by clear(): lines from an older epoch must not be spoken
         self.taken_epoch = 0  # epoch of the line last returned by take() (set atomically under the lock)
-        # stream style state: text of the current caption stream already queued, + the pending word
+        # stream style (Phrase mode) state: text of the current caption stream already queued,
+        # + the unfinished phrase buffer (accumulated text waiting for punctuation / flush)
         self._stream_committed = ""
         self._stream_pending = ""
         self._stream_pending_key = ""
         self._stream_pending_score = 0.0
+        self._stream_pending_confirmed = False
         self._stream_stable = 0
-        self._stream_grow_t = 0.0  # monotonic time the pending word last grew
-        self._stream_start_t = 0.0  # monotonic time the pending word first appeared
+        self._stream_grow_t = 0.0  # monotonic time the phrase buffer last changed / grew
+        self._stream_start_t = 0.0  # monotonic time the current phrase first appeared
 
     # ---- style (completion policy) ------------------------------------------
     def style(self) -> str:
@@ -369,6 +522,7 @@ class TextTank:
         self._stream_pending = ""
         self._stream_pending_key = ""
         self._stream_pending_score = 0.0
+        self._stream_pending_confirmed = False
         self._stream_stable = 0
         self._stream_grow_t = 0.0
         self._stream_start_t = 0.0
@@ -737,31 +891,17 @@ class TextTank:
     def _token_spans(text: str) -> list[re.Match]:
         return list(_TOKEN_RE.finditer(text))
 
-    def _pending_matches(self, token: str) -> bool:
-        """True when the first new word is the pending word, only misread by OCR."""
-        if not self._stream_pending_key:
-            return False
-        pending = _TOKEN_RE.findall(self._stream_pending_key.lower())
-        new = _TOKEN_RE.findall(token.lower())
-        if not pending or not new:
-            return False
-        return _token_match(new[0], pending[0])
+    def _overlap_remainder(self, older: str, newer: str) -> tuple[str, bool]:
+        """Part of `newer` after the overlap with `older`, plus whether they share text.
 
-    def _stream_new_part(self, window: str) -> tuple[str, bool]:
-        """Part of the stream `window` that was not queued yet, plus whether it continues
-        the text already spoken.
-
-        Exact overlap is checked first (ignoring spaces). When OCR misread a character in the
-        overlapping words, the exact match fails; a word-level fuzzy overlap then keeps the
-        stream and returns only the genuinely new words, so one bad character never makes
-        the whole window be queued again. Only a window with nothing in common starts a
-        brand-new stream.
+        Exact compact suffix/prefix overlap first, then fuzzy word overlap, then fuzzy
+        character overlap (Myanmar without spaces). Returns (newer, False) when nothing in
+        common: a brand-new caption stream.
         """
-        committed = self._stream_committed
-        if not committed:
-            return window, True
-        c = compact(committed)
-        w = compact(window)
+        if not older:
+            return newer, True
+        c = compact(older)
+        w = compact(newer)
         if not w:
             return "", True
         k = 0
@@ -771,15 +911,14 @@ class TextTank:
                 break
         if k:
             seen = 0
-            for i, ch in enumerate(window):
+            for i, ch in enumerate(newer):
                 if not ch.isspace():
                     seen += 1
                     if seen == k:
-                        return window[i + 1:].strip(), True
+                        return newer[i + 1:].strip(), True
             return "", True
-        # fuzzy word overlap: OCR misread a character in the words that are still on screen
-        w_spans = self._token_spans(window)
-        c_tokens = [m.group(0).lower() for m in _TOKEN_RE.finditer(committed)]
+        w_spans = self._token_spans(newer)
+        c_tokens = [m.group(0).lower() for m in _TOKEN_RE.finditer(older)]
         limit = min(len(w_spans), len(c_tokens))
         for kk in range(limit, 0, -1):
             if all(
@@ -788,75 +927,149 @@ class TextTank:
             ):
                 if kk == len(w_spans):
                     return "", True
-                return window[w_spans[kk].start():].strip(), True
-        # no word overlap (e.g. Myanmar without spaces): fuzzy character overlap
+                return newer[w_spans[kk].start():].strip(), True
         limit = min(len(c), len(w))
         for kk in range(limit, 2, -1):
             if difflib.SequenceMatcher(None, c[-kk:], w[:kk]).ratio() >= 0.8:
                 seen = 0
-                for i, ch in enumerate(window):
+                for i, ch in enumerate(newer):
                     if not ch.isspace():
                         seen += 1
                         if seen == kk:
-                            return window[i + 1:].strip(), True
+                            return newer[i + 1:].strip(), True
                 return "", True
+        return newer, False
+
+    def _stream_new_part(self, window: str) -> tuple[str, bool]:
+        """Window text that was not queued yet, plus whether it continues the stream.
+
+        An unrelated window starts a brand-new stream, unless it still overlaps the unfinished
+        phrase buffer (the caption scrolled past the queued sentences while the phrase stayed).
+        """
+        if not self._stream_committed:
+            return window, True
+        remainder, related = self._overlap_remainder(self._stream_committed, window)
+        if related:
+            return remainder, True
+        if self._stream_pending:
+            _, related = self._overlap_remainder(self._stream_pending, window)
+            if related or compact(window).startswith(compact(self._stream_pending)):
+                return window, True
         self._stream_committed = ""  # nothing in common: a brand-new caption stream
         return window, False
 
-    def _flush_stream_pending(self, queued_now: list[str]) -> None:
-        """A pending word that vanished from the window was a finished caption: queue it.
+    def _merge_phrase(self, pending: str, new_part: str) -> tuple[str, bool]:
+        """Merge the window's unqueued text into the unfinished phrase buffer.
 
-        Only a confirmed word is spoken (seen on 2 frames or a confident single frame); a
-        low-confidence one-frame misread is dropped. Either way it joins the stream memory
-        so the next frame does not queue it again.
+        Returns (merged, related). related False = an unrelated new caption: the caller
+        flushes the old phrase and starts over. When the window still shows the whole phrase
+        the newest reading replaces it (an OCR misread is corrected on the next frame); when
+        the window scrolled (its start is the tail of the phrase) only the new tail is added.
+        """
+        if not pending:
+            return new_part, True
+        if not new_part:
+            return pending, True
+        cp = compact(pending)
+        cn = compact(new_part)
+        if cp == cn:
+            return pending, True
+        if cn.startswith(cp):
+            return new_part, True  # window still shows the whole phrase, now longer / re-read
+        if cp.startswith(cn):
+            return pending, True  # window shows only a part of the phrase (jitter)
+        # the window may have scrolled (its start is the tail of the phrase) or misread a word
+        k = 0
+        for kk in range(min(len(cp), len(cn)), 0, -1):
+            if cp.endswith(cn[:kk]):
+                k = kk
+                break
+        if k:
+            seen = 0
+            for i, ch in enumerate(new_part):
+                if not ch.isspace():
+                    seen += 1
+                    if seen == k:
+                        rest = new_part[i + 1:].strip()
+                        return (_join_text(pending, rest) if rest else pending), True
+            return pending, True
+        p_spans = self._token_spans(pending)
+        n_spans = self._token_spans(new_part)
+        p_tokens = [m.group(0).lower() for m in p_spans]
+        n_tokens = [m.group(0).lower() for m in n_spans]
+        limit = min(len(p_tokens), len(n_tokens))
+        for kk in range(limit, 0, -1):
+            if all(_token_match(n_tokens[j], p_tokens[len(p_tokens) - kk + j]) for j in range(kk)):
+                if kk >= len(p_tokens):
+                    return new_part, True  # whole phrase visible again: take the corrected reading
+                prefix = pending[:p_spans[len(p_tokens) - kk].start()].strip()
+                return (_join_text(prefix, new_part) if prefix else new_part), True
+        limit = min(len(cp), len(cn))
+        for kk in range(limit, 2, -1):
+            if difflib.SequenceMatcher(None, cp[-kk:], cn[:kk]).ratio() >= 0.8:
+                seen = 0
+                for i, ch in enumerate(new_part):
+                    if not ch.isspace():
+                        seen += 1
+                        if seen == kk:
+                            rest = new_part[i + 1:].strip()
+                            return (_join_text(pending, rest) if rest else pending), True
+                return pending, True
+        return new_part, False
+
+    def _flush_stream_pending(self, queued_now: list[str], remember: bool = True) -> None:
+        """Queue the unfinished phrase buffer (caption vanished / new caption / stall / too long).
+
+        Only a confirmed phrase is spoken (seen on 2 frames or a confident single frame); a
+        low-confidence one-frame misread is dropped. With `remember` the flushed phrase joins
+        the stream memory so the next frame does not queue it again.
         """
         pending = self._stream_pending
-        if pending and has_content(pending):
-            confident = self._stream_stable >= 2 or self._fast_confirm(self._stream_pending_score)
-            if confident:
-                queued = self._commit(pending)
-                if queued:
-                    queued_now.append(queued)
+        if pending and has_content(pending) and self._stream_pending_confirmed:
+            queued = self._commit(pending)
+            if queued:
+                queued_now.append(queued)
+            if remember:
                 self._append_stream_committed(pending)
         self._clear_stream_pending()
 
     def _stream_check_stall(self, queued_now: list[str], now: float) -> None:
-        """Queue the pending word when it stopped growing for stream_stall_ms (the caption
-        finished / the video paused) or when it has been pending for stream_max_wait_ms."""
-        if not self._stream_pending_key:
+        """Flush the phrase buffer when it stopped growing for stream_stall_ms (caption finished
+        without punctuation / video paused) or has been open for stream_max_wait_ms."""
+        if not self._stream_pending or not self._stream_pending_confirmed:
             return
         stalled = (now - self._stream_grow_t) * 1000.0 >= self.stream_stall_ms
         too_long = (now - self._stream_start_t) * 1000.0 >= self.stream_max_wait_ms
         if not (stalled or too_long):
             return
-        pending = self._stream_pending
-        if not has_content(pending):
-            self._clear_stream_pending()
-            return
-        # a single low-confidence sighting waits for another frame (up to stream_max_wait_ms)
-        if not (too_long or self._stream_stable >= 2 or self._fast_confirm(self._stream_pending_score)):
-            return
-        queued = self._commit(pending)
-        if queued:
-            queued_now.append(queued)
-        self._append_stream_committed(pending)
-        self._clear_stream_pending()
+        self._flush_stream_pending(queued_now)
+
+    def _start_phrase(self, text: str, score: float, now: float, confirmed: bool) -> None:
+        """Begin a new unfinished phrase in the buffer."""
+        self._stream_pending = text
+        self._stream_pending_key = normalize(text)
+        self._stream_pending_score = score
+        self._stream_pending_confirmed = confirmed
+        self._stream_stable = 1 if text else 0
+        self._stream_grow_t = now
+        self._stream_start_t = now
 
     def _feed_stream(self, items: list[tuple[str, float]]) -> list[str]:
-        """Style "stream" (word-by-word YouTube auto-captions): the frame is a sliding window
-        over a growing stream. Every word is queued as soon as the space after it appears —
-        the voice follows the captions word by word, nothing is skipped; a word closing a
-        sentence is queued at once; the last word of a caption is queued when the next text
-        replaces it, when the window goes blank, or after stream_stall_ms."""
+        """Style "stream" (Phrase mode): rolling captions -> sentence buffer.
+
+        Each frame's window (1-2 lines, may scroll) is merged into the unfinished phrase
+        buffer using overlap; complete sentences are cut at punctuation and queued:
+        English OCR: . ! ? … (decimals and abbreviations are not cuts); Burmese OCR: ။ ၊.
+        Text without punctuation stays in the buffer and is flushed only when the caption
+        vanishes, the screen goes blank, an unrelated caption starts, the phrase stops
+        growing for stream_stall_ms, or it gets too long - and only once it was confirmed
+        (seen on 2 frames or a confident single frame). Low-confidence one-frame text is
+        dropped instead of spoken.
+        """
         queued_now: list[str] = []
         if not items:
-            # the caption left the screen: the pending word was a finished line
-            pending = self._stream_pending
-            if pending and has_content(pending) and (
-                    self._stream_stable >= 2 or self._fast_confirm(self._stream_pending_score)):
-                queued = self._commit(pending)
-                if queued:
-                    queued_now.append(queued)
+            # the caption left the screen: flush the unfinished phrase if it was confirmed
+            self._flush_stream_pending(queued_now)
             self._reset_stream()
             self._prev_units = []
             return queued_now
@@ -866,79 +1079,78 @@ class TextTank:
         key = normalize(window)
         now = time.monotonic()
         confirmed = self._confirmed(window) or self._fast_confirm(score)
-        new_part, _related = self._stream_new_part(window)
+        new_part, related = self._stream_new_part(window)
         self._prev_units = [key]
+
         if not new_part:
-            # same window again (or nothing new): the pending word is still on screen -> stable
-            if self._stream_pending_key:
+            # window shows only already-queued text (paused caption / trailing blank)
+            if self._stream_pending:
                 self._stream_stable += 1
                 self._stream_pending_score = max(self._stream_pending_score, score)
-            self._stream_check_stall(queued_now, now)
-            return queued_now
-
-        tokens = split_words(new_part)
-        if not tokens:
-            return queued_now
-        # a pending word that is no longer in the window was complete (the caption jumped on)
-        exact_cont = bool(self._stream_pending_key) and (
-            compact(new_part).startswith(compact(self._stream_pending_key))
-            or similarity(tokens[0], self._stream_pending_key) >= self.tail_similar
-        )
-        # ... unless the first new word is the pending word itself, only misread by OCR
-        fuzzy_cont = bool(self._stream_pending_key) and not exact_cont and self._pending_matches(tokens[0])
-        if self._stream_pending_key and not exact_cont and not fuzzy_cont:
-            self._flush_stream_pending(queued_now)
-        if fuzzy_cont:
-            if len(tokens) == 1:
-                # still the same word (not finished): keep the first reading as pending
-                self._stream_stable += 1
-                self._stream_pending_score = max(self._stream_pending_score, score)
+                if confirmed:
+                    self._stream_pending_confirmed = True
                 self._stream_check_stall(queued_now, now)
-                return queued_now
-            # the pending word is finished (its space appeared): speak the first reading,
-            # not the misread one, then continue with the words after it
-            pending = self._stream_pending
-            if has_content(pending) and (
-                    self._stream_stable >= 2 or self._fast_confirm(self._stream_pending_score)):
-                queued = self._commit(pending)
+            return queued_now
+
+        if not related:
+            # unrelated caption: finish the old phrase first, then start a new stream
+            self._flush_stream_pending(queued_now, remember=False)
+            self._stream_committed = ""
+            self._start_phrase(new_part, score, now, confirmed)
+        else:
+            prev = self._stream_pending
+            phrase, merged = self._merge_phrase(prev, new_part)
+            if not merged:
+                self._flush_stream_pending(queued_now, remember=False)
+                self._stream_committed = ""
+                self._start_phrase(new_part, score, now, confirmed)
+            else:
+                if not phrase:
+                    self._clear_stream_pending()
+                    return queued_now
+                fresh = not prev
+                grew = compact(phrase) != compact(prev)
+                self._stream_pending = phrase
+                self._stream_pending_key = normalize(phrase)
+                self._stream_pending_score = (
+                    score if fresh else max(self._stream_pending_score, score))
+                self._stream_stable = 1 if fresh else self._stream_stable + 1
+                if fresh:
+                    self._stream_grow_t = now
+                    self._stream_start_t = now
+                elif grew:
+                    self._stream_grow_t = now
+                if confirmed:
+                    self._stream_pending_confirmed = True
+
+        if not self._stream_pending_confirmed:
+            return queued_now  # low-confidence first sighting: wait for another frame
+
+        # 1) complete sentences -> queue them, keep the remainder in the buffer
+        sentences, remainder = split_phrases(self._stream_pending)
+        if sentences:
+            for sentence in sentences:
+                queued = self._commit(sentence)
                 if queued:
                     queued_now.append(queued)
-            self._append_stream_committed(pending)
-            self._clear_stream_pending()
-            tokens = tokens[1:]
-            if not tokens:
+                self._append_stream_committed(sentence)
+            self._start_phrase(remainder, score, now, bool(remainder))
+            if not remainder:
+                self._clear_stream_pending()
                 return queued_now
 
-        complete = tokens[:-1]  # words whose following space already appeared -> finished
-        tail = tokens[-1]  # the word still being typed
-        if ends_sentence(tail) and confirmed:
-            complete, tail = tokens, ""
-        committed_now = bool(complete) and confirmed
-        if committed_now:
-            for chunk in _sentence_chunks(complete):
-                queued = self._commit(chunk)
-                if queued:
-                    queued_now.append(queued)
-                self._append_stream_committed(chunk)
-            self._clear_stream_pending()
-        pending = tail if committed_now else new_part
-        if not pending:
-            self._clear_stream_pending()
-            return queued_now
-        pkey = normalize(pending)
-        prev_key = self._stream_pending_key
-        if prev_key and (pkey == prev_key or compact(pkey).startswith(compact(prev_key))):
-            if len(compact(pkey)) > len(compact(prev_key)):
-                self._stream_grow_t = now  # the word grew: reset the stall timer
-            self._stream_pending_score = max(self._stream_pending_score, score)
-            self._stream_stable += 1
-        else:
-            self._stream_pending_score = score
-            self._stream_stable = 1
-            self._stream_grow_t = now
-            self._stream_start_t = now
-        self._stream_pending = pending
-        self._stream_pending_key = pkey
+        # 2) no punctuation and the phrase got too long -> cut at the last comma / word boundary
+        head, rest = _long_phrase_cut(self._stream_pending, self.phrase_max_words, self.phrase_max_chars)
+        if head:
+            queued = self._commit(head)
+            if queued:
+                queued_now.append(queued)
+            self._append_stream_committed(head)
+            self._start_phrase(rest, score, now, bool(rest))
+            if not rest:
+                self._clear_stream_pending()
+                return queued_now
+
         self._stream_check_stall(queued_now, now)
         return queued_now
 

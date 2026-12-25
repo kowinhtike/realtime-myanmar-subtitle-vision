@@ -322,8 +322,8 @@ class RadioApp:
         row_style.pack(fill="x", padx=12, pady=(2, 4))
         tk.Label(row_style, text="SUBTITLE STYLE", bg=PANEL, fg=MUTED, font=(FONT, 9, "bold")).pack(side="left")
         self.style_buttons: dict[str, FlatButton] = {}
-        # packed right-to-left: Auto | Line | Word (switches live, no restart)
-        for key, label in (("stream", "Word"), ("line", "Line"), ("auto", "Auto")):
+        # packed right-to-left: Auto | Line | Phrase (switches live, no restart)
+        for key, label in (("stream", "Phrase"), ("line", "Line"), ("auto", "Auto")):
             b = FlatButton(row_style, label, lambda k=key: self._set_style(k), padx=10, pady=3)
             b.pack(side="right", padx=(4, 0))
             self.style_buttons[key] = b

@@ -8,7 +8,7 @@ frame. The 8 handles resize it.
 
     drag inside the rectangle     move the frame (across any monitors)
     drag a handle                 resize it
-    click the floating STYLE row  switch the subtitle style: Auto / Line / Word (live, no restart)
+    click the floating STYLE row  switch the subtitle style: Auto / Line / Phrase (live, no restart)
     click the floating OCR row    switch the OCR engine: မြန်မာ (BurVision) / English (Apple Vision)
     click the floating READ pill  switch reading on/off (green = reading, amber = paused)
     click RECT on that pill       show/hide the rectangle overlay (hidden = fully invisible, clicks pass through)
@@ -23,7 +23,7 @@ rectangle completely (opacity 0, the window ignores mouse events, so clicks go
 straight through to the video) and shows it again — capture keeps reading the
 same region either way. The Latest Subtitle row at the bottom of the pill clears old /
 misread text from the tank and speaker so the next subtitle starts fresh. The STYLE row at
-the very top switches the subtitle style (Auto | Line | Word) live: the watcher prints
+the very top switches the subtitle style (Auto | Line | Phrase) live: the watcher prints
 "[style] subtitle style ..." and the control panel saves radio.json — no restart. The OCR
 row below it switches the OCR engine between မြန်မာ (BurVision) and English (Apple Vision):
 the watcher prints "[ocr] engine ..." and the control panel saves the setting and restarts
@@ -86,11 +86,11 @@ BORDER_W = 2.0  # border line width
 FILL_ALPHA = 6.0 / 255.0
 
 # Floating READ toggle button (a small pill next to the frame): click = READ on/off, drag = move.
-# Top row: the subtitle style switch (Auto / Line / Word). Below it: the OCR engine switch
+# Top row: the subtitle style switch (Auto / Line / Phrase). Below it: the OCR engine switch
 # (မြန်မာ / English). Below READ: a RECT switch (show/hide the rectangle overlay) and a
 # "Latest Subtitle" row (clear old / misread text and start fresh).
 TOGGLE_W = 116  # window width (px)
-TOGGLE_STYLE_H = 24  # top row: subtitle style switch (Auto | Line | Word)
+TOGGLE_STYLE_H = 24  # top row: subtitle style switch (Auto | Line | Phrase)
 TOGGLE_OCR_H = 24  # second row: OCR engine switch (မြန်မာ | English)
 TOGGLE_ROW_H = 38  # READ row: LED + READ + switch
 TOGGLE_RECT_H = 24  # RECT row: RECT icon + label + small switch
@@ -108,7 +108,7 @@ RESET_RGB = (1.0, 0.45, 0.50)  # soft red = Latest Subtitle (clears old text)
 OCR_ACTIVE_RGB = (0.0, 0.90, 0.60)  # green = active OCR engine segment
 OCR_TEXT_RGB = (0.016, 0.082, 0.055)  # dark text on the active segment (#04150e)
 OCR_LABELS = (("burmese", "မြန်မာ"), ("english", "English"))  # left | right segment
-STYLE_LABELS = (("auto", "Auto"), ("line", "Line"), ("stream", "Word"))  # left | middle | right
+STYLE_LABELS = (("auto", "Auto"), ("line", "Line"), ("stream", "Phrase"))  # left | middle | right
 STYLE_ACTIVE_RGB = OCR_ACTIVE_RGB  # green = active subtitle style segment
 STYLE_TEXT_RGB = OCR_TEXT_RGB
 
@@ -419,7 +419,7 @@ class WatchFrameView(NSView):
 
 class ReadToggleView(NSView):
     """The floating container, five rows from top to bottom: subtitle style switch (Auto | Line |
-    Word), OCR engine switch (မြန်မာ | English), READ on/off, RECT show/hide, and "Latest
+    Phrase), OCR engine switch (မြန်မာ | English), READ on/off, RECT show/hide, and "Latest
     Subtitle" (clear old / misread text and start fresh).
 
     Click the style row to switch the subtitle style live (auto / line / stream);
@@ -521,7 +521,7 @@ class ReadToggleView(NSView):
             self._ocr_pick = "burmese" if float(point.x) < float(TOGGLE_W) / 2.0 else "english"
         else:
             self._row = "style"
-            # thirds: Auto | Line | Word
+            # thirds: Auto | Line | Phrase
             third = float(TOGGLE_W) / 3.0
             idx = int(float(point.x) / third)
             idx = min(max(idx, 0), len(STYLE_LABELS) - 1)
@@ -686,7 +686,7 @@ class ReadToggleView(NSView):
         icon.stroke()
         try:
             attrs2 = {
-                NSFontAttributeName: NSFont.boldSystemFontOfSize_(9.0),
+                NSFontAttributeName: NSFont.boldSystemFontOfSize_(8.5),
                 NSForegroundColorAttributeName: (
                     NSColor.colorWithCalibratedRed_green_blue_alpha_(rr, rg, rb, 1.0)
                     if rect_on
@@ -731,7 +731,7 @@ class ReadToggleView(NSView):
         NSBezierPath.fillRect_(NSMakeRect(12.6, 7.0, 9.8, 7.6))  # bin body
         try:
             attrs3 = {
-                NSFontAttributeName: NSFont.boldSystemFontOfSize_(9.0),
+                NSFontAttributeName: NSFont.boldSystemFontOfSize_(8.5),
                 NSForegroundColorAttributeName: NSColor.colorWithCalibratedRed_green_blue_alpha_(cr, cg, cb, 1.0),
             }
             label3 = NSString.stringWithString_("Latest Subtitle")
@@ -761,7 +761,7 @@ class ReadToggleView(NSView):
         for i, (key, text) in enumerate(OCR_LABELS):
             try:
                 attrs4 = {
-                    NSFontAttributeName: NSFont.boldSystemFontOfSize_(9.0),
+                    NSFontAttributeName: NSFont.boldSystemFontOfSize_(8.5),
                     NSForegroundColorAttributeName: (
                         NSColor.colorWithCalibratedRed_green_blue_alpha_(OCR_TEXT_RGB[0], OCR_TEXT_RGB[1],
                                                                          OCR_TEXT_RGB[2], 1.0)
@@ -779,7 +779,7 @@ class ReadToggleView(NSView):
             except Exception:
                 pass
 
-        # ---- STYLE row (top): segmented switch "Auto" | "Line" | "Word" ----
+        # ---- STYLE row (top): segmented switch "Auto" | "Line" | "Phrase" ----
         style = str(self.style) if str(self.style) in ("auto", "line", "stream") else "auto"
         st_x, st_w, st_h = 10.0, w - 20.0, 18.0
         st_y = style_bottom + (TOGGLE_STYLE_H - st_h) / 2.0
@@ -798,7 +798,7 @@ class ReadToggleView(NSView):
         for i, (key, text) in enumerate(STYLE_LABELS):
             try:
                 attrs5 = {
-                    NSFontAttributeName: NSFont.boldSystemFontOfSize_(9.0),
+                    NSFontAttributeName: NSFont.boldSystemFontOfSize_(8.5),
                     NSForegroundColorAttributeName: (
                         NSColor.colorWithCalibratedRed_green_blue_alpha_(STYLE_TEXT_RGB[0], STYLE_TEXT_RGB[1],
                                                                          STYLE_TEXT_RGB[2], 1.0)

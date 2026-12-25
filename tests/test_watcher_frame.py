@@ -397,7 +397,7 @@ class ReadToggleTests(unittest.TestCase):
 
     def click_style(self, vx=19.0, vy=122.0):
         """Click on the STYLE row at the very top of the container (y 110..134).
-        thirds: x < 38.7 = Auto, < 77.3 = Line, else Word."""
+        thirds: x < 38.7 = Auto, < 77.3 = Line, else Phrase."""
         self.view.mouseDown_(self.event(NSEventTypeLeftMouseDown, vx, vy))
         self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
 
@@ -582,12 +582,12 @@ class ReadToggleTests(unittest.TestCase):
         self.assertEqual(self.toggles, [True])
 
     # ---- STYLE switch row (very top, above OCR) ------------------------------
-    def test_style_click_picks_thirds_auto_line_word(self):
+    def test_style_click_picks_thirds_auto_line_phrase(self):
         self.click_style(vx=19.0, vy=122.0)  # left third = Auto
         self.assertEqual(self.styles, ["auto"])
         self.click_style(vx=58.0, vy=122.0)  # middle third = Line
         self.assertEqual(self.styles, ["auto", "line"])
-        self.click_style(vx=96.0, vy=122.0)  # right third = Word (stream)
+        self.click_style(vx=96.0, vy=122.0)  # right third = Phrase (stream)
         self.assertEqual(self.styles, ["auto", "line", "stream"])
         self.assertEqual(self.ocrs, [])  # OCR not touched
         self.assertEqual(self.toggles, [])
@@ -775,7 +775,7 @@ class ReadToggleTests(unittest.TestCase):
                       "text_colors": list(rec["text_colors"])}
 
             v.ocr = "burmese"
-            v.style = "stream"  # STYLE switch: Word segment highlighted
+            v.style = "stream"  # STYLE switch: Phrase segment highlighted
             rec["colors"].clear(); rec["paths"].clear(); rec["texts"].clear(); rec["text_colors"].clear()
             v.drawRect_(NSMakeRect(0, 0, self.TW, self.TH))
             style_stream = {"colors": list(rec["colors"]), "paths": list(rec["paths"]), "texts": list(rec["texts"]),
@@ -784,7 +784,7 @@ class ReadToggleTests(unittest.TestCase):
             wf.NSColor, wf.NSBezierPath, wf.NSFont, wf.NSString = orig
         self.assertIn(((1.0, 0.7, 0.33), 0.85), off["colors"])  # amber border = paused
         self.assertIn(((0.0, 0.9, 0.6), 0.85), on["colors"])  # green border = reading
-        labels = ["READ", "RECT", "Latest Subtitle", "မြန်မာ", "English", "Auto", "Line", "Word"]
+        labels = ["READ", "RECT", "Latest Subtitle", "မြန်မာ", "English", "Auto", "Line", "Phrase"]
         self.assertEqual(off["texts"], labels)
         self.assertEqual(on["texts"], labels)
         off_ovals = [p for p in off["paths"] if p[0] == "oval"]
@@ -820,8 +820,8 @@ class ReadToggleTests(unittest.TestCase):
         self.assertIn(("rounded", 29.0, 15.0), off["paths"])
         self.assertIn(("Auto", (0.02, 0.08, 0.06)), off["text_colors"])
         self.assertIn(("Line", ("w", 0.62)), off["text_colors"])
-        self.assertIn(("Word", ("w", 0.62)), off["text_colors"])
-        self.assertIn(("Word", (0.02, 0.08, 0.06)), style_stream["text_colors"])
+        self.assertIn(("Phrase", ("w", 0.62)), off["text_colors"])
+        self.assertIn(("Phrase", (0.02, 0.08, 0.06)), style_stream["text_colors"])
         self.assertIn(("Auto", ("w", 0.62)), style_stream["text_colors"])
 
 

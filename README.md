@@ -51,7 +51,7 @@ Python, model များ၊ translator engine အားလုံး app ထဲ
    **System Settings → Privacy & Security → Screen Recording** မှာ **RMSV** ကို ON ပါ → panel ထဲက **Re-check** ကို နှိပ်ပါ
    (မဖြစ်ရင် RMSV ကို ပိတ်ပြီး ပြန်ဖွင့်ပါ)။
 6. **START** ကို နှိပ်ပါ → screen ပေါ်မှာ rectangle + floating pill ပေါ်လာမယ် → pill ထဲက **READ** ကို နှိပ်မှ စာတန်း ဖတ်စမယ်။
-   Pill ရဲ့ ထိပ်ဆုံးအတန်း **Auto | Line | Word** နဲ့ subtitle style၊ ဒုတိယအတန်း **မြန်မာ | English** နဲ့ OCR engine ရွေးနိုင်တယ်။
+   Pill ရဲ့ ထိပ်ဆုံးအတန်း **Auto | Line | Phrase** နဲ့ subtitle style၊ ဒုတိယအတန်း **မြန်မာ | English** နဲ့ OCR engine ရွေးနိုင်တယ်။
 7. ပိတ်ချင်ရင် **Cmd+Q** (သို့) panel ရဲ့ ညာဘက်အပေါ် **Quit app** ခလုတ်။
    အသစ်စသူများအတွက် — ထိပ်က **Guide** ခလုတ် (About နဲ့ Start listening ကြားက) ကို နှိပ်ရင် မြန်မာလို အဆင့် ၆ ဆင့် လမ်းညွှန် ပွင့်လာမယ် (ပထမဆုံးအကြိမ် ဖွင့်ချိန်မှာ အလိုလို ပွင့်ပြီး၊ ပိတ်လိုက်ရင် နောက်တစ်ခါ မဖွင့်တော့ပါ)။
 
@@ -102,17 +102,18 @@ Python, model များ၊ translator engine အားလုံး app ထဲ
   **BurVision-Lite PP-OCRv6** (PaddleOCR, 268-character Burmese + English dictionary)။ Panel ထဲကနေ (သို့)
   screen ပေါ် floating container ရဲ့ ဒုတိယအတန်း **မြန်မာ | English** ကနေ ရွေးတယ် — ရွေးလိုက်ရင် setting ကို သိမ်းပြီး
   watcher ကို အခြား engine နဲ့ ချက်ချင်း restart လုပ်တယ် (READ state ဆက်ထိန်း)။
-- **Subtitle style ၃ မျိုး — Auto / Full line / Word-by-word** — ကိုယ်ဖတ်မယ့် စာတန်းပုံစံအလိုက် ရွေးနိုင်တယ်၊
+- **Subtitle style ၃ မျိုး — Auto / Full line / Phrase** — ကိုယ်ဖတ်မယ့် စာတန်းပုံစံအလိုက် ရွေးနိုင်တယ်၊
   run နေစဉ်အတွင်း **live** ပြောင်းလို့ရတယ် (restart မလို၊ READ မပြောင်း၊ queue နဲ့ repeat memory မပျက်)။
   **Auto** = မူလ heuristics (ရောနှောစာသား) · **Line** = ဗီဒီယိုမှာပါပြီးသား subtitle / Telegram / creator captions
-  (frame တစ်ခုလုံးကို subtitle တစ်ခုတည်းအဖြစ် ၂ frame မြင်တာနဲ့ ဖတ်) · **Word** = YouTube ရဲ့ စာတစ်လုံးချင်း
-  ပေါ်တဲ့ auto-captions (space ခြားတာနဲ့ အဲ့စကားလုံးကို ချက်ချင်းဖတ် — မြန်ပြီး ကျော်မသွား)။ Panel ရဲ့
-  **Subtitle style** (သို့) pill ရဲ့ **Auto | Line | Word** ကနေ ရွေးတယ် (stdin `style X`, `--style X`, log `[style] subtitle style …`)။
+  (frame တစ်ခုလုံးကို subtitle တစ်ခုတည်းအဖြစ် ၂ frame မြင်တာနဲ့ ဖတ်) · **Phrase** = YouTube ရဲ့ rolling
+  auto-captions (စကားစုတစ်ခုချင်းလာတာ၊ အောက်ကနေပြည့်ပြီး အပေါ်ကို scroll တက်တာ) — tank ထဲမှာ စာကြောင်းစုပြီး
+  ပုဒ်ဖြတ်နဲ့ ဆုံးမှ တစ်ကြောင်းလုံးဖတ် (English `. ! ? …` · မြန်မာ `။ ၊`)။ Panel ရဲ့
+  **Subtitle style** (သို့) pill ရဲ့ **Auto | Line | Phrase** ကနေ ရွေးတယ် (stdin `style X`, `--style X`, log `[style] subtitle style …`)။
 - **ထပ်မဖတ်အောင် Text Tank** — OCR စာသားကို stability/dedupe စစ်ပြီး စာကြောင်းတစ်ကြောင်းကို တစ်ခါပဲ
   ဖတ်တယ်။ စာသားတိုတဲ့ subtitle တွေကို `tail-frames` (~6 s) ထိန်းထားပြီး စာကြောင်းပြည့်မှ ဖတ်တယ်။
   Style တစ်ခုတည်းသော tank တစ်ခုပဲ ရှိတယ် — style ကို ပြောင်းရင် completion policy ပဲ ပြောင်းတယ်။
 - **READ button (screen ပေါ် floating)** — Start နှိပ်ရင် frame ချက်ချင်းပေါ်ပြီး သူ့ဘေးမှာ container လေး float
-  ဖြစ်ပေါ်နေတယ် — အတန်းငါးတန်း ပါတယ် — ထိပ်ဆုံးတန်း **Auto | Line | Word** (subtitle style ရွေး — **click** = စိမ်းနဲ့ ပြ၊
+  ဖြစ်ပေါ်နေတယ် — အတန်းငါးတန်း ပါတယ် — ထိပ်ဆုံးတန်း **Auto | Line | Phrase** (subtitle style ရွေး — **click** = စိမ်းနဲ့ ပြ၊
   live ပြောင်း၊ restart မလို)၊ ဒုတိယတန်း **မြန်မာ | English** (OCR engine ရွေး — **click** = ရွေးထားတဲ့
   engine ကို စိမ်းနဲ့ ပြ၊ setting သိမ်း + watcher restart)၊ ပြီးရင် **READ** (**click** = ဖတ်/ရပ် toggle၊ စိမ်း = ဖတ်နေတယ် ·
   ရွှေဝါ = ရပ်ထားတယ်)၊ **RECT** (rectangle overlay ကို **show/hide** လုပ်တဲ့ switch လေး — ပိတ်ထားရင် လုံးဝ မမြင်ရဘဲ
@@ -202,7 +203,7 @@ python3.13 -m venv .venv
 - **Esc** = watcher ကို ရပ်တယ်။ ရွှေ့/ပြောင်းတိုင်း `region.json` မှာ သိမ်းတယ် (နောက်တစ်ခါ ပြန်သုံးတယ်)။
   Monitor များစွာရှိရင် ဘယ် monitor မဆို ရွှေ့လို့ရတယ်၊ app တွေ ပြောင်းလည်း frame က ပေါ်နေတယ်။
 - **READ container လေး (screen ပေါ် floating):** frame ပေါ်လာချိန် သူ့ monitor ရဲ့ ညာဘက်အောက်မှာ container လေး
-  ပေါ်နေတယ် — ထိပ်ဆုံးတန်း **Auto | Line | Word** (**click** = subtitle style ရွေး — live ပြောင်း၊ စိမ်း = ရွေးထားတဲ့
+  ပေါ်နေတယ် — ထိပ်ဆုံးတန်း **Auto | Line | Phrase** (**click** = subtitle style ရွေး — live ပြောင်း၊ စိမ်း = ရွေးထားတဲ့
   style)၊ ဒုတိယတန်း **မြန်မာ | English** (**click** = OCR engine ရွေး၊ စိမ်း = ရွေးထားတဲ့ engine)၊ ပြီးရင်
   **READ** (**click** = READ on/off၊ စိမ်း = ဖတ်နေတယ် · ရွှေဝါ = ရပ်ထားတယ်)၊ **RECT** (**click** = rectangle overlay
   show/hide၊ စိမ်း = ပြ၊ မီးခိုး = ပျောက်)၊ အောက်ဆုံးတန်း **Latest Subtitle**
@@ -219,7 +220,7 @@ python3.13 -m venv .venv
 | **Top bar** | Status pill (အရောင် + စကားလုံး), uptime, **Start / Stop** button (Space key လည်း ရ) |
 | **READ popup** | Page ရဲ့ ညာဘက်အောက်မှာ ပေါ်နေတဲ့ toggle — **ON** (စိမ်း) = rectangle ကို ဖတ်တယ် · **OFF** (ရွှေဝါ) = ရပ်ထားတယ်။ Screen ပေါ်က READ ခလုတ်နဲ့ တူတူ state။ `R` key လည်း ရ (phone ကနေ ထိန်းရင် သုံး) |
 | **Now reading** | SPEAKING (အခုဖတ်နေတဲ့ စာသား), **HEARD BY OCR** (OCR ဖတ်လိုက်တာ), **SPOKEN IN BURMESE** (မြန်မာလို ပြန်ဆိုထား) |
-| **Controls** | Speech speed (1.2×–1.6×, API နဲ့ 0.5–3.0) · OCR rate (1–10 fps) · OCR engine (**Burmese** / **English**) · Subtitle style (**Auto** / **Full line** / **Word-by-word**, live) · Slow OCR when idle |
+| **Controls** | Speech speed (1.2×–1.6×, API နဲ့ 0.5–3.0) · OCR rate (1–10 fps) · OCR engine (**Burmese** / **English**) · Subtitle style (**Auto** / **Full line** / **Phrase**, live) · Slow OCR when idle |
 | **Text tank** | Ready to read · Holding · Playing / next up · Spoken — ဘယ်စာကြောင်း ဘယ်အဆင့်မှာ ရှိလဲ |
 | **Watcher log** | watcher output (အရောင်ခွဲထားတယ်) · Hide `[tank]` · Copy · ↓ Latest |
 | **Footer** | Frame rectangle, "Space = start / stop · R = READ on / off", settings `radio.json` မှာ သိမ်းတယ် |
@@ -258,7 +259,7 @@ Status pill မှာ မြင်ရနိုင်တဲ့ စကားလု
 - Apple Vision က မြန်မာစာ မဖတ်နိုင်ဘူး; BurVision က English မှာ အားနည်းတယ် — ဒါကြောင့် ကိုယ်ဖတ်မယ့် စာတန်း
   ဘာသာစကားအလိုက် ရွေးပါ။
 
-### 3b. Subtitle style — Auto / Line / Word (စာတန်းပုံစံ ၃ မျိုး)
+### 3b. Subtitle style — Auto / Line / Phrase (စာတန်းပုံစံ ၃ မျိုး)
 
 စာတန်း (subtitle) တွေက ပေါ်လာပုံ နှစ်မျိုးရှိတယ် — **စာကြောင်းပြည့်** (ဗီဒီယိုမှာပါပြီးသား subtitle၊ Telegram၊ creator captions)
 နဲ့ **စာတစ်လုံးချင်း ဝင်လာတဲ့** (YouTube auto-captions)။ RMSV က style ၃ မျိုးနဲ့ အဲ့ဒီနှစ်မျိုးလုံးကို ကိုင်တွယ်တယ် —
@@ -268,22 +269,22 @@ Status pill မှာ မြင်ရနိုင်တဲ့ စကားလု
 |---|---|---|
 | **Auto** (မူလ) | ရောနှောစာသား / မသေချာရင် | မူလ heuristics — ပုဒ်ဖြတ် (`။ . ! ? … ၊`) ပါရင် ချက်ချင်း · စာကြောင်းပြည့်သွားရင် ချက်ချင်း · မပါရင် `tail-frames` (~6 s) ထိန်း · ပျောက်သွားရင် stable ၂ frame နဲ့ ဖတ် |
 | **Line** (Full line) | ဗီဒီယိုမှာပါပြီးသား subtitle · SRT · Telegram · creator captions | Frame တစ်ခုလုံးကို **subtitle တစ်ခုတည်း** အဖြစ် ဖတ် — ၂ frame ဆက်တူတာနဲ့ ဖတ်ပြီး (6 s မစောင့်)၊ ပုဒ်ဖြတ်နဲ့ ဆုံးရင် ပထမ frame မှာပဲ ဖတ် |
-| **Word** (Word-by-word) | YouTube ရဲ့ စာတစ်လုံးချင်း ပေါ်လာတဲ့ auto-captions | **space ခြားတာနဲ့ အဲ့စကားလုံးကို ချက်ချင်းဖတ်** — မြန်ဆန်ပြီး ကြားထဲက ကျော်သွားတာ မရှိ (စက်ရုပ်ဆန်တဲ့ အသံ ခံစားရနိုင်တယ်)။ စာကြောင်းဆုံးက စကားလုံးကို နောက်စာသားလာတာနဲ့ / ပျောက်သွားတာနဲ့ / ~0.9 s ငြိမ်ရင် ဖတ် |
+| **Phrase** (Phrase mode) | YouTube ရဲ့ rolling auto-captions — စကားစုတစ်ခုချင်းလာတာ · စာတစ်ကြောင်းဆုံးတာ · အောက်ကနေပြည့်ပြီး အပေါ်ကို scroll တက်တာ | Tank ထဲမှာ **စာကြောင်းတစ်ကြောင်းလုံး စုဆောင်း**ပြီး ပုဒ်ဖြတ်နဲ့ ဆုံးမှ TTS ကို ပို့တယ် — English OCR: `. ! ? …` (3.5, Mr., U.S., e.g. လိုဟာ မဖြတ်) · မြန်မာ OCR: `။` နဲ့ `၊`။ Window တစ်ခုမှာ စာကြောင်းနှစ်ကြောင်းပါရင် နှစ်ကြောင်းခွဲပို့တယ်။ ပုဒ်ဖြတ်မပါဘဲ ပျောက်သွား / screen blank / caption အသစ်စ / ~1.2 s ငြိမ် / ၂၅ လုံးကျော် (last comma မှာဖြတ်) ရင် flush — ၂ frame သို့မဟုတ် ယုံကြည်မှုရှိတဲ့ frame တစ်ခုနဲ့ confirm ဖြစ်မှသာ |
 
-- **Live ပြောင်းလို့ရ** — run နေစဉ်အတွင်း pill ရဲ့ ထိပ်ဆုံးတန်း **Auto | Line | Word** (သို့) panel ရဲ့ **Subtitle style**
+- **Live ပြောင်းလို့ရ** — run နေစဉ်အတွင်း pill ရဲ့ ထိပ်ဆုံးတန်း **Auto | Line | Phrase** (သို့) panel ရဲ့ **Subtitle style**
   (သို့) `POST /api/settings {"style": "stream"}` (သို့) stdin `style line`။ Watcher ကို **restart မလုပ်ဘူး**၊ READ state
   မပြောင်းဘူး၊ queue ထဲက စာတွေနဲ့ ဖတ်ပြီးသား repeat memory ဆက်ရှိတယ် (ဖတ်ပြီးသားကို ပြန်မဖတ်)။ Log ထဲမှာ
   `[style] subtitle style line` ပေါ်တယ်။
 - Setting ကို `radio.json` (`"style"`) မှာ သိမ်းတယ်၊ နောက် Start မှာ `--style X` နဲ့ ပြန်သုံးတယ်။
-- Tk panel မှာ **SUBTITLE STYLE** (Auto / Line / Word) ခလုတ်တွေရှိတယ် — web panel နဲ့ တူတူ live ပြောင်းတယ်။
+- Tk panel မှာ **SUBTITLE STYLE** (Auto / Line / Phrase) ခလုတ်တွေရှိတယ် — web panel နဲ့ တူတူ live ပြောင်းတယ်။
 - **Used-text tank (ဖတ်ပြီးသား စာမှတ်ဉာဏ်)** — Speaker က TTS မလုပ်ခင် စာကြောင်းတိုင်းကို နောက်ဆုံးဖတ်ပြီးသား စာသား ၁၀ ကြောင်းနဲ့
   (၈ စက္ကန့်အတွင်း) နှိုင်းယှဉ်တယ် — တူတာကို ကျော်၊ အရှေ့ပိုင်း ထပ်နေရင် အသစ်အဆုံးပိုင်းကိုပဲ ဖတ် (`[dup] skipped:` /
-  `[dup] trimmed:` log)။ Word mode မှာ OCR မှားဖတ်လို့ စကားလုံးတစ်လုံး နှစ်ခါဖတ်မိတာကို ဒါနဲ့ ကာကွယ်တယ်။
+  `[dup] trimmed:` log)။ Phrase mode မှာ OCR မှားဖတ်လို့ စာကြောင်းတစ်ခု နှစ်ခါဖတ်မိတာကို ဒါနဲ့ ကာကွယ်တယ်။
   "we", "no" လို စကားလုံးတိုတွေက ချက်ချင်း ထပ်မှသာ ကျော်တယ် — နောက်ပိုင်း တကယ်ပြန်ပါလာရင် ပြန်ဖတ်တယ်။ Latest Subtitle က ဒါကိုပါ ရှင်းတယ်။
-- **Word mode အတွက် OCR rate** — **2 fps** (သို့) **1 fps** က ပိုသင့်တော်တယ် (panel ရဲ့ OCR rate မှာ 1 fps ပါ ရွေးလို့ရပြီ)။
-  OCR မှားတဲ့ frame တစ်ခုကို စကားလုံးအဖြစ် မဖတ်အောင် စကားလုံးတစ်လုံးစီကို အတည်ပြုပြီးမှ ဖတ်တယ် — 1 fps မှာ
-  စောင့်ချိန် မရှည်အောင် ယုံကြည်မှုရှိတဲ့ frame တစ်ခုတည်းနဲ့ လက်ခံတယ်။ OCR မှားချက်ကို frame အချင်းချင်း fuzzy
-  overlap နဲ့ ကိုင်တွယ်ပြီး ဖတ်ပြီးသား စကားလုံးတွေကို မှတ်ထားတာကြောင့် စာသားတစ်ခုလုံး ပြန်ဖတ်မိတာ မရှိတော့ဘူး။
+- **Phrase mode အတွက် OCR rate** — **2 fps** (သို့) **1 fps** က ပိုသင့်တော်တယ် (panel ရဲ့ OCR rate မှာ 1 fps ပါ ရွေးလို့ရပြီ)။
+  Frame တစ်ခုချင်း OCR မှားချက်ကို fuzzy overlap နဲ့ ကိုင်တွယ်ပြီး စာသားက မျက်နှာပြင်ပေါ် ရှိနေသေးရင် နောက်
+  frame ရဲ့ မှန်ကန်တဲ့ reading က အရင်ဟာကို အစားထိုးတယ်။ 1 fps မှာ စောင့်ချိန် မရှည်အောင် ယုံကြည်မှုရှိတဲ့
+  frame တစ်ခုတည်းနဲ့ လက်ခံတယ်။ ဖတ်ပြီးသား စာကြောင်းတွေကို မှတ်ထားတာကြောင့် scroll လုပ်ရင်း ပြန်ဖတ်မိတာ မရှိဘူး။
 
 ### 4. READ button (OCR ကို ဘယ်ချိန်စဖတ်မလဲ)
 
@@ -291,7 +292,7 @@ Status pill မှာ မြင်ရနိုင်တဲ့ စကားလု
   `--start-paused` နဲ့ ဖွင့်တယ်။ Frame နဲ့ **READ** ခလုတ်လေး ချက်ချင်းပေါ်တယ်၊ ဒါပေမဲ့ watcher က **ခေတ္တရပ်ထား**တယ် —
   status pill က `PAUSED — READ is off`၊ log ထဲမှာ `[gate] reading paused`။ ဒီအချိန်မှာ စာတန်းမဖတ်ဘူး၊ အသံမထွက်ဘူး။
 - **Screen ပေါ်က READ container** (frame လိုပဲ float ဖြစ်နေတဲ့ အတန်းငါးတန်း pill — monitor ဘယ်ခုမဆို ရွှေ့လို့ရ):
-  - **Auto / Line / Word ကို click** (ထိပ်ဆုံးအတန်း) → subtitle style ပြောင်း (live — restart မလို၊ READ မပြောင်း၊
+  - **Auto / Line / Phrase ကို click** (ထိပ်ဆုံးအတန်း) → subtitle style ပြောင်း (live — restart မလို၊ READ မပြောင်း၊
     log `[style] subtitle style line` / `stream` / `auto`)။ Panel က setting ကို သိမ်းတယ်၊ queue နဲ့ ဖတ်ပြီးသား repeat memory
     ဆက်ထိန်းတယ် (ဖတ်ပြီးသားကို ပြန်မဖတ်)။ Web/Tk panel ရဲ့ **Subtitle style** နဲ့ တူတူ setting ပဲ။
   - **မြန်မာ / English ကို click** (ဒုတိယအတန်း) → OCR engine ပြောင်း (စိမ်း = ရွေးထားတဲ့ engine၊ log `[ocr] engine
@@ -328,7 +329,7 @@ Status pill မှာ မြင်ရနိုင်တဲ့ စကားလု
 ### 5. Tk panel (`.venv/bin/python -u radio_gui.py --autostart`)
 
 Web panel နဲ့ တူတူ logic — status pill, START/STOP, **READ** Checkbutton (အမှန်ခြစ်မှ rectangle ကို ဖတ်တယ်), speech speed,
-OCR rate, OCR ENGINE (Burmese / English), SUBTITLE STYLE (Auto / Line / Word — live switch), "Slow OCR when no subtitle (10s → 2s)" toggle, TEXT TANK,
+OCR rate, OCR ENGINE (Burmese / English), SUBTITLE STYLE (Auto / Line / Phrase — live switch), "Slow OCR when no subtitle (10s → 2s)" toggle, TEXT TANK,
 TRANSLATED → BURMESE, FRAME info။ Settings ကို `radio.json` တူတူ သိမ်းတယ်။ Web panel နဲ့ တစ်ပြိုင်နက် မဖွင့်ပါနဲ့။
 
 ### 6. Terminal command — `mysub`
@@ -481,7 +482,7 @@ vendor/
 | `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, screen-fit, always-on-top) + READ Checkbutton + Latest Subtitle ခလုတ် |
 | `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-paused`, stdin `read on`/`read off`/`reset`/`style X`, `ResetControl` (Latest Subtitle: tank + speaker ရှင်း၊ အသံရပ်), `StyleControl` (subtitle style live) |
 | `spoken_style.py` | Spoken-style Burmese for TTS — `သည်။` → `ပါတယ်။` / `တယ်။` (random 50/50), `ပါသည်။` → `ပါတယ်။`; all listening-style rules live here |
-| `watcher_frame.py` | Overlay frame + **floating READ container** (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade, five-row pill: STYLE switch = Auto \| Line \| Word, OCR switch = မြန်မာ \| English, READ click = read/pause, RECT switch = show/hide the rectangle, Latest Subtitle = old/misread text ရှင်း, drag = move) |
+| `watcher_frame.py` | Overlay frame + **floating READ container** (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade, five-row pill: STYLE switch = Auto \| Line \| Phrase, OCR switch = မြန်မာ \| English, READ click = read/pause, RECT switch = show/hide the rectangle, Latest Subtitle = old/misread text ရှင်း, drag = move) |
 | `capture.py` | Screen capture (`mss`), `region.json` + `toggle.json` load/save (button position + RECT switch state), region selection helper |
 | `region_picker.py` | တစ်ခါတည်း rectangle ရွေးတဲ့ overlay (`watch.py --select` / `capture.py --select`) |
 | `ocr.py` | English OCR — Apple Vision framework (pyobjc) |
@@ -601,7 +602,7 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 | `--interval S` | `1.0` | OCR အကြား စက္ကန့် (`1/fps`) |
 | `--speed X` | `1.3` | TTS speed |
 | `--tail-frames N` | `10` | စာကြောင်းပြီးမပြီး မသေချာရင် ဘယ်နှ frame ထိန်းမလဲ |
-| `--style auto\|line\|stream` | `auto` | Subtitle style: **auto** = ရောနှော heuristics · **line** = စာကြောင်းပြည့် subtitle (frame = subtitle တစ်ခု) · **stream** = စာတစ်လုံးချင်း auto-caption (space ခြားတာနဲ့ ဖတ်)။ run နေစဉ် stdin `style X` / pill နဲ့ live ပြောင်းလို့ရ |
+| `--style auto\|line\|stream` | `auto` | Subtitle style: **auto** = ရောနှော heuristics · **line** = စာကြောင်းပြည့် subtitle (frame = subtitle တစ်ခု) · **stream** = Phrase mode (rolling auto-captions ကို စာကြောင်းစုပြီး ပုဒ်ဖြတ်နဲ့ ဆုံးမှ ဖတ် — `. ! ? …` · `။ ၊`)။ run နေစဉ် stdin `style X` / pill နဲ့ live ပြောင်းလို့ရ |
 | `--stable N` | `2` | Queue မတင်ခင် ဘယ်နှ frame တည်ငြိမ်ရမလဲ |
 | `--idle-after S` / `--idle-interval S` | `10` / `2` | Idle mode (0 = ပိတ်) |
 | `--start-paused` | off | Frame ပြပြီး ရပ်ထားမယ် — stdin က `read on` ရောက်မှ OCR စတယ် (panel တွေ သုံးတယ်) |
@@ -647,7 +648,7 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
 - `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines, `clear()` က queue + pending tail + repeat memory ရှင်းပြီး epoch တိုး
 - `test_text_tank_styles.py` — subtitle styles: `auto`/`line`/`stream` switch (queue + memory kept, pending dropped, `clear()` resets stream), **line** (whole frame = one block, 2 frames or sentence end, replaced/blank flush, low-score flash dropped), **stream** (word queued at its space, paused caption not repeated, jumping frame queues every word once, scrolled overlap, blank flush, unrelated caption flushes pending first, Myanmar words, stall timeout, growing word resets stall, max-wait cap, apostrophes/contractions, switching to stream mid-sentence does not repeat)
-- `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic, RECT switch ပိတ်ရင် alpha 0 + hover/click မတုံ့ပြန်၊ ပြန်ဖွင့်ရင် bright ပြန်ဖြစ်ပြီး fade; floating READ container (အတန်း ၅ တန်း၊ 116×134): ထိပ်ဆုံး STYLE row (Auto / Line / Word — thirds click, callback, drag မှ trigger မဖြစ်, active segment စိမ်း), OCR row (ဘယ်ဘက် မြန်မာ / ညာဘက် English click က engine ကို ရွေး၊ callback + drag မှ trigger မဖြစ်၊ active segment စိမ်း + စာလုံးအရောင်), READ click က READ ကိုပဲ toggle (drag မှ toggle မလုပ်), RECT click က rectangle ကိုပဲ toggle, Latest Subtitle click က callback ကိုပဲ ခေါ်, ဘယ်အတန်းကနေ drag လုပ်လုပ် ရွေ့ပြီး trigger မဖြစ်, jitter သေးသေးဆို click, gate + style sync, Esc ရပ်, ON/OFF + RECT + Latest Subtitle အရောင်, knob/LED နေရာ, bin icon, divider ၄ ခု, saved/default position, RECT state သိမ်း/ပြန်သုံး, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
+- `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic, RECT switch ပိတ်ရင် alpha 0 + hover/click မတုံ့ပြန်၊ ပြန်ဖွင့်ရင် bright ပြန်ဖြစ်ပြီး fade; floating READ container (အတန်း ၅ တန်း၊ 116×134): ထိပ်ဆုံး STYLE row (Auto / Line / Phrase — thirds click, callback, drag မှ trigger မဖြစ်, active segment စိမ်း), OCR row (ဘယ်ဘက် မြန်မာ / ညာဘက် English click က engine ကို ရွေး၊ callback + drag မှ trigger မဖြစ်၊ active segment စိမ်း + စာလုံးအရောင်), READ click က READ ကိုပဲ toggle (drag မှ toggle မလုပ်), RECT click က rectangle ကိုပဲ toggle, Latest Subtitle click က callback ကိုပဲ ခေါ်, ဘယ်အတန်းကနေ drag လုပ်လုပ် ရွေ့ပြီး trigger မဖြစ်, jitter သေးသေးဆို click, gate + style sync, Esc ရပ်, ON/OFF + RECT + Latest Subtitle အရောင်, knob/LED နေရာ, bin icon, divider ၄ ခု, saved/default position, RECT state သိမ်း/ပြန်သုံး, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
 - `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`, `--style`), `[gate]` lines → READ state, `[ocr]` line → `_set_ocr`, `[style]` line → `_set_style` (live stdin, no restart), `[my]` translated line, `[reset]` က transcript ရှင်း
 - `test_tts_english.py` — English number verbalization
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)

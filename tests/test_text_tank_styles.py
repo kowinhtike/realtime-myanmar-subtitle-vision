@@ -12,7 +12,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import text_tank  # noqa: E402
-from text_tank import STYLES, TextTank, split_words  # noqa: E402
+from text_tank import STYLES, TextTank, split_phrases, split_words  # noqa: E402
 
 
 class StyleSwitchTests(unittest.TestCase):
@@ -53,15 +53,15 @@ class StyleSwitchTests(unittest.TestCase):
         self.assertEqual(t.snapshot()["pending"], "")
         self.assertEqual(t.queue_size(), 0)
 
-    def test_clear_resets_stream_state_and_counts_held_word(self):
+    def test_clear_resets_stream_state_and_counts_held_phrase(self):
         t = TextTank(style="stream")
-        t.feed("Ugh,")  # held pending word
-        self.assertEqual(t.snapshot()["pending"], "Ugh,")
+        t.feed("Ugh, not")  # held unfinished phrase (no punctuation yet)
+        self.assertEqual(t.snapshot()["pending"], "Ugh, not")
         self.assertEqual(t.clear(), 1)
         self.assertEqual(t.snapshot()["pending"], "")
         self.assertEqual(t.queue_size(), 0)
-        # the same word can be spoken again after Latest Subtitle
-        self.assertEqual(t.feed("Ugh, not"), "Ugh,")
+        # the same phrase can be spoken again after Latest Subtitle
+        self.assertEqual(t.feed("Ugh, not again."), "Ugh, not again.")
 
 
 class LineStyleTests(unittest.TestCase):
@@ -146,126 +146,186 @@ class SplitWordsTests(unittest.TestCase):
         self.assertEqual(split_words("   "), [])
 
 
+class PhraseSplitTests(unittest.TestCase):
+    """Sentence boundaries of Phrase mode (English . ! ? … and Burmese ။ ၊)."""
+
+    def test_english_sentence_cut_and_remainder(self):
+        self.assertEqual(split_phrases("Ugh, not again. I think"),
+                         (["Ugh, not again."], "I think"))
+        self.assertEqual(split_phrases("I think so. We go now. And"),
+                         (["I think so.", "We go now."], "And"))
+        self.assertEqual(split_phrases("Run! Wait... What? ok"),
+                         (["Run!", "Wait...", "What?"], "ok"))
+        self.assertEqual(split_phrases("No punctuation here"), ([], "No punctuation here"))
+
+    def test_decimals_and_abbreviations_are_not_cuts(self):
+        self.assertEqual(split_phrases("It costs 3.5 dollars. Mr. Smith went home."),
+                         (["It costs 3.5 dollars.", "Mr. Smith went home."], ""))
+        self.assertEqual(split_phrases("The U.S. Army is here. Next"),
+                         (["The U.S. Army is here."], "Next"))
+        self.assertEqual(split_phrases("J. K. Rowling wrote it. Yes"),
+                         (["J. K. Rowling wrote it."], "Yes"))
+        self.assertEqual(split_phrases("I saw example.com today. Ok"),
+                         (["I saw example.com today."], "Ok"))
+        self.assertEqual(split_phrases("He said \"Stop.\" Then left."),
+                         (["He said \"Stop.\"", "Then left."], ""))
+
+    def test_burmese_cuts_at_sentence_and_clause_marks(self):
+        self.assertEqual(
+            split_phrases("ငါ ဒီမှာ ရှိတယ်။ မင်း ဘယ်မှာလဲ။ ငါ"),
+            (["ငါ ဒီမှာ ရှိတယ်။", "မင်း ဘယ်မှာလဲ။"], "ငါ"),
+        )
+        self.assertEqual(
+            split_phrases("ငါ ဒီမှာ၊ မင်း ဘယ်မှာ။"),
+            (["ငါ ဒီမှာ၊", "မင်း ဘယ်မှာ။"], ""),
+        )
+
+
 class StreamStyleTests(unittest.TestCase):
-    def test_each_word_is_queued_when_its_space_appears(self):
+    """Phrase mode (style "stream"): rolling captions are collected and read sentence by sentence."""
+
+    def test_phrase_is_collected_until_a_sentence_ends(self):
         t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertIsNone(t.feed("Ugh,"))  # only the first word: still being typed
-        self.assertEqual(t.snapshot()["pending"], "Ugh,")
-        self.assertEqual(t.feed("Ugh, not"), "Ugh,")  # space after "Ugh," -> read it now
-        self.assertEqual(t.snapshot()["pending"], "not")
-        self.assertEqual(t.feed("Ugh, not again"), "not")
-        self.assertEqual(t.feed("Ugh, not again."), "again.")  # sentence end -> read at once
+        self.assertIsNone(t.feed("I think"))  # no punctuation yet: held in the buffer
+        self.assertEqual(t.snapshot()["pending"], "I think")
+        self.assertIsNone(t.feed("I think so"))  # phrase grew, still unfinished
+        self.assertEqual(t.snapshot()["pending"], "I think so")
+        self.assertEqual(t.feed("I think so. We"), "I think so.")  # cut at '.', "We" held
+        self.assertEqual(t.snapshot()["pending"], "We")
+        self.assertEqual(t.feed("I think so. We go now."), "We go now.")
         self.assertEqual(t.snapshot()["pending"], "")
-        self.assertEqual(t.snapshot()["queue"], ["Ugh,", "not", "again."])
-        self.assertEqual(t.snapshot()["spoken"], ["Ugh,", "not", "again."])
+        self.assertEqual(t.snapshot()["queue"], ["I think so.", "We go now."])
+
+    def test_several_sentences_in_one_window_are_queued_in_order(self):
+        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
+        out = t.feed("First one. Second one! Third")
+        self.assertEqual(out, "First one.\nSecond one!")
+        self.assertEqual(t.snapshot()["pending"], "Third")
+        self.assertEqual(t.snapshot()["queue"], ["First one.", "Second one!"])
+
+    def test_scrolling_window_accumulates_the_whole_phrase(self):
+        # YouTube rolling captions: the lower line fills up and scrolls to the top; the window
+        # only shows part of the sentence, the buffer keeps the whole phrase
+        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
+        self.assertIsNone(t.feed("the quick brown"))
+        self.assertIsNone(t.feed("the quick brown fox jumps"))
+        self.assertIsNone(t.feed("brown fox jumps over the"))  # scrolled up, bottom fills
+        self.assertEqual(t.snapshot()["pending"], "the quick brown fox jumps over the")
+        self.assertIsNone(t.feed("fox jumps over the lazy dog"))
+        self.assertEqual(t.snapshot()["pending"], "the quick brown fox jumps over the lazy dog")
+        self.assertEqual(t.feed("the lazy dog."), "the quick brown fox jumps over the lazy dog.")
+        self.assertEqual(t.snapshot()["pending"], "")
+
+    def test_scrolled_window_past_queued_sentence_continues_pending_phrase(self):
+        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
+        self.assertEqual(t.feed("I think so. We go now"), "I think so.")
+        # the window scrolls past the queued sentence; the unfinished phrase is still the same
+        self.assertEqual(t.feed("We go now. Next part"), "We go now.")
+        self.assertEqual(t.snapshot()["pending"], "Next part")
+        self.assertEqual(t.snapshot()["queue"], ["I think so.", "We go now."])
+
+    def test_burmese_phrases_cut_at_punctuation(self):
+        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
+        self.assertEqual(t.feed("ငါ ဒီမှာ ရှိတယ်။"), "ငါ ဒီမှာ ရှိတယ်။")
+        self.assertIsNone(t.feed("ငါ ဒီမှာ ရှိတယ်။ မင်း ဘယ်မှာ"))
+        self.assertEqual(t.snapshot()["pending"], "မင်း ဘယ်မှာ")
+        self.assertEqual(t.feed("ငါ ဒီမှာ ရှိတယ်။ မင်း ဘယ်မှာလဲ။"), "မင်း ဘယ်မှာလဲ။")
+        # a clause comma '၊' is also a cut
+        t2 = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
+        self.assertEqual(t2.feed("ငါ ဒီမှာ၊ မင်း ဘယ်မှာ။"), "ငါ ဒီမှာ၊\nမင်း ဘယ်မှာ။")
 
     def test_paused_caption_is_not_read_twice(self):
         t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertIsNone(t.feed("Ugh,"))
-        self.assertEqual(t.feed("Ugh, not"), "Ugh,")
+        self.assertEqual(t.feed("Ugh, not again."), "Ugh, not again.")
         for _ in range(4):
-            self.assertIsNone(t.feed("Ugh, not"))  # nothing new -> nothing queued
-        self.assertEqual(t.snapshot()["queue"], ["Ugh,"])
+            self.assertIsNone(t.feed("Ugh, not again."))  # nothing new -> nothing queued
+        self.assertEqual(t.queue_size(), 1)
 
-    def test_a_jumping_frame_queues_every_word_once(self):
+    def test_unpunctuated_phrase_flushes_on_blank(self):
         t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        out = t.feed("Ugh, not again. I think")
-        self.assertEqual(out, "Ugh, not again.\nI")  # sentence chunks, nothing skipped
-        self.assertEqual(t.snapshot()["queue"], ["Ugh, not again.", "I"])
-        self.assertEqual(t.snapshot()["pending"], "think")  # last word waits for its space
-        self.assertEqual(t.feed("Ugh, not again. I think so."), "think so.")  # sentence end
-        self.assertEqual(t.snapshot()["pending"], "")
-
-    def test_low_score_first_frame_waits_for_confirmation(self):
-        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertIsNone(t.feed("Ugh, not", [0.5]))  # not confirmed yet -> whole text pending
-        self.assertEqual(t.snapshot()["pending"], "Ugh, not")
-        self.assertEqual(t.feed("Ugh, not", [0.5]), "Ugh,")  # confirmed by previous frame
-        self.assertEqual(t.snapshot()["pending"], "not")
-
-    def test_scrolled_window_keeps_overlap_and_reads_only_new_words(self):
-        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertIsNone(t.feed("Ugh,"))
-        self.assertEqual(t.feed("Ugh, not"), "Ugh,")
-        self.assertEqual(t.feed("Ugh, not again."), "not again.")
-        # the caption scrolls: the finished line moves up, the next one starts below it
-        self.assertIsNone(t.feed("not again. I"))
-        self.assertEqual(t.feed("not again. I think"), "I")
-        self.assertEqual(t.feed("I think so."), "think so.")
-        self.assertEqual(t.snapshot()["queue"], ["Ugh,", "not again.", "I", "think so."])
-
-    def test_blank_screen_flushes_the_pending_word(self):
-        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertIsNone(t.feed("Ugh,", [0.95]))
-        self.assertEqual(t.feed("", []), "Ugh,")
+        self.assertIsNone(t.feed("Oh no", [0.95]))
+        self.assertEqual(t.feed("", []), "Oh no")  # caption vanished without punctuation
         self.assertEqual(t.snapshot()["pending"], "")
         self.assertIsNone(t.feed("", []))  # nothing left to flush
 
-    def test_low_score_one_frame_word_is_dropped_on_blank(self):
+    def test_low_score_one_frame_phrase_is_dropped_on_blank(self):
         t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertIsNone(t.feed("Ugh,", [0.4]))
+        self.assertIsNone(t.feed("Oh no", [0.4]))
         self.assertIsNone(t.feed("", []))
         self.assertEqual(t.queue_size(), 0)
 
-    def test_unrelated_caption_flushes_the_pending_word_first(self):
+    def test_unrelated_caption_flushes_phrase_then_starts_new(self):
         t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertEqual(t.feed("Ugh, not"), "Ugh,")  # pending "not"
-        out = t.feed("Something else entirely")
-        self.assertEqual(out, "not\nSomething else")  # pending word first, then the new words
-        self.assertEqual(t.snapshot()["queue"], ["Ugh,", "not", "Something else"])
-        self.assertEqual(t.snapshot()["pending"], "entirely")
+        self.assertIsNone(t.feed("Oh no", [0.95]))
+        out = t.feed("Something else entirely", [0.95])
+        self.assertEqual(out, "Oh no")  # old phrase first, new caption starts fresh
+        self.assertEqual(t.snapshot()["pending"], "Something else entirely")
+        self.assertEqual(t.feed("Something else entirely.", [0.95]), "Something else entirely.")
+        self.assertEqual(t.snapshot()["queue"], ["Oh no", "Something else entirely."])
 
-    def test_myanmar_words_are_queued_at_spaces_and_sentence_end(self):
-        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertIsNone(t.feed("ငါ"))
-        self.assertEqual(t.feed("ငါ ဒီမှာ"), "ငါ")
-        self.assertEqual(t.feed("ငါ ဒီမှာ ရှိတယ်။"), "ဒီမှာ ရှိတယ်။")
-        self.assertEqual(t.snapshot()["queue"], ["ငါ", "ဒီမှာ ရှိတယ်။"])
-
-    def test_stall_timeout_queues_the_last_word(self):
+    def test_stall_timeout_flushes_an_unpunctuated_phrase(self):
         t = TextTank(style="stream", stream_stall_ms=800, stream_max_wait_ms=60000)
         with mock.patch.object(text_tank.time, "monotonic", return_value=100.0):
-            self.assertIsNone(t.feed("Ugh,"))
+            self.assertIsNone(t.feed("Oh no"))
         with mock.patch.object(text_tank.time, "monotonic", return_value=100.5):
-            self.assertIsNone(t.feed("Ugh,"))  # only 0.5 s unchanged -> still waiting
+            self.assertIsNone(t.feed("Oh no"))  # only 0.5 s unchanged -> still waiting
         with mock.patch.object(text_tank.time, "monotonic", return_value=100.9):
-            self.assertEqual(t.feed("Ugh,"), "Ugh,")  # 0.9 s unchanged -> the caption finished
+            self.assertEqual(t.feed("Oh no"), "Oh no")  # 0.9 s unchanged -> caption finished
         self.assertEqual(t.snapshot()["pending"], "")
-        self.assertIsNone(t.feed("Ugh,"))  # already spoken
+        self.assertIsNone(t.feed("Oh no"))  # already spoken
 
-    def test_growing_word_resets_the_stall_timer(self):
+    def test_growing_phrase_resets_the_stall_timer(self):
         t = TextTank(style="stream", stream_stall_ms=800, stream_max_wait_ms=60000)
-        self.assertEqual(t.feed("Ugh, n"), "Ugh,")  # "Ugh," finished, "n" held pending
-        with mock.patch.object(text_tank.time, "monotonic", return_value=100.6):
-            self.assertIsNone(t.feed("Ugh, no"))  # grew -> stall timer restarts
-        with mock.patch.object(text_tank.time, "monotonic", return_value=101.0):
-            self.assertIsNone(t.feed("Ugh, not"))  # only 0.4 s since it grew
-        with mock.patch.object(text_tank.time, "monotonic", return_value=101.9):
-            self.assertEqual(t.feed("Ugh, not"), "not")  # 0.9 s unchanged -> done
+        clock = [100.0]
+        with mock.patch.object(text_tank.time, "monotonic", side_effect=lambda: clock[0]):
+            self.assertIsNone(t.feed("Oh"))
+            clock[0] = 100.6
+            self.assertIsNone(t.feed("Oh no"))  # grew -> stall timer restarts
+            clock[0] = 101.0
+            self.assertIsNone(t.feed("Oh no way"))  # only 0.4 s since it grew
+            clock[0] = 101.9
+            self.assertEqual(t.feed("Oh no way"), "Oh no way")  # 0.9 s unchanged -> done
 
-    def test_max_wait_caps_a_word_that_keeps_changing(self):
+    def test_long_unpunctuated_phrase_is_cut_at_word_limit_or_comma(self):
+        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000,
+                     phrase_max_words=6, phrase_max_chars=120)
+        out = t.feed("one two three four five six seven eight")
+        self.assertEqual(out, "one two three four five six")
+        self.assertEqual(t.snapshot()["pending"], "seven eight")
+        t2 = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000,
+                      phrase_max_words=8, phrase_max_chars=40)
+        self.assertEqual(t2.feed("this is a long phrase, and it keeps going on and on"),
+                         "this is a long phrase,")
+        self.assertEqual(t2.snapshot()["pending"], "and it keeps going on and on")
+
+    def test_max_wait_caps_a_phrase_that_keeps_growing(self):
         t = TextTank(style="stream", stream_stall_ms=800, stream_max_wait_ms=1000)
         clock = [200.0]
         with mock.patch.object(text_tank.time, "monotonic", side_effect=lambda: clock[0]):
-            self.assertEqual(t.feed("Ugh, n"), "Ugh,")  # pending "n" since 200.0
-            clock[0] = 200.3
-            self.assertIsNone(t.feed("Ugh, nx"))  # grows
-            clock[0] = 200.6
-            self.assertIsNone(t.feed("Ugh, nxt"))  # grows
-            clock[0] = 200.9
-            self.assertIsNone(t.feed("Ugh, nxte"))  # grows
+            self.assertIsNone(t.feed("Okay"))
+            clock[0] = 200.4
+            self.assertIsNone(t.feed("Okay then"))
+            clock[0] = 200.8
+            self.assertIsNone(t.feed("Okay then we"))
             clock[0] = 201.2
-            self.assertEqual(t.feed("Ugh, nxtew"), "nxtew")  # 1.2 s > max wait -> queued anyway
+            self.assertEqual(t.feed("Okay then we go"), "Okay then we go")  # > 1 s open -> flushed
         self.assertEqual(t.snapshot()["pending"], "")
 
-    def test_english_apostrophes_and_contractions_stay_whole(self):
+    def test_ocr_misread_is_corrected_while_the_phrase_is_still_visible(self):
         t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertEqual(t.feed("We don't"), "We")  # "We" done, "don't" still held
-        self.assertEqual(t.snapshot()["pending"], "don't")
-        self.assertEqual(t.feed("We don't have"), "don't")  # contraction stays one word
-        self.assertEqual(t.feed("We don't have much"), "have")
-        self.assertEqual(t.snapshot()["queue"], ["We", "don't", "have"])
-        self.assertEqual(t.snapshot()["pending"], "much")
+        self.assertIsNone(t.feed("I thlnk so", [0.95]))
+        self.assertEqual(t.snapshot()["pending"], "I thlnk so")
+        # the next frame reads the same phrase correctly: the newest reading replaces it
+        self.assertEqual(t.feed("I think so.", [0.95]), "I think so.")
+        self.assertEqual(t.snapshot()["queue"], ["I think so."])
+
+    def test_misread_word_in_scrolled_overlap_does_not_repeat_queued_sentence(self):
+        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
+        self.assertEqual(t.feed("I think so. We go now."), "I think so.\nWe go now.")
+        # OCR misreads "think" -> "thlnk" while the old sentence is still on screen
+        self.assertIsNone(t.feed("I thlnk so. We go now."))
+        self.assertEqual(t.feed("I thlnk so. We go now. Next."), "Next.")
+        self.assertEqual(t.snapshot()["queue"], ["I think so.", "We go now.", "Next."])
 
     def test_switching_to_stream_mid_sentence_does_not_repeat(self):
         t = TextTank(duplicate=0.85, memory_ttl=60)
@@ -277,76 +337,28 @@ class StreamStyleTests(unittest.TestCase):
 
 
 class StreamRobustnessTests(unittest.TestCase):
-    """OCR misreads / repeated frames in word-by-word mode: no repeats, no garbled words."""
-
-    def test_misread_pending_word_keeps_the_first_reading(self):
-        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertEqual(t.feed("Ugh, not"), "Ugh,")  # pending "not"
-        self.assertIsNone(t.feed("Ugh, nat"))  # OCR misread the pending word: nothing new
-        self.assertEqual(t.snapshot()["pending"], "not")  # first reading kept
-        # the space after the word appears: speak "not" (not "nat"), then the next word
-        self.assertEqual(t.feed("Ugh, nat again."), "not\nagain.")
-        self.assertEqual(t.snapshot()["queue"], ["Ugh,", "not", "again."])
-        self.assertEqual(t.snapshot()["pending"], "")
-
-    def test_misread_word_in_overlap_does_not_repeat_committed_words(self):
-        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertEqual(t.feed("I think so."), "I think so.")
-        # OCR misreads "think" -> "thlnk" while the sentence is still on screen: only the new word
-        self.assertEqual(t.feed("I thlnk so. today we"), "today")
-        self.assertEqual(t.feed("I thlnk so. today we go."), "we go.")
-        self.assertEqual(t.snapshot()["queue"], ["I think so.", "today", "we go."])
-
-    def test_fuzzy_overlap_without_spaces_keeps_myanmar_stream(self):
-        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertEqual(t.feed("ငါ ဒီမှာ ရှိတယ်။"), "ငါ ဒီမှာ ရှိတယ်။")
-        # a misread character in the still-visible text must not queue the whole window again
-        self.assertIsNone(t.feed("ငါ ဒီမာ ရှိတယ်။"))
-        self.assertEqual(t.queue_size(), 1)
-
-    def test_repeated_window_makes_a_low_score_pending_word_stable(self):
-        t = TextTank(style="stream", stream_stall_ms=800, stream_max_wait_ms=60000)
-        with mock.patch.object(text_tank.time, "monotonic", return_value=300.0):
-            self.assertIsNone(t.feed("Ugh,", [0.5]))  # low score, 1 frame -> pending
-        with mock.patch.object(text_tank.time, "monotonic", return_value=300.5):
-            self.assertIsNone(t.feed("Ugh,", [0.5]))  # same window again -> stable (2), still < stall
-        self.assertEqual(t.snapshot()["stable"], 2)
-        with mock.patch.object(text_tank.time, "monotonic", return_value=300.9):
-            self.assertEqual(t.feed("Ugh,", [0.5]), "Ugh,")  # stalled + stable -> queued
-
-    def test_low_confidence_one_frame_word_replaced_by_new_caption_is_dropped(self):
-        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertIsNone(t.feed("Ugh,", [0.4]))  # one low-confidence frame: never confirmed
-        self.assertEqual(t.feed("Something else", [0.95]), "Something")
-        self.assertEqual(t.snapshot()["queue"], ["Something"])  # "Ugh," was not spoken
-        self.assertEqual(t.snapshot()["pending"], "else")
+    """Phrase mode edge cases: confirmation, slow OCR, low-confidence frames."""
 
     def test_slow_ocr_accepts_one_confident_frame(self):
         # at 1 fps waiting for a second frame costs a whole second: a good single frame counts
         slow = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000, frame_interval=1.0)
-        self.assertEqual(slow.feed("We don't", [0.8]), "We")
-        self.assertEqual(slow.snapshot()["pending"], "don't")
+        self.assertEqual(slow.feed("We don't go.", [0.8]), "We don't go.")
         normal = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000, frame_interval=0.5)
-        self.assertIsNone(normal.feed("We don't", [0.8]))  # fast OCR: wait for the next frame
-        self.assertEqual(normal.snapshot()["pending"], "We don't")
+        self.assertIsNone(normal.feed("We don't go.", [0.8]))  # fast OCR: wait for the next frame
+        self.assertEqual(normal.snapshot()["pending"], "We don't go.")
+        self.assertEqual(normal.feed("We don't go.", [0.8]), "We don't go.")  # second frame confirms
 
-    def test_flushed_word_joins_the_stream_memory(self):
+    def test_low_confidence_one_frame_phrase_replaced_by_new_caption_is_dropped(self):
         t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
-        self.assertEqual(t.feed("Ugh, not"), "Ugh,")  # pending "not"
-        # the caption jumps to a new line: "not" is flushed, then the new words are read
-        self.assertEqual(t.feed("Something else entirely"), "not\nSomething else")
-        self.assertEqual(t.snapshot()["queue"], ["Ugh,", "not", "Something else"])
+        self.assertIsNone(t.feed("Oh no", [0.4]))  # one low-confidence frame: never confirmed
+        self.assertEqual(t.feed("Something else.", [0.95]), "Something else.")
+        self.assertEqual(t.snapshot()["queue"], ["Something else."])  # "Oh no" was not spoken
 
-    def test_short_word_repeated_later_in_the_stream_is_queued(self):
-        t = TextTank(style="stream", duplicate=0.85, memory_ttl=60,
-                     stream_stall_ms=5000, stream_max_wait_ms=60000)
-        clock = [100.0]
-        with mock.patch.object(text_tank.time, "monotonic", side_effect=lambda: clock[0]):
-            self.assertEqual(t.feed("We don't", [0.95]), "We")
-            clock[0] = 103.0  # 3 s later the same short word is a new word
-            self.assertEqual(t.feed("We don't have we go", [0.95]), "don't have we")
-        self.assertEqual(t.snapshot()["queue"], ["We", "don't have we"])
-        self.assertEqual(t.snapshot()["pending"], "go")
+    def test_repeated_window_confirms_a_low_score_phrase(self):
+        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
+        self.assertIsNone(t.feed("Oh no", [0.5]))
+        self.assertIsNone(t.feed("Oh no", [0.5]))  # second frame confirms it (no cut yet)
+        self.assertEqual(t.feed("", []), "Oh no")  # caption vanished -> flushed
 
 
 if __name__ == "__main__":
