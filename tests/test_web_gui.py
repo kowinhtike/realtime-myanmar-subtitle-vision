@@ -454,6 +454,29 @@ class HttpApiTests(_PanelCase):
             self.assertIn(marker, html)
         self.assertIn("openGuide()", html)
 
+    def test_tip_button_sits_between_guide_and_start(self):
+        code, _ctype, raw = self._request("/")
+        self.assertEqual(code, 200)
+        html = raw.decode("utf-8")
+        i_guide = html.index('id="guideBtn"')
+        i_tip = html.index('id="tipBtn"')
+        i_toggle = html.index('id="toggleBtn"')
+        self.assertLess(i_guide, i_tip)
+        self.assertLess(i_tip, i_toggle)
+        seg = html[i_tip - 20:i_toggle]
+        self.assertIn('class="btn-tea top-btn"', seg)
+        self.assertIn('href="https://donate-win.netlify.app/"', seg)
+        self.assertIn('target="_blank"', seg)
+        self.assertIn('rel="noopener"', seg)
+        self.assertIn("ကော်ဖီတိုက်ရန်", seg)
+        self.assertIn('stroke="currentColor"', seg)  # inline SVG follows the gold text colour
+        self.assertNotIn("☕", seg)  # no emoji in the button (its colours cannot be themed)
+        # gold theme tokens + the support URL is synced into the top-bar button too
+        self.assertIn("--tip: #ffd166", html)
+        self.assertIn("--tip-strong: #ffe08a", html)
+        self.assertIn(".btn-tea:hover", html)
+        self.assertIn('"supportBtn", "supportLink", "tipBtn"', html)
+
     def test_state_has_app_fields_and_permission(self):
         code, st = self._json("/api/state")
         self.assertEqual(code, 200)

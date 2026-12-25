@@ -2,7 +2,7 @@
 
 **Realtime screen subtitles read aloud in Burmese — on macOS**
 
-![Tests: 338 passed](https://img.shields.io/badge/tests-338%20passed-brightgreen.svg)
+![Tests: 339 passed](https://img.shields.io/badge/tests-339%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -53,11 +53,12 @@ Python, all models and the translator engine are bundled inside the app — no i
    Pick the subtitle style with **Line | Phrase** on the pill's top row and the OCR engine with
    **မြန်မာ | English** on the second row.
 7. Quit with **Cmd+Q** or the **Quit app** button in the top-right of the panel.
-   New here? The **Guide** button (between About and Start listening) opens a Burmese step-by-step guide (6 steps + tips); it also opens by itself on first run and stays closed after that.
+   New here? The **Guide** button (next to About) opens a Burmese step-by-step guide (6 steps + tips); it also opens by itself on first run and stays closed after that.
+   The gold-outlined **ကော်ဖီတိုက်ရန်** button (tea-cup icon, between Guide and Start listening) opens the optional tip page in a new browser tab.
 
 - Settings/data: `~/Library/Application Support/RMSV/` (`radio.json`, `region.json`, `toggle.json`) · log: `/tmp/frame.log`
 - Licences: the **About** button in the app, the `LICENSES/` folder in the dmg, or `RMSV.app/Contents/Resources/licenses/`
-- Enjoying it? **☕ [Buy me a coffee](https://donate-win.netlify.app/)** (KBZPay / Aya Pay / WavePay / MMQR) — purely voluntary, nothing is unlocked.
+- Enjoying it? **☕ [Buy me a coffee](https://donate-win.netlify.app/)** (KBZPay / Aya Pay / WavePay / MMQR) — or the gold **ကော်ဖီတိုက်ရန်** button in the top bar — purely voluntary, nothing is unlocked.
 - Developer: **Ko Win Htike** (kowinhtike)
 - Build it yourself → [Build the macOS app](#-build-the-macos-app) · Landing page: [**https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/**](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/) ·
   Windows porting: [`docs/PLATFORMS.md`](docs/PLATFORMS.md)
@@ -80,7 +81,7 @@ Python, all models and the translator engine are bundled inside the app — no i
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | how to run the 338 tests |
+| [Tests](#-tests) | how to run the 339 tests |
 | [Troubleshooting](#-troubleshooting) | symptom → fix table |
 | [Privacy & security](#-privacy--security) | local-only, LAN caveat |
 | [Limitations & roadmap](#-limitations--roadmap) | what is not done yet |
@@ -189,7 +190,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (this also stops the watcher child).
 - Tk panel instead: `.venv/bin/python -u radio_gui.py --autostart` (do not autostart both at the same time —
   you would get two watchers).
-- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 338 tests OK.
+- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 339 tests OK.
 
 ---
 
@@ -510,7 +511,7 @@ vendor/
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
 | `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
-| `tests/` | 338 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
+| `tests/` | 339 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
 | `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
 | `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | How to contribute · Contributor Covenant 2.1 · how to report a vulnerability privately |
@@ -656,7 +657,7 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 338 tests ... OK   (no models needed, ~5 s)
+# → Ran 339 tests ... OK   (no models needed, ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
@@ -672,7 +673,7 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 - `test_backends.py` — `platform_name`, `available()`, `BackendUnavailable`, macOS adapters (overlay/ocr/audio/permissions), `parent_gone`, Windows stubs, unknown platform
 - `test_launcher.py` — single-instance lock, `instance.url`, port probing + fallback, `shutdown()` idempotence, `/api/quit` callback, headless subprocess single-instance + SIGTERM exit
 - `test_build_app.py` — `Info.plist` keys, launcher shell script, `icon.icns` sizes, site-packages/base-python/PaddleOCR pruning, model + vendor copies, app file copy, READ ME FIRST text, `remove_tree`, size/hash helpers
-- `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), READ toggle (start paused, `/api/read` on/off, restarts keep READ state), `/api/reset` (409 when stopped, clears the transcript when running), floating container OCR line → save + restart with the other engine (READ state kept, no restart loop), subtitle style saved + passed as `--style`, live switch without restart (`/api/settings {"style": …}`, pill `[style]` line saves without restart), style line in `PanelState`, HTTP API 200/400/403/404/409, READ AS fixed, `[gate]`/`[ocr]` status lines, `PanelState` resets
+- `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), READ toggle (start paused, `/api/read` on/off, restarts keep READ state), `/api/reset` (409 when stopped, clears the transcript when running), floating container OCR line → save + restart with the other engine (READ state kept, no restart loop), subtitle style saved + passed as `--style`, live switch without restart (`/api/settings {"style": …}`, pill `[style]` line saves without restart), style line in `PanelState`, HTTP API 200/400/403/404/409, READ AS fixed, `[gate]`/`[ocr]` status lines, `PanelState` resets, top-bar tip button between Guide and Start listening (gold `btn-tea`, inline SVG cup/leaf icon with `stroke="currentColor"`, no emoji, external support link, support URL synced)
 
 ---
 

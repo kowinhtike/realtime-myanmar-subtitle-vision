@@ -25,6 +25,8 @@
     --accent-soft: rgba(0, 224, 138, 0.10);
     --danger: #ff5d6c;
     --warn: #ffb454;
+    --tip: #ffd166;
+    --tip-strong: #ffe08a;
     --radius: 16px;
     --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", Arial,
@@ -155,6 +157,24 @@
   .btn-soft:hover:not(:disabled) { filter: brightness(1.06); }
   .btn-ghost.danger:hover { background: rgba(255, 93, 108, 0.14); color: #ffc1c7; border-color: rgba(255, 93, 108, 0.45); }
   .top-btn { height: 30px; padding: 0 11px; font-size: 12px; border-radius: 8px; }
+  /* tea / coffee tip button — gold outline, secondary to the green Start button */
+  .btn-tea {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 30px; padding: 0 11px; border-radius: 8px;
+    border: 1px solid rgba(255, 209, 102, 0.45);
+    background: rgba(255, 209, 102, 0.08);
+    color: var(--tip); font-size: 12px; font-weight: 700; letter-spacing: 0.01em;
+    text-decoration: none; white-space: nowrap; cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s, transform 0.06s;
+  }
+  .btn-tea .ic { width: 15px; height: 15px; flex: none; }
+  .btn-tea:hover {
+    background: rgba(255, 209, 102, 0.16); border-color: rgba(255, 209, 102, 0.75);
+    color: var(--tip-strong); box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.10);
+  }
+  .btn-tea:active { transform: translateY(1px); }
+  .btn-tea:focus-visible { outline: 2px solid var(--tip); outline-offset: 2px; }
+  .btn-tea .t-short { display: none; }
   .setup-ok { color: var(--accent); font-size: 12px; font-weight: 600; }
 
   /* ---------- about modal ---------- */
@@ -484,6 +504,9 @@
     .btn { padding: 0 14px; }
     .btn .long { display: none; }
     .btn .short { display: inline; }
+    .btn-tea .t-long { display: none; }
+    .btn-tea .t-short { display: inline; }
+    .btn-tea { padding: 0 9px; }
     .ctrl-row { flex-direction: column; align-items: stretch; gap: 10px; }
     .ctrl-row.switch-row { flex-direction: row; align-items: center; justify-content: space-between; }
     .ctrl-row .seg { display: flex; }
@@ -519,6 +542,17 @@
       </div>
       <button id="aboutBtn" class="btn-ghost top-btn" type="button" title="About RMSV and licences">About</button>
       <button id="guideBtn" class="btn-ghost top-btn" type="button" title="Guide — ဘယ်လိုသုံးမလဲ (မြန်မာ)">Guide</button>
+      <a id="tipBtn" class="btn-tea top-btn" href="https://donate-win.netlify.app/" target="_blank" rel="noopener" title="ကော်ဖီ / လက်ဖက်ရည် တိုက်ရန် — optional tip, nothing is unlocked" aria-label="ကော်ဖီ / လက်ဖက်ရည် တိုက်ရန် (optional tip — opens in browser)">
+        <svg class="ic ic-tea" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7.6 4.4c-.7-.7.7-1.4 0-2.2M10.8 4.4c-.7-.7.7-1.4 0-2.2"/>
+          <path d="M14.4 4.2c1.3-.6 2.6-.2 2.6-.2s-.1 1.6-1.4 2.1c-.8.3-1.5.1-1.9-.4"/>
+          <path d="M3.6 7.4h10.2v3.2a3.6 3.6 0 0 1-3.6 3.6H7.2a3.6 3.6 0 0 1-3.6-3.6V7.4Z"/>
+          <path d="M13.8 8.6h1.5a1.7 1.7 0 0 1 0 3.4h-1.5"/>
+          <path d="M2.6 17.2h12.2"/>
+        </svg>
+        <span class="t-long">ကော်ဖီတိုက်ရန်</span>
+        <span class="t-short">Tea</span>
+      </a>
       <button id="toggleBtn" class="btn btn-primary" type="button" disabled data-mode="start">
         <svg class="ic ic-start" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 2.7v10.6a.6.6 0 0 0 .92.5l8.3-5.3a.6.6 0 0 0 0-1L5.52 2.2a.6.6 0 0 0-.92.5Z" fill="currentColor"/></svg>
         <svg class="ic ic-stop" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor"/></svg>
@@ -929,7 +963,7 @@
     const names = { macos: "macOS", windows: "Windows", linux: "Linux" };
     $("aboutPlatform").textContent = names[perm.platform] || perm.platform || "—";
     const support = st.support || "https://donate-win.netlify.app/";
-    for (const id of ["supportBtn", "supportLink"]) {
+    for (const id of ["supportBtn", "supportLink", "tipBtn"]) {
       const a = $(id);
       if (a) a.href = support;
     }
