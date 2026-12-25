@@ -63,6 +63,21 @@ Python, model များ၊ translator engine အားလုံး app ထဲ
 - Settings/data: `~/Library/Application Support/RMSV/` (`radio.json`, `region.json`, `toggle.json`) · log: `/tmp/frame.log`
 - Licences: app ထဲက **About** ခလုတ် (သို့) dmg ထဲက `LICENSES/` folder (သို့) `RMSV.app/Contents/Resources/licenses/`
 - ကြိုက်ရင် **☕ [ကော်ဖီတိုက်ရန်](https://donate-win.netlify.app/)** (KBZPay / Aya Pay / WavePay / MMQR) — ဒါမှမဟုတ် ထိပ်က အဝါရောင် **ကော်ဖီတိုက်ရန်** ခလုတ် — စေတနာအလျောက်သာပါ၊ feature ဘာမှ မဖွင့်ပေးဘူး။
+
+---
+
+## 🪟 Windows App (.zip): Windows 10/11 (64-bit)
+
+Python, model များ၊ translator engine အားလုံး zip ထဲမှာ ပါပြီးသား — install လုပ်စရာ မလို၊ internet မလိုဘဲ အလုပ်လုပ်တယ်။
+
+1. [**GitHub Releases ကနေ `RMSV-1.0.0-win64.zip` (~876 MB) ကို download လုပ်ပါ**](https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0-win64.zip)
+2. zip ကို ဖြည်ပြီး **`RMSV` folder တစ်ခုလုံး**ကို သင့်စက်ထဲ ကူးထည့်ပါ (ဥပမာ `C:\RMSV`)။ `RMSV.exe` ကို `app / python / models / vendor` folder များနဲ့ ခွဲပြီး မရွှေ့ပါနဲ့။
+3. `RMSV.exe` ကို double-click ပါ။ Windows SmartScreen က **"Windows protected your PC"** ပြနိုင်တယ် (code-sign certificate မပါသေးလို့) → **More info** → **Run anyway**။
+4. **Start listening** ကို နှိပ်ပါ → rectangle ပေါ်လာမယ် → subtitle ပေါ် ရွှေ့ပြီး floating pill က **READ** ကို နှိပ်ပါ။ **COLOUR/GET · Line | Phrase · မြန်မာ | English** ခလုတ်များက mac နဲ့ အတူတူပါပဲ (အသေးစိတ် → [Guide](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/#guide))။
+5. ပိတ်ချင်ရင် panel ရဲ့ **Quit app** (သို့) window ကို ပိတ်ပါ။
+
+- Settings/data: `%APPDATA%\RMSV\` · logs: `%TEMP%\frame.log`, `%TEMP%\web_gui.log`, `%TEMP%\RMSV-launcher.log`
+- Licences: app ထဲက **About** ခလုတ် (သို့) zip ထဲက `licenses/` folder
 - Developer: **Ko Win Htike** (kowinhtike)
 - App ကို ကိုယ်တိုင် build လုပ်ချင်ရင် → [App ကို build လုပ်နည်း](#-app-ကို-build-လုပ်နည်း-build-the-macos-app) ·
   Landing page: [**https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/**](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/) · Windows porting: [`docs/PLATFORMS.md`](docs/PLATFORMS.md)
@@ -74,6 +89,7 @@ Python, model များ၊ translator engine အားလုံး app ထဲ
 | အပိုင်း | ဘာကို ဖတ်ရမလဲ |
 |---|---|
 | [macOS App (.dmg)](#-macos-app-dmg-non-dev-သုံးသူများအတွက်) | download + install (developer မဟုတ်သူများအတွက်) |
+| [Windows App (.zip)](#-windows-app-zip-windows-1011-64-bit) | download + install (Windows 10/11 · 64-bit) |
 | [App ကို build လုပ်နည်း](#-app-ကို-build-လုပ်နည်း-build-the-macos-app) | `scripts/build_app.py` နဲ့ `.app` + `.dmg` ထုတ်နည်း |
 | [ဘာကြောင့် ထူးခြားလဲ](#-ဘာကြောင့်-ထူးခြားလဲ-highlights) | ထူးခြားချက်များ |
 | [လိုအပ်ချက်များ](#-လိုအပ်ချက်များ-requirements) | macOS, Python, disk, permission |

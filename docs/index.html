@@ -88,6 +88,8 @@
   .btn-primary:hover { filter: brightness(1.06); text-decoration: none; transform: translateY(-1px); }
   .btn-ghost { border-color: var(--border); color: var(--text); background: var(--surface); }
   .btn-ghost:hover { background: var(--surface-2); text-decoration: none; border-color: #2d4054; }
+  .btn-win { background: linear-gradient(180deg, #6cb6ff, #2f81f7); color: #06121f; box-shadow: 0 10px 28px rgba(47, 129, 247, 0.24); }
+  .btn-win:hover { filter: brightness(1.06); text-decoration: none; transform: translateY(-1px); }
   .btn small { font-weight: 600; opacity: 0.72; font-size: 11.5px; }
   .hero-note { margin: 14px 0 0; font-size: 12.5px; color: var(--muted); }
 
@@ -203,6 +205,14 @@
   .dl-meta b { display: block; font-size: 16px; }
   .dl-meta span { display: block; font-size: 12.5px; color: var(--muted); margin-top: 1px; }
   .dl-meta code { font-size: 11px; }
+  .dl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+  @media (max-width: 820px) { .dl-grid { grid-template-columns: 1fr; } }
+  .dl-grid .dl-card { margin-bottom: 0; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
+  .dl-card.win-card { background: linear-gradient(135deg, rgba(88, 166, 255, 0.10), rgba(17, 24, 34, 0.9) 55%); border-color: rgba(88, 166, 255, 0.32); }
+  .dl-os { display: flex; align-items: center; gap: 8px; margin: 22px 0 10px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .dl-os:first-child { margin-top: 0; }
+  .dl-os i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); font-style: normal; }
+  .dl-os.win i { background: #58a6ff; }
   .steps { counter-reset: s; display: flex; flex-direction: column; gap: 10px; }
   .srow { display: flex; gap: 14px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 14px; padding: 14px 16px; }
   .srow .num { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: rgba(0, 224, 138, 0.12); color: var(--accent); border: 1px solid rgba(0, 224, 138, 0.3); }
@@ -289,7 +299,7 @@
   <a id="top"></a>
   <div class="wrap hero">
     <div>
-      <span class="eyebrow"><i></i> v1.0.0 · macOS 13+ · Apple Silicon · <span class="my">အခမဲ့</span><span class="en">Free</span></span>
+      <span class="eyebrow"><i></i> v1.0.0 · macOS · Windows · <span class="my">အခမဲ့</span><span class="en">Free</span></span>
       <h1>
         <span class="my">Screen ပေါ်က စာတန်းထိုးတွေကို<br><span class="g">မြန်မာလို အသံထွက် ဖတ်ပေးတဲ့ app</span></span>
         <span class="en">Subtitles on your screen,<br><span class="g">read aloud in Burmese</span></span>
@@ -305,12 +315,15 @@
         <span class="chip">Nara Mini v1 · shoon</span>
       </div>
       <div class="cta">
-        <a class="btn btn-primary" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest" target="_blank" rel="noopener">
+        <a class="btn btn-primary" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0.dmg" target="_blank" rel="noopener">
           <span class="my">⬇ macOS အတွက် ဒေါင်းလုဒ် <small>dmg · ~803 MB</small></span><span class="en">⬇ Download for macOS <small>dmg · ~803 MB</small></span>
+        </a>
+        <a class="btn btn-win" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0-win64.zip" target="_blank" rel="noopener">
+          <span class="my">⬇ Windows အတွက် ဒေါင်းလုဒ် <small>zip · ~876 MB</small></span><span class="en">⬇ Download for Windows <small>zip · ~876 MB</small></span>
         </a>
         <a class="btn btn-ghost" href="#guide"><span class="my">ဘယ်လိုသုံးမလဲ →</span><span class="en">How to use →</span></a>
       </div>
-      <p class="hero-note"><span class="my">v1.0.0 · <code>RMSV-1.0.0.dmg</code> · macOS 13 (Ventura)+ · Apple Silicon (M1–M4) · models အားလုံး app ထဲမှာ ပါပြီးသား</span><span class="en">v1.0.0 · <code>RMSV-1.0.0.dmg</code> · macOS 13 (Ventura)+ · Apple Silicon (M1–M4) · all models bundled in the app</span></p>
+      <p class="hero-note"><span class="my">v1.0.0 · <code>RMSV-1.0.0.dmg</code> (macOS 13+ · Apple Silicon M1–M4) · <code>RMSV-1.0.0-win64.zip</code> (Windows 10/11 · 64-bit) · models အားလုံး app ထဲမှာ ပါပြီးသား</span><span class="en">v1.0.0 · <code>RMSV-1.0.0.dmg</code> (macOS 13+ · Apple Silicon M1–M4) · <code>RMSV-1.0.0-win64.zip</code> (Windows 10/11 · 64-bit) · all models bundled in the app</span></p>
     </div>
     <div class="stage">
       <div class="win">
@@ -331,7 +344,7 @@
     <div class="stats rv">
       <div class="stat"><b><em>100%</em> <span class="my">on-device</span><span class="en">on-device</span></b><span><span class="my">screen ပုံရိပ်တွေ ဘယ်မှ မပို့ဘူး</span><span class="en">frames never leave your Mac</span></span></div>
       <div class="stat"><b><em>0</em> <span class="my">account / login</span><span class="en">accounts / logins</span></b><span><span class="my">ဖွင့်ပြီး ချက်ချင်း သုံးလို့ရ</span><span class="en">open it and use it</span></span></div>
-      <div class="stat"><b><em>~802</em> MB dmg</b><span><span class="my">models ၄ ခုပါ app ထဲမှာ ထည့်ထားပြီး</span><span class="en">4 AI models bundled inside</span></span></div>
+      <div class="stat"><b><em>~803</em> / <em>~876</em> MB</b><span><span class="my">macOS dmg · Windows zip — models ၄ ခုပါ app ထဲမှာ ထည့်ထားပြီး</span><span class="en">macOS dmg · Windows zip — 4 AI models bundled inside</span></span></div>
       <div class="stat"><b><em>MIT</em> <span class="my">အခမဲ့</span><span class="en">free</span></b><span><span class="my">open source · ကော်ဖီတိုက်ရန် စေတနာအလျောက်</span><span class="en">open source · coffee tip optional</span></span></div>
     </div>
   </div>
@@ -473,21 +486,41 @@
       <div class="sec-head rv">
         <div class="sec-kicker">05 · Download</div>
         <h2><span class="my">ဒေါင်းလုဒ်နဲ့ တပ်ဆင်နည်း</span><span class="en">Download &amp; install</span></h2>
-        <p class="sub"><span class="my">macOS 13 (Ventura) နဲ့ အထက် · Apple Silicon (M1–M4) · dmg ~803 MB (app ~1.4 GB) · အခမဲ့</span><span class="en">macOS 13 (Ventura) or later · Apple Silicon (M1–M4) · dmg ~803 MB (app ~1.4 GB) · free</span></p>
+        <p class="sub"><span class="my">macOS 13 (Ventura) နဲ့ အထက် · Apple Silicon (M1–M4) · dmg ~803 MB — Windows 10/11 (64-bit) · zip ~876 MB · အခမဲ့</span><span class="en">macOS 13 (Ventura) or later · Apple Silicon (M1–M4) · dmg ~803 MB — Windows 10/11 (64-bit) · zip ~876 MB · free</span></p>
       </div>
-      <div class="dl-card rv">
-        <div class="dl-meta">
-          <img src="icon.png" alt="">
-          <div>
-            <b>RMSV v1.0.0 · <code>RMSV-1.0.0.dmg</code></b>
-            <span><span class="my">macOS 13+ · Apple Silicon · 841,758,383 bytes · sha256 <code>f5393144…cb06</code></span><span class="en">macOS 13+ · Apple Silicon · 841,758,383 bytes · sha256 <code>f5393144…cb06</code></span></span>
+      <div class="dl-grid rv">
+        <div class="dl-card">
+          <div class="dl-meta">
+            <img src="icon.png" alt="">
+            <div>
+              <b>macOS · <code>RMSV-1.0.0.dmg</code></b>
+              <span><span class="my">macOS 13+ · Apple Silicon · 841,758,383 bytes</span><span class="en">macOS 13+ · Apple Silicon · 841,758,383 bytes</span></span>
+              <span>sha256 <code>f5393144…cb06</code></span>
+            </div>
+          </div>
+          <div class="cta" style="margin-top:0">
+            <a class="btn btn-primary" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0.dmg" target="_blank" rel="noopener"><span class="my">⬇ macOS dmg ဒေါင်းလုဒ်</span><span class="en">⬇ Download macOS dmg</span></a>
           </div>
         </div>
-        <div class="cta" style="margin-top:0">
-          <a class="btn btn-primary" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest" target="_blank" rel="noopener"><span class="my">⬇ ဒေါင်းလုဒ် (GitHub Releases)</span><span class="en">⬇ Download (GitHub Releases)</span></a>
-          <a class="btn btn-ghost" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases" target="_blank" rel="noopener"><span class="my">All releases</span><span class="en">All releases</span></a>
+        <div class="dl-card win-card">
+          <div class="dl-meta">
+            <img src="icon.png" alt="">
+            <div>
+              <b>Windows · <code>RMSV-1.0.0-win64.zip</code></b>
+              <span><span class="my">Windows 10/11 · 64-bit · 918,166,902 bytes</span><span class="en">Windows 10/11 · 64-bit · 918,166,902 bytes</span></span>
+              <span>sha256 <code>6fb6f850…fbd6</code></span>
+            </div>
+          </div>
+          <div class="cta" style="margin-top:0">
+            <a class="btn btn-win" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0-win64.zip" target="_blank" rel="noopener"><span class="my">⬇ Windows zip ဒေါင်းလုဒ်</span><span class="en">⬇ Download Windows zip</span></a>
+          </div>
         </div>
       </div>
+      <div class="cta" style="margin:0 0 18px">
+        <a class="btn btn-ghost" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest" target="_blank" rel="noopener"><span class="my">GitHub Releases (ဖိုင်အားလုံး)</span><span class="en">GitHub Releases (all files)</span></a>
+        <a class="btn btn-ghost" href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases" target="_blank" rel="noopener"><span class="my">All releases</span><span class="en">All releases</span></a>
+      </div>
+      <h3 class="dl-os rv"><i></i>macOS · Apple Silicon</h3>
       <div class="steps rv">
         <div class="srow"><span class="num">1</span><div><b><span class="my">dmg ကို ဒေါင်းလုဒ်လုပ်ပါ</span><span class="en">Download the dmg</span></b><span class="d"><span class="my"><a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> ကနေ <code>RMSV-1.0.0.dmg</code> ကို ယူပါ။</span><span class="en">Get <code>RMSV-1.0.0.dmg</code> from <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>.</span></span></div></div>
         <div class="srow"><span class="num">2</span><div><b><span class="my">Applications ထဲကို ဆွဲထည့်ပါ</span><span class="en">Drag RMSV.app into Applications</span></b><span class="d"><span class="my">dmg ကို double-click ဖွင့်ပြီး RMSV.app ကို Applications folder ထဲ drag ဆွဲထည့်ပါ။ (Applications ကနေ run တာက ပိုကောင်းတယ် — “Removable Volumes” မေးခွန်း မပေါ်ဘူး။)</span><span class="en">Open the dmg and drag RMSV.app onto the Applications shortcut. (Running from Applications is best — it avoids the “Removable Volumes” prompt you get when running from a USB drive.)</span></span></div></div>
@@ -495,9 +528,15 @@
         <div class="srow"><span class="num">4</span><div><b><span class="my">Screen Recording ခွင့်ပြုပါ</span><span class="en">Allow Screen Recording</span></b><span class="d"><span class="my">RMSV window ထဲက <b>Allow Screen Recording</b> ကို နှိပ်ပြီး System Settings → Privacy &amp; Security → Screen Recording မှာ RMSV ကို ON ပါ။ ပြီးရင် <b>Re-check</b> နှိပ်ပါ။</span><span class="en">Press <b>Allow Screen Recording</b> in the RMSV window and switch RMSV ON in System Settings → Privacy &amp; Security → Screen Recording, then press <b>Re-check</b>.</span></span></div></div>
         <div class="srow"><span class="num">5</span><div><b><span class="my">စတင်အသုံးပြုပါ</span><span class="en">Start listening</span></b><span class="d"><span class="my"><b>Start listening</b> နှိပ်ပါ → rectangle ပေါ်လာမယ် → subtitle ပေါ် ရွှေ့ပြီး floating pill က <b>READ</b> ကို နှိပ်ပါ (သို့ R)။ အသေးစိတ် → <a href="#guide">အသုံးပြုနည်း</a>။</span><span class="en">Press <b>Start listening</b>, place the rectangle over the subtitles and click <b>READ</b> on the floating pill (or press R). Details → <a href="#guide">Guide</a>.</span></span></div></div>
       </div>
+      <h3 class="dl-os win rv"><i></i>Windows · 10 / 11 (64-bit)</h3>
+      <div class="steps rv">
+        <div class="srow"><span class="num">1</span><div><b><span class="my">zip ကို ဒေါင်းလုဒ်လုပ်ပြီး ဖြည်ပါ</span><span class="en">Download and unzip</span></b><span class="d"><span class="my"><code>RMSV-1.0.0-win64.zip</code> (~876 MB) ကို ယူပြီး <code>RMSV</code> folder တစ်ခုလုံးကို သင့်စက်ထဲ ကူးထည့်ပါ (ဥပမာ <code>C:\RMSV</code>)။ <code>RMSV.exe</code> ကို <code>app / python / models / vendor</code> folder တွေနဲ့ ခွဲပြီး မရွှေ့ပါနဲ့။</span><span class="en">Get <code>RMSV-1.0.0-win64.zip</code> (~876 MB) and copy the whole <code>RMSV</code> folder to your PC (e.g. <code>C:\RMSV</code>). Keep <code>RMSV.exe</code> next to the <code>app / python / models / vendor</code> folders.</span></span></div></div>
+        <div class="srow"><span class="num">2</span><div><b><span class="my">ပထမအကြိမ် ဖွင့်ခြင်း</span><span class="en">First launch</span></b><span class="d"><span class="my">app မှာ code-sign certificate မပါသေးလို့ Windows SmartScreen က <b>“Windows protected your PC”</b> ပြနိုင်တယ် — <b>More info</b> → <b>Run anyway</b> ကို နှိပ်ပါ။ (virus မဟုတ်ပါ။)</span><span class="en">The app is not code-signed yet, so Windows SmartScreen may say <b>“Windows protected your PC”</b> — click <b>More info</b> → <b>Run anyway</b>. It is not a virus.</span></span></div></div>
+        <div class="srow"><span class="num">3</span><div><b><span class="my">စတင်အသုံးပြုပါ</span><span class="en">Start listening</span></b><span class="d"><span class="my"><code>RMSV.exe</code> ကို double-click နှိပ်ပါ → RMSV window ပွင့်လာမယ် → <b>Start listening</b> နှိပ်ပါ → rectangle ပေါ်လာမယ် → subtitle ပေါ် ရွှေ့ပြီး floating pill က <b>READ</b> ကို နှိပ်ပါ။ အသေးစိတ် → <a href="#guide">အသုံးပြုနည်း</a>။</span><span class="en">Double-click <code>RMSV.exe</code>, press <b>Start listening</b>, place the rectangle over the subtitles and click <b>READ</b> on the floating pill. Details → <a href="#guide">Guide</a>.</span></span></div></div>
+      </div>
       <div class="note rv">
-        <span class="my">မှတ်ချက် — Gatekeeper သတိပေးချက်ကို ဖျက်လို့မရပါ (Apple Developer Program မပါလို့)။ <code>READ ME FIRST.txt</code> ကို dmg ထဲမှာ မြန်မာ + English နဲ့ ထည့်ပေးထားပါတယ်။ app က ကိုယ့် data တွေကို <code>~/Library/Application Support/RMSV/</code> မှာ သိမ်းပါတယ်။</span>
-        <span class="en">Note — the Gatekeeper warning cannot be removed without a paid Apple Developer ID; <code>READ ME FIRST.txt</code> in the dmg has the same steps in Burmese + English. Settings and rectangle are saved in <code>~/Library/Application Support/RMSV/</code>.</span>
+        <span class="my">မှတ်ချက် — macOS Gatekeeper သတိပေးချက်ကို ဖျက်လို့မရပါ (Apple Developer Program မပါလို့)၊ Windows မှာလည်း SmartScreen သတိပေးချက် ပေါ်နိုင်ပါတယ် (code-sign မပါသေးလို့)။ <code>READ ME FIRST.txt</code> ကို dmg / zip ထဲမှာ မြန်မာ + English နဲ့ ထည့်ပေးထားပါတယ်။ macOS က ကိုယ့် data တွေကို <code>~/Library/Application Support/RMSV/</code> မှာ၊ Windows က <code>%APPDATA%\RMSV\</code> မှာ သိမ်းပါတယ်။</span>
+        <span class="en">Note — the macOS Gatekeeper warning cannot be removed without a paid Apple Developer ID, and on Windows SmartScreen may warn as well (the build is not code-signed yet). <code>READ ME FIRST.txt</code> in the dmg / zip has the same steps in Burmese + English. Settings are saved in <code>~/Library/Application Support/RMSV/</code> on macOS and <code>%APPDATA%\RMSV\</code> on Windows.</span>
       </div>
     </div>
   </section>
@@ -539,7 +578,7 @@
         </details>
         <details>
           <summary><span class="my">Windows / Linux အတွက်ရော ရလား? Source code ကြိုက်လား?</span><span class="en">What about Windows / Linux? Can I build it myself?</span></summary>
-          <div class="a"><span class="my">လက်ရှိ app က <b>macOS (Apple Silicon)</b> အတွက်ပါ။ Windows/Linux အတွက် backends တွေ စတင်ရေးသားထားပြီး (stub) — လမ်းညွှန်ကို <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/blob/main/docs/PLATFORMS.md" target="_blank" rel="noopener">docs/PLATFORMS.md</a> မှာ ကြည့်နိုင်တယ်။ Source code က MIT — <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision" target="_blank" rel="noopener">GitHub</a> မှာ clone လုပ်ပြီး ကိုယ်တိုင် build လုပ်နိုင်တယ် (README ထဲမှာ အဆင့်ဆင့် ရှင်းထားတယ်)။</span><span class="en">The current app is for <b>macOS (Apple Silicon)</b>. Windows/Linux backends exist as stubs — see <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/blob/main/docs/PLATFORMS.md" target="_blank" rel="noopener">docs/PLATFORMS.md</a>. The source is MIT — clone it from <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision" target="_blank" rel="noopener">GitHub</a> and build it yourself (the README walks through it).</span></div>
+          <div class="a"><span class="my"><b>Windows 10/11 (64-bit)</b> အတွက် <code>RMSV-1.0.0-win64.zip</code> (~876 MB) ကို GitHub Releases မှာ ရနိုင်ပါပြီ — zip ကို ဖြည်ပြီး <code>RMSV.exe</code> ကို double-click နှိပ်ရုံ (SmartScreen ပေါ်ရင် More info → Run anyway)။ <b>Linux</b> အတွက်တော့ backends တွေ စတင်ရေးသားထားပြီး (stub) — လမ်းညွှန်ကို <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/blob/main/docs/PLATFORMS.md" target="_blank" rel="noopener">docs/PLATFORMS.md</a> မှာ ကြည့်နိုင်တယ်။ Source code က MIT — <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision" target="_blank" rel="noopener">GitHub</a> မှာ clone လုပ်ပြီး ကိုယ်တိုင် build လုပ်နိုင်တယ် (README ထဲမှာ အဆင့်ဆင့် ရှင်းထားတယ်)။</span><span class="en"><b>Windows 10/11 (64-bit)</b> is available now as <code>RMSV-1.0.0-win64.zip</code> (~876 MB) on GitHub Releases — unzip it and double-click <code>RMSV.exe</code> (if SmartScreen appears: More info → Run anyway). <b>Linux</b> backends exist as stubs — see <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/blob/main/docs/PLATFORMS.md" target="_blank" rel="noopener">docs/PLATFORMS.md</a>. The source is MIT — clone it from <a href="https://github.com/kowinhtike/realtime-myanmar-subtitle-vision" target="_blank" rel="noopener">GitHub</a> and build it yourself (the README walks through it).</span></div>
         </details>
       </div>
     </div>

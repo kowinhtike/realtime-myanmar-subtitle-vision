@@ -32,6 +32,10 @@ class LandingPageTests(unittest.TestCase):
 
     def test_download_and_support_links(self):
         for marker in (RELEASE_URL, "RMSV-1.0.0.dmg", "f5393144", "Open Anyway",
+                       "RMSV-1.0.0-win64.zip", "6fb6f850", "918,166,902",
+                       "Windows 10/11", "SmartScreen", "Run anyway",
+                       "releases/download/v1.0.0/RMSV-1.0.0.dmg",
+                       "releases/download/v1.0.0/RMSV-1.0.0-win64.zip",
                        "https://donate-win.netlify.app/", "Ko Win Htike",
                        "https://github.com/kowinhtike", "tiktok.com/@itbywinhtikeofficial",
                        "youtube.com/@itbywinhtikeofficial", "facebook.com/share/19mqnRka3D",

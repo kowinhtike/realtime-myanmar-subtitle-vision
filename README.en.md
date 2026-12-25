@@ -63,6 +63,21 @@ Python, all models and the translator engine are bundled inside the app — no i
 - Settings/data: `~/Library/Application Support/RMSV/` (`radio.json`, `region.json`, `toggle.json`) · log: `/tmp/frame.log`
 - Licences: the **About** button in the app, the `LICENSES/` folder in the dmg, or `RMSV.app/Contents/Resources/licenses/`
 - Enjoying it? **☕ [Buy me a coffee](https://donate-win.netlify.app/)** (KBZPay / Aya Pay / WavePay / MMQR) — or the gold **ကော်ဖီတိုက်ရန်** button in the top bar — purely voluntary, nothing is unlocked.
+
+---
+
+## 🪟 Windows App (.zip): Windows 10/11 (64-bit)
+
+Python, all models and the translator engine are bundled inside the zip — no installs, no internet needed at runtime.
+
+1. [**Download `RMSV-1.0.0-win64.zip` (~876 MB) from GitHub Releases**](https://github.com/kowinhtike/realtime-myanmar-subtitle-vision/releases/download/v1.0.0/RMSV-1.0.0-win64.zip)
+2. Unzip it and copy the whole **`RMSV`** folder to your PC (e.g. `C:\RMSV`). Keep `RMSV.exe` next to the `app / python / models / vendor` folders.
+3. Double-click `RMSV.exe`. Windows SmartScreen may say **"Windows protected your PC"** (the app is not code-signed yet) → **More info** → **Run anyway**.
+4. Press **Start listening** → a rectangle and floating pill appear → click **READ** on the pill. **COLOUR/GET · Line | Phrase · မြန်မာ | English** work the same as on macOS (see the [Guide](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/#guide)).
+5. Quit with **Quit app** in the panel or by closing the window.
+
+- Settings/data: `%APPDATA%\RMSV\` · logs: `%TEMP%\frame.log`, `%TEMP%\web_gui.log`, `%TEMP%\RMSV-launcher.log`
+- Licences: the **About** button in the app, or the `licenses/` folder in the zip
 - Developer: **Ko Win Htike** (kowinhtike)
 - Build it yourself → [Build the macOS app](#-build-the-macos-app) · Landing page: [**https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/**](https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/) ·
   Windows porting: [`docs/PLATFORMS.md`](docs/PLATFORMS.md)
@@ -74,6 +89,7 @@ Python, all models and the translator engine are bundled inside the app — no i
 | Section | What you will find |
 |---|---|
 | [macOS App (.dmg)](#-macos-app-dmg-for-non-developers) | download + install (no developer tools needed) |
+| [Windows App (.zip)](#-windows-app-zip-windows-1011-64-bit) | download + install for Windows 10/11 (64-bit) |
 | [Build the macOS app](#-build-the-macos-app) | build `.app` + `.dmg` with `scripts/build_app.py` |
 | [Highlights](#-highlights) | What makes it different |
 | [Requirements](#-requirements) | macOS, Python, disk, permissions |
