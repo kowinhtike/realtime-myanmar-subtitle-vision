@@ -500,6 +500,47 @@ class StyleControl:
         return changed
 
 
+class ColourControl:
+    """Subtitle colour of the Burmese OCR glyph mask: "auto" | "white" | "yellow" | "#rrggbb".
+
+    Shared by the panel over stdin ("color yellow" / "color #ffe000"), the floating COLOUR row,
+    the screen eyedropper ("pick" on stdin / GET on the pill -> NSColorSampler loupe) and the
+    startup --subtitle-color flag. Switching is live: the next OCR frame uses the new glyph
+    mask; the tank queue, repeat memory and READ state are kept, no restart. The watcher prints
+    "[color] subtitle colour <x>" once per real change so the control panels save radio.json.
+    """
+
+    def __init__(self, initial: str = "auto"):
+        from panel_core import normalize_colour
+
+        self._lock = threading.Lock()
+        self._colour = normalize_colour(initial)
+        self.pick_request = threading.Event()  # set by stdin "pick": the pill opens the eyedropper
+
+    def current(self) -> str:
+        with self._lock:
+            return self._colour
+
+    def set(self, colour: str, announce: bool = True) -> bool:
+        """Switch the subtitle colour live. Returns True when it changed (invalid -> ignored)."""
+        from panel_core import is_colour, normalize_colour
+
+        raw = str(colour or "").strip().lower()
+        if not is_colour(raw):
+            return False
+        colour = normalize_colour(raw)
+        with self._lock:
+            changed = colour != self._colour
+            self._colour = colour
+        if changed and announce:
+            print(f"  [color] subtitle colour {colour}\n", flush=True)
+        return changed
+
+    def request_pick(self) -> None:
+        """Ask the floating pill to open the screen eyedropper (main thread polls pick_request)."""
+        self.pick_request.set()
+
+
 def _set_read(read_gate: threading.Event, on: bool, lock: threading.Lock | None = None,
               on_pause=None) -> None:
     """Open/close the read gate; prints the [gate] line once per state change.
@@ -530,12 +571,17 @@ def _set_read(read_gate: threading.Event, on: bool, lock: threading.Lock | None 
 
 def _stdin_control(read_gate: threading.Event, stop_event: threading.Event,
                    lock: threading.Lock | None = None, reset_control: ResetControl | None = None,
-                   style_control: StyleControl | None = None) -> None:
-    """Control the watcher from the panel over stdin: "read on" / "read off" / "reset" / "style X".
+                   style_control: StyleControl | None = None,
+                   colour_control: ColourControl | None = None) -> None:
+    """Control the watcher from the panel over stdin: "read on" / "read off" / "reset" / "style X" /
+    "color X" / "pick".
 
     "reset" is the "Latest Subtitle" button: drop old / misread text and start fresh.
     "read off" pauses reading and silences the speaker (same clear as "reset").
     "style line|stream" switches the subtitle style live (no restart, READ unchanged).
+    "color auto|white|yellow|#rrggbb" switches the subtitle colour live (Burmese OCR glyph mask).
+    "pick" opens the screen eyedropper (NSColorSampler loupe) in the floating pill; the picked
+    colour comes back as a "[color] subtitle colour #rrggbb" line.
     The watcher never reads stdin for anything else, so a line-based protocol is safe. Runs in a
     daemon thread; on EOF (panel gone / stdin closed) it simply ends and the gate keeps its state.
     """
@@ -556,6 +602,10 @@ def _stdin_control(read_gate: threading.Event, stop_event: threading.Event,
                 reset_control.reset()
             elif cmd.startswith("style ") and style_control is not None:
                 style_control.set(cmd[len("style "):].strip())
+            elif cmd.startswith("color ") and colour_control is not None:
+                colour_control.set(cmd[len("color "):].strip())
+            elif cmd == "pick" and colour_control is not None:
+                colour_control.request_pick()
     except Exception:
         pass
 
@@ -585,7 +635,8 @@ def _grace_wait(seconds: float, started_at: float, stop_event: threading.Event) 
 
 def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading.Event | None = None,
              reset_control: ResetControl | None = None,
-             style_control: StyleControl | None = None) -> None:
+             style_control: StyleControl | None = None,
+             colour_control: ColourControl | None = None) -> None:
     started_at = time.monotonic()  # the legacy grace period (--start-delay) is measured from here
     with capture.new_session() as sct:
         burmese_engine = None
@@ -617,6 +668,8 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
         speaker = None
         if style_control is None:
             style_control = StyleControl(getattr(args, "style", "line"))
+        if colour_control is None:
+            colour_control = ColourControl(getattr(args, "subtitle_color", "auto"))
         if args.speak:
             import tts_nara
             from text_tank import TextTank
@@ -636,6 +689,7 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
         if reset_control is not None:
             reset_control.attach(tank, speaker)  # "Latest Subtitle" can be pressed even before this
         print(f"  [style] subtitle style {style_control.current()}\n", flush=True)
+        print(f"  [color] subtitle colour {colour_control.current()}\n", flush=True)
 
         region = get_region()
         print(
@@ -689,7 +743,10 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
             img = Image.frombytes("RGB", shot.size, shot.rgb)
             score_note = ""
             if burmese_engine is not None:
-                lines = [l for l in burmese_engine.recognize_lines(img) if l.score >= args.min_score]
+                lines = [
+                    l for l in burmese_engine.recognize_lines(img, colour=colour_control.current())
+                    if l.score >= args.min_score
+                ]
                 text = "\n".join(l.text for l in lines)
                 if lines:
                     score_note = "  | scores " + " ".join(f"{l.score:.2f}" for l in lines)
@@ -803,6 +860,10 @@ def main(argv: list[str] | None = None) -> int:
                              "creator captions, whole frame = one subtitle), stream = Phrase mode (rolling "
                              "YouTube captions collected into sentences and cut at punctuation); can be "
                              "switched live with stdin 'style X' or the floating STYLE row")
+    parser.add_argument("--subtitle-color", default="auto",
+                        help="subtitle colour the Burmese OCR reads: auto = white + yellow/gold glyphs "
+                             "(default), white, yellow, or #rrggbb picked from the screen; can be switched "
+                             "live with stdin 'color X' / 'pick' or the floating COLOUR row")
     parser.add_argument("--start-delay", type=float, default=0.0,
                         help="legacy: seconds to wait after startup before the first OCR read (the frame is "
                              "shown at once; the control panels use --start-paused instead; default 0)")
@@ -829,9 +890,10 @@ def main(argv: list[str] | None = None) -> int:
     gate_lock = threading.Lock()
     reset_control = ResetControl()  # "Latest Subtitle" button / stdin "reset": drop old text
     style_control = StyleControl(args.style)  # subtitle style: --style / stdin "style X" / pill row
+    colour_control = ColourControl(args.subtitle_color)  # subtitle colour: --subtitle-color / "color X" / pill
     if sys.stdin is not None:
         threading.Thread(target=_stdin_control,
-                         args=(read_gate, stop_event, gate_lock, reset_control, style_control),
+                         args=(read_gate, stop_event, gate_lock, reset_control, style_control, colour_control),
                          name="stdin-control", daemon=True).start()
 
     def _toggle_read():
@@ -878,9 +940,14 @@ def main(argv: list[str] | None = None) -> int:
             style=style_control.current(),
             on_style=lambda s: style_control.set(s, announce=False),
             style_state=style_control.current,
+            colour=colour_control.current(),
+            on_colour=lambda c: colour_control.set(c, announce=False),
+            colour_state=colour_control.current,
+            pick_request=colour_control.pick_request,
         )
         worker = threading.Thread(target=run_loop,
-                                  args=(args, watcher.current, stop_event, read_gate, reset_control, style_control),
+                                  args=(args, watcher.current, stop_event, read_gate, reset_control, style_control,
+                                        colour_control),
                                   daemon=True)
         worker.start()
 
@@ -907,6 +974,8 @@ def main(argv: list[str] | None = None) -> int:
             "drag inside the rectangle to move it, drag a handle to resize, "
             "click မြန်မာ/English on the floating pill to switch the OCR engine, "
             "click Line/Phrase on it to switch the subtitle style, "
+            "click the left part of COLOUR on it to cycle Auto/White/Yellow, GET to pick the "
+            "subtitle colour from the screen with the eyedropper, "
             "click READ on it to read/pause, RECT on it to show/hide the rectangle, "
             "Latest Subtitle on it to clear old/misread text and start fresh "
             "(drag it to move), Esc or Ctrl+C to stop\n",
@@ -942,7 +1011,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 return 2
 
-    run_loop(args, lambda: region, stop_event, read_gate, reset_control, style_control)
+    run_loop(args, lambda: region, stop_event, read_gate, reset_control, style_control, colour_control)
     return 0
 
 

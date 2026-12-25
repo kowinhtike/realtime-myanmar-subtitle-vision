@@ -8,6 +8,8 @@ frame. The 8 handles resize it.
 
     drag inside the rectangle     move the frame (across any monitors)
     drag a handle                 resize it
+    click the floating COLOUR row cycle the subtitle colour preset (Auto / White / Yellow) live
+    click GET on the COLOUR row   pick the subtitle colour from the screen with the eyedropper loupe
     click the floating STYLE row  switch the subtitle style: Line / Phrase (live, no restart)
     click the floating OCR row    switch the OCR engine: မြန်မာ (BurVision) / English (Apple Vision)
     click the floating READ pill  switch reading on/off (green = reading, amber = paused)
@@ -22,9 +24,13 @@ fades to a faint 0.25 opacity 3 seconds after the cursor stops moving on it
 rectangle completely (opacity 0, the window ignores mouse events, so clicks go
 straight through to the video) and shows it again — capture keeps reading the
 same region either way. The Latest Subtitle row at the bottom of the pill clears old /
-misread text from the tank and speaker so the next subtitle starts fresh. The STYLE row at
-the very top switches the subtitle style (Line | Phrase) live: the watcher prints
-"[style] subtitle style ..." and the control panel saves radio.json — no restart. The OCR
+misread text from the tank and speaker so the next subtitle starts fresh. The COLOUR row at
+the very top sets which subtitle colour the Burmese OCR looks for: its left part cycles
+Auto -> White -> Yellow, GET opens the macOS colour loupe (NSColorSampler) to click a
+subtitle on screen and use that colour; the watcher prints "[color] subtitle colour ..." and
+the control panel saves radio.json — no restart. The STYLE row below it switches the subtitle
+style (Line | Phrase) live: the watcher prints "[style] subtitle style ..." and the control
+panel saves radio.json — no restart. The OCR
 row below it switches the OCR engine between မြန်မာ (BurVision) and English (Apple Vision):
 the watcher prints "[ocr] engine ..." and the control panel saves the setting and restarts
 the watcher with the other engine (keeping the READ state).
@@ -47,6 +53,7 @@ from AppKit import (
     NSBackingStoreBuffered,
     NSBezierPath,
     NSColor,
+    NSColorSpace,
     NSCursor,
     NSFont,
     NSFontAttributeName,
@@ -69,6 +76,8 @@ from AppKit import (
 )
 from Foundation import NSString
 
+from panel_core import normalize_colour
+
 BORDER = 3  # window edge -> captured region inset (px)
 HANDLE = 9
 MIN_SIZE = 24
@@ -86,17 +95,19 @@ BORDER_W = 2.0  # border line width
 FILL_ALPHA = 6.0 / 255.0
 
 # Floating READ toggle button (a small pill next to the frame): click = READ on/off, drag = move.
-# Top row: the subtitle style switch (Line / Phrase). Below it: the OCR engine switch
-# (မြန်မာ / English). Below READ: a RECT switch (show/hide the rectangle overlay) and a
+# Top row: the subtitle colour row (cycle Auto / White / Yellow on the left, GET = eyedropper on
+# the right). Below it: the subtitle style switch (Line / Phrase). Below that: the OCR engine
+# switch (မြန်မာ / English). Below READ: a RECT switch (show/hide the rectangle overlay) and a
 # "Latest Subtitle" row (clear old / misread text and start fresh).
 TOGGLE_W = 116  # window width (px)
-TOGGLE_STYLE_H = 24  # top row: subtitle style switch (Line | Phrase)
-TOGGLE_OCR_H = 24  # second row: OCR engine switch (မြန်မာ | English)
+TOGGLE_COLOUR_H = 24  # top row: subtitle colour (preset cycle + GET eyedropper)
+TOGGLE_STYLE_H = 24  # second row: subtitle style switch (Line | Phrase)
+TOGGLE_OCR_H = 24  # third row: OCR engine switch (မြန်မာ | English)
 TOGGLE_ROW_H = 38  # READ row: LED + READ + switch
 TOGGLE_RECT_H = 24  # RECT row: RECT icon + label + small switch
 TOGGLE_RESET_H = 24  # bottom row: bin icon + "Latest Subtitle"
-TOGGLE_H = (TOGGLE_STYLE_H + TOGGLE_OCR_H + TOGGLE_ROW_H + TOGGLE_RECT_H
-            + TOGGLE_RESET_H)  # whole container height (134 px)
+TOGGLE_H = (TOGGLE_COLOUR_H + TOGGLE_STYLE_H + TOGGLE_OCR_H + TOGGLE_ROW_H + TOGGLE_RECT_H
+            + TOGGLE_RESET_H)  # whole container height (158 px)
 TOGGLE_RADIUS = 12.0  # container corner radius
 TOGGLE_MARGIN = 24  # default gap from the screen's bottom-right corner
 TOGGLE_DRAG_SLOP = 3.0  # px of pointer movement before a press counts as a drag (not a click)
@@ -111,6 +122,38 @@ OCR_LABELS = (("burmese", "မြန်မာ"), ("english", "English"))  # left
 STYLE_LABELS = (("line", "Line"), ("stream", "Phrase"))  # left | right
 STYLE_ACTIVE_RGB = OCR_ACTIVE_RGB  # green = active subtitle style segment
 STYLE_TEXT_RGB = OCR_TEXT_RGB
+COLOUR_CYCLE = ("auto", "white", "yellow")  # left part of the COLOUR row cycles these presets
+COLOUR_GET_W = 36.0  # GET (eyedropper) button width on the right of the COLOUR row
+COLOUR_GET_RGB = (1.0, 0.82, 0.40)  # gold = GET (pick the subtitle colour from the screen)
+COLOUR_GET_TEXT_RGB = (0.10, 0.07, 0.02)
+COLOUR_SWATCH = {"auto": ("#ffffff", "#ffe000"), "white": ("#ffffff",), "yellow": ("#ffe000",)}
+
+
+def next_colour(colour) -> str:
+    """Next preset for the pill COLOUR row: auto -> white -> yellow -> auto (picked #hex -> auto)."""
+    colour = normalize_colour(colour)
+    if colour in COLOUR_CYCLE:
+        return COLOUR_CYCLE[(COLOUR_CYCLE.index(colour) + 1) % len(COLOUR_CYCLE)]
+    return "auto"
+
+
+def _hex_to_rgb(colour: str) -> tuple[float, float, float]:
+    """'#rrggbb' -> (r, g, b) floats 0..1 for NSColor."""
+    return tuple(int(colour[i : i + 2], 16) / 255.0 for i in (1, 3, 5))
+
+
+def _nscolor_to_hex(color) -> str | None:
+    """NSColor from the screen loupe -> '#rrggbb' (sRGB); None when it cannot be read."""
+    try:
+        rgb = color.colorUsingColorSpace_(NSColorSpace.sRGBColorSpace())
+        if rgb is None:
+            rgb = color
+        r = int(round(min(max(float(rgb.redComponent()), 0.0), 1.0) * 255.0))
+        g = int(round(min(max(float(rgb.greenComponent()), 0.0), 1.0) * 255.0))
+        b = int(round(min(max(float(rgb.blueComponent()), 0.0), 1.0) * 255.0))
+        return f"#{r:02x}{g:02x}{b:02x}"
+    except Exception:
+        return None
 
 
 class _FrameWindow(NSWindow):
@@ -156,14 +199,20 @@ class _ReadSync(NSObject):
 
     The gate can also be changed from outside the button (stdin "read on" /
     "read off" from the web API or the Tk panel), so poll it a few times a second.
+    Also polls the frame's eyedropper request (stdin "pick" from the panel's GET COLOUR
+    button), so the colour loupe always opens on the main thread.
     """
 
-    def initWithView_(self, view):
+    def initWithView_frame_(self, view, frame):
         self = objc.super(_ReadSync, self).init()
         if self is None:
             return None
         self._view = view
+        self._frame = frame
         return self
+
+    def initWithView_(self, view):
+        return self.initWithView_frame_(view, None)
 
     def tick_(self, timer):
         view = self._view
@@ -173,6 +222,12 @@ class _ReadSync(NSObject):
             view.sync()
         except Exception:
             pass
+        frame = self._frame
+        if frame is not None:
+            try:
+                frame._poll_pick()
+            except Exception:
+                pass
 
 
 class _HoverFade(NSObject):
@@ -418,17 +473,19 @@ class WatchFrameView(NSView):
 
 
 class ReadToggleView(NSView):
-    """The floating container, five rows from top to bottom: subtitle style switch (Line |
-    Phrase), OCR engine switch (မြန်မာ | English), READ on/off, RECT show/hide, and "Latest
-    Subtitle" (clear old / misread text and start fresh).
+    """The floating container, six rows from top to bottom: subtitle colour (preset cycle + GET
+    eyedropper), subtitle style switch (Line | Phrase), OCR engine switch (မြန်မာ | English),
+    READ on/off, RECT show/hide, and "Latest Subtitle" (clear old / misread text and start fresh).
 
-    Click the style row to switch the subtitle style live (line / stream);
+    Click the left part of the COLOUR row to cycle the subtitle colour preset (Auto -> White ->
+    Yellow), GET on its right to open the eyedropper loupe and pick a subtitle colour on screen;
+    click the style row to switch the subtitle style live (line / stream);
     click the OCR row to switch the OCR engine between မြန်မာ (BurVision) and English (Apple Vision);
     click the READ row to switch reading on/off (green = reading, amber = paused);
     click the RECT row to show/hide the rectangle overlay (green = shown, grey = hidden);
     click the Latest Subtitle row to wipe old / misread text from the tank and speaker;
     drag anywhere on the container to move it. The view never fades — it stays visible
-    so style, OCR, READ, the rectangle and Latest Subtitle can always be used.
+    so colour, style, OCR, READ, the rectangle and Latest Subtitle can always be used.
     """
 
     def initWithFrame_(self, frame):
@@ -439,19 +496,24 @@ class ReadToggleView(NSView):
         self.rect_on = True  # rectangle overlay shown (green when True)
         self.ocr = "burmese"  # active OCR engine: "burmese" | "english"
         self.style = "line"  # active subtitle style: "line" | "stream"
+        self.colour = "auto"  # subtitle colour: "auto" | "white" | "yellow" | "#rrggbb"
         self.read_state = None  # callable() -> bool, polled by sync()
         self.style_state = None  # callable() -> str, polled by sync()
+        self.colour_state = None  # callable() -> str, polled by sync()
         self.on_toggle = None  # callback() on a click on the READ row
         self.on_rect_toggle = None  # callback() on a click on the RECT row
         self.on_reset = None  # callback() on a click on the "Latest Subtitle" row
         self.on_ocr = None  # callback(mode) on a click on the OCR row ("burmese" | "english")
         self.on_style = None  # callback(style) on a click on the STYLE row ("line" | "stream")
+        self.on_colour = None  # callback(colour) on a click on the COLOUR row preset part
+        self.on_colour_pick = None  # callback() on a click on GET (eyedropper) on the COLOUR row
         self.on_change = None  # callback() after the container was dragged to a new place
         self.on_escape = None  # callback() on Esc
         self.mode = None  # "press" while the mouse is down on the button
-        self._row = "read"  # row where the press started: "style" | "ocr" | "read" | "rect" | "reset"
+        self._row = "read"  # row where the press started: "colour" | "style" | "ocr" | "read" | "rect" | "reset"
         self._ocr_pick = "burmese"  # segment clicked on the OCR row
         self._style_pick = "line"  # segment clicked on the STYLE row
+        self._colour_pick = "cycle"  # part clicked on the COLOUR row: "cycle" | "pick"
         self.grab = (0.0, 0.0)  # last mouse position in screen coords (Cocoa)
         self._press = (0.0, 0.0)  # where the press started
         self._dirty = False  # the button was dragged during this press
@@ -484,13 +546,24 @@ class ReadToggleView(NSView):
             self.style = style
             self.setNeedsDisplay_(True)
 
+    def set_colour(self, colour):
+        colour = normalize_colour(colour)
+        if colour != self.colour:
+            self.colour = colour
+            self.setNeedsDisplay_(True)
+
     def sync(self):
-        """Update the look from the gate / style state (both can change via stdin too)."""
+        """Update the look from the gate / style / colour state (all can change via stdin too)."""
         if self.read_state is not None:
             self.set_on(bool(self.read_state()))
         if self.style_state is not None:
             try:
                 self.set_style(self.style_state())
+            except Exception:
+                pass
+        if self.colour_state is not None:
+            try:
+                self.set_colour(self.colour_state())
             except Exception:
                 pass
 
@@ -504,11 +577,12 @@ class ReadToggleView(NSView):
     def mouseDown_(self, event):
         point = self.convertPoint_fromView_(event.locationInWindow(), None)
         # rows from the bottom: Latest Subtitle (0..24), RECT (24..48), READ (48..86),
-        # OCR (86..110), STYLE (110..134)
+        # OCR (86..110), STYLE (110..134), COLOUR (134..158)
         y = float(point.y)
         rect_top = float(TOGGLE_RESET_H + TOGGLE_RECT_H)
         read_top = rect_top + TOGGLE_ROW_H
         ocr_top = read_top + TOGGLE_OCR_H
+        style_top = ocr_top + TOGGLE_STYLE_H
         if y < float(TOGGLE_RESET_H):
             self._row = "reset"
         elif y < rect_top:
@@ -519,13 +593,17 @@ class ReadToggleView(NSView):
             self._row = "ocr"
             # left half = မြန်မာ (BurVision), right half = English (Apple Vision)
             self._ocr_pick = "burmese" if float(point.x) < float(TOGGLE_W) / 2.0 else "english"
-        else:
+        elif y < style_top:
             self._row = "style"
             # halves: Line | Phrase
             segment = float(TOGGLE_W) / float(len(STYLE_LABELS))
             idx = int(float(point.x) / segment)
             idx = min(max(idx, 0), len(STYLE_LABELS) - 1)
             self._style_pick = STYLE_LABELS[idx][0]
+        else:
+            self._row = "colour"
+            # left part cycles the preset (Auto -> White -> Yellow); GET on the right = eyedropper
+            self._colour_pick = "pick" if float(point.x) >= float(TOGGLE_W) - 10.0 - COLOUR_GET_W - 2.0 else "cycle"
         screen = self.window().convertPointToScreen_(event.locationInWindow())
         self.grab = (float(screen.x), float(screen.y))
         self._press = self.grab
@@ -582,6 +660,15 @@ class ReadToggleView(NSView):
                 self.on_style(pick)
             else:
                 self.set_style(pick)
+        elif row == "colour":
+            if self._colour_pick == "pick":
+                if self.on_colour_pick is not None:
+                    self.on_colour_pick()
+            else:
+                nxt = next_colour(self.colour)
+                self.set_colour(nxt)  # optimistic: repeated clicks keep cycling even before sync
+                if self.on_colour is not None:
+                    self.on_colour(nxt)
         elif row == "reset":
             if self.on_reset is not None:
                 self.on_reset()
@@ -622,11 +709,13 @@ class ReadToggleView(NSView):
         border.setLineWidth_(1.5)
         border.stroke()
 
-        # hairlines between STYLE (top), OCR, READ, RECT and Latest Subtitle (bottom)
+        # hairlines between COLOUR (top), STYLE, OCR, READ, RECT and Latest Subtitle (bottom)
         NSColor.colorWithCalibratedWhite_alpha_(1.0, 0.10).set()
         read_bottom = float(TOGGLE_RESET_H + TOGGLE_RECT_H)
         ocr_bottom = float(TOGGLE_RESET_H + TOGGLE_RECT_H + TOGGLE_ROW_H)
         style_bottom = ocr_bottom + TOGGLE_OCR_H
+        colour_bottom = style_bottom + TOGGLE_STYLE_H
+        NSBezierPath.fillRect_(NSMakeRect(10.0, colour_bottom - 0.5, w - 20.0, 1.0))
         NSBezierPath.fillRect_(NSMakeRect(10.0, style_bottom - 0.5, w - 20.0, 1.0))
         NSBezierPath.fillRect_(NSMakeRect(10.0, ocr_bottom - 0.5, w - 20.0, 1.0))
         NSBezierPath.fillRect_(NSMakeRect(10.0, read_bottom - 0.5, w - 20.0, 1.0))
@@ -816,6 +905,54 @@ class ReadToggleView(NSView):
             except Exception:
                 pass
 
+        # ---- COLOUR row (top): swatch dots + value (click = cycle preset) + GET (eyedropper) ----
+        col = normalize_colour(self.colour)
+        cy = colour_bottom + (TOGGLE_COLOUR_H - 18.0) / 2.0
+        NSColor.colorWithCalibratedWhite_alpha_(0.18, 0.9).set()
+        NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            NSMakeRect(10.0, cy, w - 20.0, 18.0), 9.0, 9.0
+        ).fill()
+        dots = COLOUR_SWATCH.get(col, (col,))
+        for i, hexv in enumerate(dots):
+            dr, dg, db = _hex_to_rgb(hexv)
+            NSColor.colorWithCalibratedRed_green_blue_alpha_(dr, dg, db, 1.0).set()
+            NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(15.0 + i * 7.0, cy + 5.0, 8.0, 8.0)).fill()
+        value_text = {"auto": "Auto", "white": "White", "yellow": "Yellow"}.get(col, col)
+        try:
+            attrs6 = {
+                NSFontAttributeName: NSFont.boldSystemFontOfSize_(8.0 if value_text in ("Auto", "White", "Yellow")
+                                                                  else 7.5),
+                NSForegroundColorAttributeName: NSColor.colorWithCalibratedWhite_alpha_(0.82, 1.0),
+            }
+            label6 = NSString.stringWithString_(value_text)
+            size6 = label6.sizeWithAttributes_(attrs6)
+            label6.drawAtPoint_withAttributes_(
+                NSMakePoint(35.0, colour_bottom + (TOGGLE_COLOUR_H - float(size6.height)) / 2.0), attrs6
+            )
+        except Exception:
+            pass
+        gx = w - 10.0 - COLOUR_GET_W
+        gr, gg, gb = COLOUR_GET_RGB
+        NSColor.colorWithCalibratedRed_green_blue_alpha_(gr, gg, gb, 0.92).set()
+        NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            NSMakeRect(gx, cy + 1.5, COLOUR_GET_W, 15.0), 7.5, 7.5
+        ).fill()
+        try:
+            tr, tg, tb = COLOUR_GET_TEXT_RGB
+            attrs7 = {
+                NSFontAttributeName: NSFont.boldSystemFontOfSize_(8.0),
+                NSForegroundColorAttributeName: NSColor.colorWithCalibratedRed_green_blue_alpha_(tr, tg, tb, 1.0),
+            }
+            label7 = NSString.stringWithString_("GET")
+            size7 = label7.sizeWithAttributes_(attrs7)
+            label7.drawAtPoint_withAttributes_(
+                NSMakePoint(gx + (COLOUR_GET_W - float(size7.width)) / 2.0,
+                            colour_bottom + (TOGGLE_COLOUR_H - float(size7.height)) / 2.0),
+                attrs7,
+            )
+        except Exception:
+            pass
+
 
 class WatcherFrame:
     """Owns the floating frame window; run() blocks on the AppKit event loop."""
@@ -823,7 +960,8 @@ class WatcherFrame:
     def __init__(self, monitor: dict, main_height: float, initial: tuple[int, int, int, int] | None = None, on_change=None,
                  toggle_pos: tuple[int, int] | None = None, on_toggle=None, read_state=None, on_toggle_move=None,
                  rect_visible=None, on_rect_toggle=None, on_reset=None, ocr=None, on_ocr=None,
-                 style=None, on_style=None, style_state=None):
+                 style=None, on_style=None, style_state=None,
+                 colour=None, on_colour=None, colour_state=None, pick_request=None):
         self.monitor = monitor
         self.main_height = main_height
         self._lock = threading.Lock()
@@ -853,6 +991,14 @@ class WatcherFrame:
         self._style = str(style) if str(style) in ("line", "stream") else "line"
         self._on_style_cb = on_style
         self._style_state = style_state
+        # COLOUR row (top): current subtitle colour, change callback, getter polled by the view,
+        # and the eyedropper request event set by stdin "pick" (polled on the main thread)
+        self._colour = normalize_colour(colour)
+        self._on_colour_cb = on_colour
+        self._colour_state = colour_state
+        self._pick_request = pick_request
+        self._sampler = None  # NSColorSampler while the loupe is open
+        self._sampling = False
         self._toggle_window = None
         self._toggle_view = None
         self._toggle_keeper = None
@@ -934,15 +1080,19 @@ class WatcherFrame:
         toggle_view.on_reset = self._on_reset_click
         toggle_view.on_ocr = self._on_ocr_click
         toggle_view.on_style = self._on_style_click
+        toggle_view.on_colour = self._on_colour_click
+        toggle_view.on_colour_pick = self._on_colour_pick
         toggle_view.on_change = self._on_toggle_moved
         toggle_view.on_escape = self.stop
         toggle_view.read_state = self._read_state
         toggle_view.style_state = self._style_state
+        toggle_view.colour_state = self._colour_state
         if self._read_state is not None:
             toggle_view.on = bool(self._read_state())
         toggle_view.rect_on = self._rect_visible
         toggle_view.ocr = self._ocr
         toggle_view.style = self._style
+        toggle_view.colour = self._colour
         tx, ty = self._toggle_origin(win_x, win_y, win_w, win_h)
         toggle_window = _FrameWindow.alloc().initWithContentRect_styleMask_backing_defer_(
             NSMakeRect(tx, ty, TOGGLE_W, TOGGLE_H),
@@ -988,7 +1138,8 @@ class WatcherFrame:
             0.1, hover, "tick:", None, True
         )
         # keep the READ button colour in sync with the gate (it can change via stdin too)
-        sync = _ReadSync.alloc().initWithView_(toggle_view)
+        # and poll the eyedropper request (stdin "pick") on the main thread
+        sync = _ReadSync.alloc().initWithView_frame_(toggle_view, self)
         self._sync = sync
         self._sync_timer = NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(
             0.12, sync, "tick:", None, True
@@ -1109,6 +1260,81 @@ class WatcherFrame:
                 self._on_style_cb(style)
             except Exception:
                 pass
+
+    def _set_colour_live(self, colour):
+        """Apply a new subtitle colour live (preset cycle or eyedropper) and log it."""
+        colour = normalize_colour(colour)
+        self._colour = colour
+        if self._toggle_view is not None:
+            try:
+                self._toggle_view.set_colour(colour)
+            except Exception:
+                pass
+        print(f"  [color] subtitle colour {colour}", flush=True)
+        if self._on_colour_cb is not None:
+            try:
+                self._on_colour_cb(colour)
+            except Exception:
+                pass
+
+    def _on_colour_click(self, colour):
+        """COLOUR row (left part) click: cycle the subtitle colour preset live (Auto/White/Yellow).
+
+        No restart: the next OCR frame uses the new glyph mask (tank queue, repeat memory and
+        READ state kept). Prints "[color] subtitle colour ..." so the control panel saves radio.json.
+        """
+        colour = normalize_colour(colour)
+        if colour == self._colour:
+            return
+        self._set_colour_live(colour)
+
+    def _on_colour_pick(self):
+        """COLOUR row GET click: open the macOS colour loupe (NSColorSampler) to pick a subtitle."""
+        self._show_sampler()
+
+    def _poll_pick(self):
+        """Main-thread poll: stdin "pick" (panel Get colour button) opens the eyedropper."""
+        req = self._pick_request
+        if req is not None and req.is_set():
+            req.clear()
+            self._show_sampler()
+
+    def _show_sampler(self):
+        """Show the system eyedropper loupe; the clicked pixel colour becomes the subtitle colour."""
+        if self._sampling:
+            return
+        try:
+            from AppKit import NSColorSampler
+        except Exception as exc:
+            print(f"  [color] eyedropper unavailable: {exc}", flush=True)
+            return
+        self._sampling = True
+        try:
+            sampler = NSColorSampler.alloc().init()
+        except Exception as exc:
+            self._sampling = False
+            print(f"  [color] eyedropper failed: {exc}", flush=True)
+            return
+        self._sampler = sampler  # keep a reference while the loupe is open
+
+        def _picked(color):
+            self._sampling = False
+            self._sampler = None
+            if color is None:
+                print("  [color] pick cancelled", flush=True)
+                return
+            picked = _nscolor_to_hex(color)
+            if picked is None:
+                print("  [color] pick failed: unreadable colour", flush=True)
+                return
+            self._set_colour_live(picked)
+
+        try:
+            sampler.showSamplerWithSelectionHandler_(_picked)
+        except Exception as exc:
+            self._sampling = False
+            self._sampler = None
+            print(f"  [color] eyedropper failed: {exc}", flush=True)
 
     def _on_toggle_click(self):
         if self._on_toggle_cb is not None:

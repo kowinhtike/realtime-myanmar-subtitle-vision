@@ -328,6 +328,18 @@ class RadioApp:
             b.pack(side="right", padx=(4, 0))
             self.style_buttons[key] = b
 
+        row_colour = tk.Frame(controls, bg=PANEL)
+        row_colour.pack(fill="x", padx=12, pady=(2, 4))
+        tk.Label(row_colour, text="SUBTITLE COLOUR", bg=PANEL, fg=MUTED, font=(FONT, 9, "bold")).pack(side="left")
+        self.colour_buttons: dict[str, FlatButton] = {}
+        # packed right-to-left: Auto | White | Yellow | Pick… (live, no restart; Pick = eyedropper loupe)
+        self.pick_btn = FlatButton(row_colour, "Pick…", lambda: self._pick_colour(), padx=10, pady=3)
+        self.pick_btn.pack(side="right", padx=(4, 0))
+        for key, label in (("yellow", "Yellow"), ("white", "White"), ("auto", "Auto")):
+            b = FlatButton(row_colour, label, lambda k=key: self._set_colour(k), padx=10, pady=3)
+            b.pack(side="right", padx=(4, 0))
+            self.colour_buttons[key] = b
+
         # READ AS is fixed to Burmese (English OCR text is always translated for the voice) and is
         # deliberately not shown in the panel: see panel_core.load_settings().
 
@@ -414,6 +426,14 @@ class RadioApp:
         for key, b in self.style_buttons.items():
             on = key == style
             b.set_style(ACCENT if on else PANEL2, "#04150e" if on else TEXT)
+        colour = panel_core.normalize_colour(self.settings.get("subtitle_color"))
+        for key, b in self.colour_buttons.items():
+            on = key == colour
+            b.set_style(ACCENT if on else PANEL2, "#04150e" if on else TEXT)
+        try:
+            self.pick_btn.config(text="Pick…" if colour in panel_core.COLOURS else f"Pick… {colour}")
+        except Exception:
+            pass
 
     def _set_status(self, text: str, color: str, dot: str) -> None:
         try:
@@ -505,6 +525,36 @@ class RadioApp:
                 proc.stdin.flush()
             except Exception as exc:
                 print(f"[gui] cannot control the watcher: {exc}", flush=True)
+
+    def _set_colour(self, value: str) -> None:
+        """Switch the subtitle colour live (auto | white | yellow | #rrggbb): no restart, READ unchanged."""
+        if not panel_core.is_colour(value):
+            return
+        value = panel_core.normalize_colour(value)
+        if panel_core.normalize_colour(self.settings.get("subtitle_color")) == value:
+            return
+        self.settings["subtitle_color"] = value
+        self._save()
+        self._refresh_buttons()
+        proc = self.proc
+        if proc is not None and proc.stdin is not None:
+            try:
+                proc.stdin.write(f"color {value}\n")
+                proc.stdin.flush()
+            except Exception as exc:
+                print(f"[gui] cannot control the watcher: {exc}", flush=True)
+
+    def _pick_colour(self) -> None:
+        """Open the screen eyedropper (NSColorSampler loupe) in the watcher; the result comes back
+        as a "[color] subtitle colour #rrggbb" line and is saved like a preset change."""
+        proc = self.proc
+        if proc is None or proc.stdin is None:
+            return
+        try:
+            proc.stdin.write("pick\n")
+            proc.stdin.flush()
+        except Exception as exc:
+            print(f"[gui] cannot control the watcher: {exc}", flush=True)
 
     def _save(self) -> None:
         panel_core.save_settings(self.settings, SETTINGS)
@@ -705,6 +755,9 @@ class RadioApp:
         if "style" in changed and self.state.style in panel_core.STYLES:
             # STYLE row click on the floating container: save (already applied live)
             self._set_style(self.state.style)
+        if "colour" in changed and self.state.colour is not None:
+            # COLOUR row / GET (eyedropper) on the floating container: save (already applied live)
+            self._set_colour(self.state.colour)
 
     def _on_tank_wheel(self, event):
         """Scroll the tank list with the mouse wheel (works while the Text is disabled)."""

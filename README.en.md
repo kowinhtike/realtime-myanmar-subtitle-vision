@@ -2,7 +2,7 @@
 
 **Realtime screen subtitles read aloud in Burmese — on macOS**
 
-![Tests: 339 passed](https://img.shields.io/badge/tests-339%20passed-brightgreen.svg)
+![Tests: 375 passed](https://img.shields.io/badge/tests-375%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -19,7 +19,7 @@ English text **once** to Burmese right before TTS, and speaks every line with a 
 
 ![RMSV project preview — a video subtitle captured by the rectangle and read aloud in Burmese, with the floating pill at the bottom right](docs/shot-preview.jpg)
 
-*Project preview — RMSV reads the subtitle inside the rectangle aloud in Burmese (the pill at bottom right: Line/Phrase · မြန်မာ/English · READ · RECT · Latest Subtitle). See the App UI picture under [Web panel](#2-web-panel-http1270018765).*
+*Project preview — RMSV reads the subtitle inside the rectangle aloud in Burmese (the pill at bottom right: COLOUR/GET · Line/Phrase · မြန်မာ/English · READ · RECT · Latest Subtitle). See the App UI picture under [Web panel](#2-web-panel-http1270018765).*
 
 | ① YouTube · English subtitle | ② Telegram · Korean drama · မြန်မာ subtitle |
 |---|---|
@@ -85,7 +85,7 @@ Python, all models and the translator engine are bundled inside the app — no i
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | how to run the 339 tests |
+| [Tests](#-tests) | how to run the 375 tests |
 | [Troubleshooting](#-troubleshooting) | symptom → fix table |
 | [Privacy & security](#-privacy--security) | local-only, LAN caveat |
 | [Limitations & roadmap](#-limitations--roadmap) | what is not done yet |
@@ -113,14 +113,22 @@ Python, all models and the translator engine are bundled inside the app — no i
   whole sentence and reads it when it ends (English `. ! ? …`, Burmese `။ ၊`).
   Choose it from **Subtitle style** in the panel or **Line | Phrase** on the pill (stdin `style X`, `--style X`,
   log `[style] subtitle style …`).
+- **Subtitle colour — white / yellow (Auto · White · Yellow · GET eyedropper)** — the text colour Burmese OCR looks
+  for. **Auto** (default) = reads both white and yellow/gold subtitles (previously only white was searched, so
+  yellow movie subtitles were skipped) · **White** = white only · **Yellow** = yellow/gold only · **GET** = pick the
+  subtitle colour straight off the screen with an eyedropper (macOS colour loupe) and use that colour (`#rrggbb`).
+  Choose it from **Subtitle colour** in the panel or the pill's top row **COLOUR** (left click = cycle Auto → White
+  → Yellow · right **GET** = loupe) — switched live, no restart, READ/queue kept (stdin `color X` / `pick`,
+  `--subtitle-color X`, log `[color] subtitle colour …`). Not needed for Apple Vision (English).
 - **Pause = silence** — switching READ off silences immediately: queued / held text is dropped, the line playing is
   cut off, and no old text is spoken while paused; READ on reads the subtitle on screen fresh.
 - **No repeated speech** — the Text Tank checks OCR stability / duplicates, so each subtitle line is spoken once.
   A line without closing punctuation is held until it was stable for 2 frames (or flushed when it vanishes).
   There is one tank with a per-style completion policy, not one tank per style.
 - **READ button (floating on screen)** — after you press Start, the frame appears immediately and a small floating
-  container floats next to it with five rows: **Line | Phrase** (top row — **click** = switch the subtitle
-  style live, green = active, no restart), **မြန်မာ | English** (second row — **click** = switch the OCR engine;
+  container floats next to it with six rows: **COLOUR** (top row — left **click** = cycle Auto → White → Yellow,
+  right **GET** = pick the subtitle colour on screen with the eyedropper; live, no restart), **Line | Phrase**
+  (**click** = switch the subtitle style live, green = active, no restart), **မြန်မာ | English** (**click** = switch the OCR engine;
   the chosen engine is green, the setting is saved and the watcher restarts), **READ** (**click** = reading on/off,
   green = reading · amber = paused), **RECT** (a small switch that **shows/hides the rectangle overlay** — when
   hidden it is completely invisible and clicks pass straight through to the video) and **Latest Subtitle**
@@ -140,7 +148,7 @@ Python, all models and the translator engine are bundled inside the app — no i
   from Hugging Face (asking for a token for the gated VoxNexus-MT), builds the translator engine, checks Screen
   Recording and runs a self-test (`demo.py`, translator, Apple Vision, GGUF checksum). `mysub check` prints a
   read-only status report at any time.
-- **324 automated tests** — stdlib unittest suite that runs without models.
+- **375 automated tests** — stdlib unittest suite that runs without models.
 
 ---
 
@@ -194,7 +202,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (this also stops the watcher child).
 - Tk panel instead: `.venv/bin/python -u radio_gui.py --autostart` (do not autostart both at the same time —
   you would get two watchers).
-- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 339 tests OK.
+- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 375 tests OK.
 
 ---
 
@@ -211,7 +219,9 @@ python3.13 -m venv .venv
 - **Esc** stops the watcher. Every move/resize saves `region.json` (reused next time). The frame can live on any
   monitor and stays visible across Spaces.
 - **Floating READ container (on screen):** when the frame appears, a small container shows up at the bottom-right
-  of the frame's monitor — top row **Line | Phrase** (**click** = switch the subtitle style live, green = active),
+  of the frame's monitor — top row **COLOUR** (left **click** = cycle Auto → White → Yellow, right **GET** =
+  eyedropper loupe to pick the subtitle text on screen — 2 or 1 dots show the current colour, the label shows
+  Auto/White/Yellow/#ffe000), then **Line | Phrase** (**click** = switch the subtitle style live, green = active),
   then **မြန်မာ | English** (**click** = switch the OCR engine, green = active), then **READ** (**click** = READ on/off, green = reading · amber = paused), **RECT** (**click** the switch =
   show/hide the rectangle overlay, green = shown · grey = hidden), bottom row **Latest Subtitle** (**click** = clear
   old / misread text and get ready for the next subtitle), **drag** anywhere
@@ -230,7 +240,7 @@ python3.13 -m venv .venv
 | **Top bar** | Status pill (colour + text), uptime, **Start / Stop** button (Space key also works) |
 | **READ popup** | Floating toggle at the bottom-right of the page — mirrors the on-screen READ button (handy from a phone): **ON** (green) = read the rectangle · **OFF** (amber) = paused. The `R` key also works |
 | **Now reading** | SPEAKING (line being spoken), **HEARD BY OCR** (raw OCR text), **SPOKEN IN BURMESE** (translation) |
-| **Controls** | Speech speed (1.2×–1.6×, 0.5–3.0 via API) · OCR rate (1–10 fps) · OCR engine (**Burmese** / **English**) · Subtitle style (**Line** / **Phrase**, live) · Slow OCR when idle |
+| **Controls** | Speech speed (1.2×–1.6×, 0.5–3.0 via API) · OCR rate (1–10 fps) · OCR engine (**Burmese** / **English**) · Subtitle style (**Line** / **Phrase**, live) · Subtitle colour (**Auto** / **White** / **Yellow**, live + **Get colour** eyedropper) · Slow OCR when idle |
 | **Text tank** | Ready to read · Holding · Playing / next up · Spoken |
 | **Watcher log** | Watcher output (colour-coded) · Hide `[tank]` · Copy · ↓ Latest |
 | **Footer** | Frame rectangle, "Space = start / stop · R = READ on / off", settings are saved to `radio.json` |
@@ -292,6 +302,16 @@ removed; an old `"style": "auto"` in `radio.json` falls back to Line.)
   `[style] subtitle style line`.
 - The choice is saved in `radio.json` (`"style"`) and passed as `--style X` on the next Start.
 - The Tk panel has **SUBTITLE STYLE** buttons (Line / Phrase) with the same live switch.
+- **Subtitle colour (Burmese OCR) — Auto / White / Yellow / GET eyedropper** — Myanmar subtitles come in white and
+  in yellow/gold. The BurVision line splitter used to look only for **white / colourless** glyphs, so yellow movie
+  subtitles were skipped. The glyph mask now has two classes — **white** (chroma ≤ 40, gray ≥ 180) and
+  **yellow/gold** (V ≥ 170, R ≥ 180, G ≥ 140, R−B ≥ 60, G−B ≥ 50, |R−G| ≤ 70 — pale yellow and gold alike) — and
+  **Auto** (default) searches both. **White** / **Yellow** search one class only. **GET** (eyedropper) opens the
+  macOS colour loupe (`NSColorSampler`) and takes the pixel colour of the subtitle text you click as `#rrggbb` —
+  matched by hue ±26° and compared saturation/brightness (picking white/grey uses the white class).
+  Switched live — no restart, READ/queue/repeat memory kept (stdin `color X` / `pick`, `--subtitle-color X`,
+  log `[color] subtitle colour …`). Saved in `radio.json` (`"subtitle_color"`). Not needed for Apple Vision
+  (English) — Vision reads yellow on its own.
 - **Used-text tank (spoken-text ledger)** — before translating/synthesizing, the speaker checks each line against
   the last 10 spoken lines (within 8 s): an exact repeat is skipped, and a line that starts with words already
   spoken keeps only its new tail (log `[dup] skipped:` / `[dup] trimmed:`). This stops Phrase mode from
@@ -308,7 +328,7 @@ removed; an old `"style": "auto"` in `radio.json` falls back to Line.)
   with `--start-paused`. The frame and the floating **READ** button appear at once, but the watcher stays
   **paused** — status pill `PAUSED — READ is off`, log `[gate] reading paused`. Nothing is captured or spoken
   during this time.
-- **On-screen READ container** (a floating five-row pill like the frame — works on any monitor):
+- **On-screen READ container** (a floating six-row pill like the frame — works on any monitor):
   - **click Line / Phrase** (top row) → switch the subtitle style live (no restart, READ unchanged; log
     `[style] subtitle style line` / `stream`). The panel saves the setting; the queue and the repeat
     memory are kept. Same setting as **Subtitle style** in the web/Tk panels.
@@ -340,7 +360,7 @@ removed; an old `"style": "auto"` in `radio.json` falls back to Line.)
 - Web panel: the floating **READ** popup at the bottom-right (or press **`R`**) — same state as the on-screen
   button (use it from a phone). Above it sits the **Latest Subtitle** button (or press **`C`**). Tk panel: tick the
   **READ** Checkbutton (enabled only while the watcher runs) and press **Latest Subtitle**.
-- API: `POST /api/read {"on": true|false}` · `POST /api/reset` (Latest Subtitle) · `/api/state` field `"read"`
+- API: `POST /api/read {"on": true|false}` · `POST /api/reset` (Latest Subtitle) · `POST /api/color/pick` (Get colour — the watcher's pill opens the eyedropper loupe) · `/api/state` field `"read"`
   (true = reading).
 - Restarts caused by a settings change or a crash **keep the READ state** — ON resumes reading immediately,
   OFF stays paused.
@@ -501,10 +521,10 @@ vendor/
 | `web_gui.py` | Web panel server (stdlib `ThreadingHTTPServer`, JSON API, watcher process controller, crash auto-restart, log) |
 | `web/index.html` | Single-file production UI (embedded CSS/JS, no CDN) |
 | `panel_core.py` | Logic shared by both panels — `DEFAULTS`, `READ_PAUSED_STATUS`, `load_settings`/`save_settings`, `build_args`, `PanelState` |
-| `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, fitted to screen, always on top) + READ Checkbutton + Latest Subtitle button |
-| `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-paused`, stdin `read on`/`read off`/`reset`/`style X`, `ResetControl` (Latest Subtitle: clears tank + speaker, cuts off playback), `StyleControl` (subtitle style live) |
+| `radio_gui.py` | Tk panel "Subtitle Radio" (dark, resizable, fitted to screen, always on top) + READ Checkbutton + Latest Subtitle button + SUBTITLE COLOUR (Auto/White/Yellow + Pick…) |
+| `watch.py` | Watcher CLI — capture → OCR → tank → Speaker (synth + play threads), stdout protocol, `--start-paused`, stdin `read on`/`read off`/`reset`/`style X`/`color X`/`pick`, `ResetControl` (Latest Subtitle: clears tank + speaker, cuts off playback), `StyleControl` (subtitle style live), `ColourControl` (subtitle colour live + eyedropper request) |
 | `spoken_style.py` | Spoken-style Burmese for TTS — `သည်။` → `ပါတယ်။` / `တယ်။` (random 50/50), `ပါသည်။` → `ပါတယ်။`; all listening-style rules live here |
-| `watcher_frame.py` | Overlay frame + **floating READ container** (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade, five-row pill: STYLE switch = Line \| Phrase, OCR switch = မြန်မာ \| English, READ click = read/pause, RECT switch = show/hide the rectangle, Latest Subtitle = clear old / misread text, drag = move) |
+| `watcher_frame.py` | Overlay frame + **floating READ container** (AppKit/NSWindow, all Spaces, drag-inside-to-move, resize handles, hover fade, six-row pill: COLOUR row (left = Auto → White → Yellow preset cycle, GET = NSColorSampler eyedropper loupe), STYLE switch = Line \| Phrase, OCR switch = မြန်မာ \| English, READ click = read/pause, RECT switch = show/hide the rectangle, Latest Subtitle = clear old / misread text, drag = move) |
 | `capture.py` | Screen capture (`mss`), `region.json` + `toggle.json` load/save (button position + RECT switch state), region selection helper |
 | `region_picker.py` | One-shot rectangle picker overlay (`watch.py --select` / `capture.py --select`) |
 | `ocr.py` | English OCR — Apple Vision framework (pyobjc) |
@@ -519,7 +539,7 @@ vendor/
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
 | `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-preview.jpg` project preview, `shot-panel.jpg` App UI, `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
-| `tests/` | 339 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
+| `tests/` | 375 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
 | `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
 | `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | How to contribute · Contributor Covenant 2.1 · how to report a vulnerability privately |
@@ -542,6 +562,7 @@ vendor/
 | `ocr` | `"burmese"` | `"burmese"` \| `"english"` | OCR engine |
 | `translate` | `true` | always `true` | READ AS is fixed to Burmese — `false` is ignored |
 | `style` | `"line"` | `"line"` \| `"stream"` | Subtitle style (switchable live; a stale `"auto"` falls back to Line) |
+| `subtitle_color` | `"auto"` | `"auto"` \| `"white"` \| `"yellow"` \| `"#rrggbb"` | Text colour Burmese OCR looks for (switchable live; the eyedropper saves `#rrggbb`) |
 
 ### `region.json` (frame rectangle)
 
@@ -572,12 +593,13 @@ Default base: `http://127.0.0.1:8765` · POST bodies are JSON (`Content-Type: ap
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/` | Web panel page |
-| `GET` | `/api/state` | `{running, read, status, tone, heard, translated, speak, hint, tank, settings, log, log_rev, region, uptime, server_time}` |
+| `GET` | `/api/state` | `{running, read, style, colour, status, tone, heard, translated, speak, hint, tank, settings, log, log_rev, region, uptime, server_time}` |
 | `POST` | `/api/start` | Start the watcher — frame appears at once, READ OFF (paused) |
 | `POST` | `/api/stop` | Stop the watcher (clears the transcript) |
 | `POST` | `/api/toggle` | Stop if running, otherwise start (READ OFF) |
 | `POST` | `/api/read` | `{"on": true\|false}` — READ on/off (409 if the watcher is not running, 400 if not a bool) |
-| `POST` | `/api/settings` | Patch `{speed?, fps?, idle?, ocr?, style?, translate?}` — save + synchronous restart if running (READ state kept); `style` is **live** (stdin `style X`), no restart |
+| `POST` | `/api/settings` | Patch `{speed?, fps?, idle?, ocr?, style?, subtitle_color?, translate?}` — save + synchronous restart if running (READ state kept); `style` and `subtitle_color` (`auto` \| `white` \| `yellow` \| `#rrggbb`) are **live** (stdin `style X` / `color X`), no restart |
+| `POST` | `/api/color/pick` | Get colour — opens the eyedropper loupe from the watcher's pill (409 if the watcher is not running); the picked colour comes back as `[color] subtitle colour #rrggbb` and is saved in `radio.json` |
 
 ```bash
 curl -s http://127.0.0.1:8765/api/state | python3 -m json.tool
@@ -626,6 +648,7 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 | `--interval S` | `1.0` | Seconds between OCR runs (`1/fps`) |
 | `--speed X` | `1.3` | TTS speed |
 | `--style line\|stream` | `line` | Subtitle style: **line** = full-line subtitles (frame = one subtitle) · **stream** = Phrase mode (rolling captions collected into sentences and cut at `. ! ? …` · `။ ၊`). Can be switched live with stdin `style X` or the pill |
+| `--subtitle-color auto\|white\|yellow\|#rrggbb` | `auto` | Text colour Burmese OCR looks for: **auto** = white + yellow/gold · **white** · **yellow** · **#rrggbb** (picked with the eyedropper). Can be switched live with stdin `color X` / `pick` or the pill's COLOUR row |
 | `--stable N` | `2` | Frames a line must be stable before queueing |
 | `--idle-after S` / `--idle-interval S` | `10` / `2` | Idle mode (0 = off) |
 | `--start-paused` | off | Show the frame but stay paused — OCR starts when stdin receives `read on` (used by the panels) |
@@ -665,23 +688,24 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 339 tests ... OK   (no models needed, ~5 s)
+# → Ran 375 tests ... OK   (no models needed, ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
 - `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines, `clear()` drops queue + held tail + repeat memory and bumps the epoch
 - `test_text_tank_styles.py` — subtitle styles: `line`/`stream` switch (default Line, `auto` falls back to Line, queue + memory kept, pending dropped, `clear()` resets stream), **line** (whole frame = one block, 2 frames or sentence end, replaced/blank flush, low-score flash dropped, **screen memory**: static caption read once over 30 s, OCR-jitter variant not re-read, single blank glitch keeps it, 2 blank frames re-read, flushed block remembered, `clear()` / style switch forget it, new block replaces it), **stream** (sentence collected until punctuation, several sentences in one window, scrolling accumulation, paused caption not repeated, blank flush, unrelated caption flushes pending first, stall timeout, growing phrase resets stall, max-wait cap, long-phrase cut, OCR misread corrected, switching to stream mid-sentence does not repeat)
-- `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic, RECT switch hiding forces alpha 0 + ignores hover/clicks, showing brings it back bright; floating READ container (5 rows, 116×134): top STYLE row (Line / Phrase — halves click, callback, drag does not trigger, active segment green), OCR row (left မြန်မာ / right English click picks the engine, callback, drag does not trigger, active segment green + label colours), READ click toggles (never on drag), RECT click toggles only the rectangle, Latest Subtitle click calls its callback only, drag from any row moves without triggering, small jitter stays a click, gate + style sync, Esc stops, ON/OFF + RECT + Latest Subtitle colours, knob/LED positions, bin icon, four dividers, saved/default position, RECT state restored and persisted alongside the position, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
-- `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`), `[gate]` lines → READ state, `[ocr]` line → `_set_ocr`, `[style]` line → `_set_style` (live stdin, no restart), `[my]` translated line, `[reset]` clears the transcript
+- `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic, RECT switch hiding forces alpha 0 + ignores hover/clicks, showing brings it back bright; floating READ container (6 rows, 116×158): top COLOUR row (left click = Auto → White → Yellow cycle, right GET = eyedropper callback, drag does not trigger, colour sync, `next_colour`, `_nscolor_to_hex`, pill `[color]` log + pick request → NSColorSampler (mock) + cancel), STYLE row (Line / Phrase — halves click, callback, drag does not trigger, active segment green), OCR row (left မြန်မာ / right English click picks the engine, callback, drag does not trigger, active segment green + label colours), READ click toggles (never on drag), RECT click toggles only the rectangle, Latest Subtitle click calls its callback only, drag from any row moves without triggering, small jitter stays a click, gate + style sync, Esc stops, ON/OFF + RECT + Latest Subtitle colours, knob/LED positions, bin icon, five dividers, two colour dots + GET button, saved/default position, RECT state restored and persisted alongside the position, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
+- `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`, `--style`, `--subtitle-color`), `[gate]` lines → READ state, `[ocr]` line → `_set_ocr`, `[style]` line → `_set_style` (live stdin, no restart), `[color]` line → `_set_colour` (live stdin `color X`, `pick`, no restart), `[my]` translated line, `[reset]` clears the transcript
 - `test_tts_english.py` — English number verbalization
 - `test_translator.py` — subprocess protocol, crash retry, timeout, missing files (fake CLI)
-- `test_speaker.py` — tank keeps English, translate once per line, volatile output causes no repeats, fallback, disable after 3 failures, spoken style applied before TTS, `_stdin_control` gate (`read off`/`read on`/`reset`/`style X`, last command wins, EOF keeps state), `StyleControl` (live tank switch, pending before attach, quiet pill switch), `_set_read` shared with the on-screen button, `_grace_wait`, `Speaker.clear()` stops the playing line + drops waiting WAVs, a line being synthesized when cleared is never spoken, `ResetControl` pending-before-ready + wake, new lines still work after a clear, READ gate (closed gate blocks synthesis, READ off silences queued + playing lines, `_set_read` on_pause fires only on the on→off change, stdin `read off` clears old text)
+- `test_speaker.py` — tank keeps English, translate once per line, volatile output causes no repeats, fallback, disable after 3 failures, spoken style applied before TTS, `_stdin_control` gate (`read off`/`read on`/`reset`/`style X`, last command wins, EOF keeps state), `StyleControl` (live tank switch, pending before attach, quiet pill switch), `ColourControl` (presets + `#rrggbb` normalise, unknown ignored, announce once, quiet switch, stdin `color X` / `pick`), `_set_read` shared with the on-screen button, `_grace_wait`, `Speaker.clear()` stops the playing line + drops waiting WAVs, a line being synthesized when cleared is never spoken, `ResetControl` pending-before-ready + wake, new lines still work after a clear, READ gate (closed gate blocks synthesis, READ off silences queued + playing lines, `_set_read` on_pause fires only on the on→off change, stdin `read off` clears old text)
 - `test_spoken_style.py` — `သည်။` → random `ပါတယ်။` / `တယ်။`, `ပါသည်။` never doubled, multi-sentence lines, other endings untouched
+- `test_ocr_colour.py` — subtitle colour masks: `normalize_colour`/`is_colour` (auto · white · yellow · `#rgb`/`#rrggbb`, unknown → auto), synthetic white/yellow frames (auto reads both, white/yellow restrict, picked `#ffe600` vs `#ffffff` hue match), dark text on a white page, real fixtures (white 2 lines, pale-yellow `subtitle_yellow_sample.jpg` 1 line — white mode misses it, auto/yellow/picked find it)
 - `test_paths.py` — dev vs bundled resolution, env overrides (`RMSV_DATA_DIR`, `RMSV_RESOURCE_ROOT`, `RMSV_LOG_DIR`), `app_data_dir` for darwin/win/linux, `data_file`/`settings_path`/`region_path`/`toggle_path`, `ensure_data_dir`
 - `test_backends.py` — `platform_name`, `available()`, `BackendUnavailable`, macOS adapters (overlay/ocr/audio/permissions), `parent_gone`, Windows stubs, unknown platform
 - `test_launcher.py` — single-instance lock, `instance.url`, port probing + fallback, `shutdown()` idempotence, `/api/quit` callback, headless subprocess single-instance + SIGTERM exit
 - `test_build_app.py` — `Info.plist` keys, launcher shell script, `icon.icns` sizes, site-packages/base-python/PaddleOCR pruning, model + vendor copies, app file copy, READ ME FIRST text, `remove_tree`, size/hash helpers
-- `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), READ toggle (start paused, `/api/read` on/off, restarts keep READ state), `/api/reset` (409 when stopped, clears the transcript when running), floating container OCR line → save + restart with the other engine (READ state kept, no restart loop), subtitle style saved + passed as `--style`, live switch without restart (`/api/settings {"style": …}`, pill `[style]` line saves without restart), style line in `PanelState`, HTTP API 200/400/403/404/409, READ AS fixed, `[gate]`/`[ocr]` status lines, `PanelState` resets, top-bar tip button between Guide and Start listening (gold `btn-tea`, inline SVG cup/leaf icon with `stroke="currentColor"`, no emoji, external support link, support URL synced)
+- `test_web_gui.py` — controller lifecycle with a fake watcher, settings validation/persistence, sync restart, concurrent toggles (no orphan), READ toggle (start paused, `/api/read` on/off, restarts keep READ state), `/api/reset` (409 when stopped, clears the transcript when running), floating container OCR line → save + restart with the other engine (READ state kept, no restart loop), subtitle style saved + passed as `--style`, live switch without restart (`/api/settings {"style": …}`, pill `[style]` line saves without restart), style line in `PanelState`, subtitle colour saved + passed as `--subtitle-color`, live switch without restart (`/api/settings {"subtitle_color": …}`, pill `[color]` line saves without restart), `/api/color/pick` (409 when stopped, picked `#rrggbb` saved live), `[color]` line in `PanelState`, colour control markers in the page, HTTP API 200/400/403/404/409, READ AS fixed, `[gate]`/`[ocr]` status lines, `PanelState` resets, top-bar tip button between Guide and Start listening (gold `btn-tea`, inline SVG cup/leaf icon with `stroke="currentColor"`, no emoji, external support link, support URL synced)
 
 ---
 
@@ -694,6 +718,7 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 | Start pressed but nothing is read | Start launches the watcher as `PAUSED — READ is off` — click the floating **READ** button on screen (bottom-right of the frame's screen, amber = paused, green = reading), or the web READ popup / `R` key. Check the log for `[gate] reading on`. |
 | READ button not visible / cannot move | It is a floating pill like the frame — drag it (the cursor becomes a hand) to any monitor; its position is saved in `toggle.json`. If the saved position is off-screen it returns to the bottom-right of the frame's screen. |
 | Want to switch the OCR engine quickly | Click the **မြန်မာ \| English** row at the top of the floating container (or use OCR ENGINE in the panel) — the setting is saved and the watcher restarts with the other engine (READ state kept). |
+| Yellow / gold subtitles are skipped (Burmese OCR) | Set **Subtitle colour** to **Yellow** (or **Auto**) in the panel / the pill's **COLOUR** row, or click **GET** and pick the subtitle text on screen with the eyedropper (log `[color] subtitle colour …`). Apple Vision (English) reads yellow already. |
 | Wrong / old text was read while switching windows | Click **Latest Subtitle** at the bottom of the floating container (or the web/Tk Latest Subtitle button, or press `C`) — it drops queued lines, cuts off the line still speaking and clears the repeat memory, so the next subtitle is read fresh (log `[reset] old text cleared`). |
 | OCR is reading the panel's own text | The frame is over the web page/panel — move it over the video subtitle area. |
 | Nothing is read / screen not captured | System Settings → Privacy & Security → **Screen Recording**: allow Terminal/IDE, then restart the app. |
@@ -759,7 +784,10 @@ Log files: `/tmp/frame.log` (watcher), `/tmp/web_gui.log` (web server), `/tmp/ra
   - Start must launch the watcher with **READ OFF** (frame + floating READ container up at once, no OCR) — reading
     starts only after the on-screen READ row (or web popup / R key / `/api/read`) switches it on. Do not
     re-add the 10-second countdown.
-  - The floating container keeps its top **OCR row (မြန်မာ | English)**: a click prints `[ocr] engine english` /
+  - The floating container keeps its top **COLOUR row**: left click cycles Auto → White → Yellow (`[color] subtitle colour X`),
+    right **GET** opens the macOS eyedropper (`NSColorSampler`) and stores the picked `#rrggbb`; both switch live
+    without restarting the watcher or touching READ.
+  - The floating container keeps its **OCR row (မြန်မာ | English)**: a click prints `[ocr] engine english` /
     `[ocr] engine burmese`, and the panel saves the setting and restarts the watcher with the other engine (READ
     state kept).
   - The floating container keeps its **RECT** row (show/hide the rectangle overlay). Hidden must set alpha 0, skip

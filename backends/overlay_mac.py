@@ -11,7 +11,7 @@ def prepare() -> None:
 
 
 def frame_class():
-    """WatcherFrame: the draggable/resizable rectangle + the 4-row floating container."""
+    """WatcherFrame: the draggable/resizable rectangle + the 6-row floating container."""
     import watcher_frame
 
     return watcher_frame.WatcherFrame

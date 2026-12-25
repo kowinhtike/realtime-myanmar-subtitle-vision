@@ -13,8 +13,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from text_tank import TextTank  # noqa: E402
-from watch import (ResetControl, Speaker, StyleControl, UsedTextLedger, _grace_wait,  # noqa: E402
-                   _set_read, _stdin_control)
+from watch import (ColourControl, ResetControl, Speaker, StyleControl, UsedTextLedger,  # noqa: E402
+                   _grace_wait, _set_read, _stdin_control)
 
 
 class FakeTTS:
@@ -641,6 +641,67 @@ class StyleControlTests(unittest.TestCase):
             self.assertTrue(sc.set("line", announce=False))  # pill already printed its own line
         self.assertEqual(tank.style(), "line")
         self.assertEqual(out.getvalue(), "")
+
+
+class ColourControlTests(unittest.TestCase):
+    """Subtitle colour control shared by --subtitle-color, stdin "color X" / "pick" and the pill."""
+
+    def test_defaults_normalise_and_reject_unknown(self):
+        self.assertEqual(ColourControl().current(), "auto")
+        self.assertEqual(ColourControl("yellow").current(), "yellow")
+        self.assertEqual(ColourControl("#FFe000").current(), "#ffe000")
+        self.assertEqual(ColourControl("#abc").current(), "#aabbcc")
+        self.assertEqual(ColourControl("klingon").current(), "auto")  # unknown flag -> default Auto
+        cc = ColourControl("auto")
+        self.assertFalse(cc.set("klingon"))
+        self.assertFalse(cc.set("#12"))
+        self.assertFalse(cc.set(""))
+        self.assertEqual(cc.current(), "auto")
+
+    def test_switches_live_and_announces_once(self):
+        cc = ColourControl("auto")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(cc.set("white"))
+            self.assertFalse(cc.set("white"))  # same colour -> no change, no second line
+            self.assertTrue(cc.set("yellow"))
+            self.assertTrue(cc.set("#FFe000"))
+            self.assertFalse(cc.set("bogus"))
+        self.assertEqual(cc.current(), "#ffe000")
+        text = out.getvalue()
+        self.assertEqual(text.count("[color] subtitle colour white"), 1)
+        self.assertEqual(text.count("[color] subtitle colour yellow"), 1)
+        self.assertEqual(text.count("[color] subtitle colour #ffe000"), 1)
+        self.assertNotIn("bogus", text)
+
+    def test_quiet_switch_does_not_print(self):
+        cc = ColourControl("auto")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(cc.set("yellow", announce=False))  # pill already printed its own line
+        self.assertEqual(cc.current(), "yellow")
+        self.assertEqual(out.getvalue(), "")
+
+    def test_stdin_color_and_pick_commands(self):
+        cc = ColourControl("auto")
+        gate = threading.Event()
+        gate.set()
+        stop = threading.Event()
+        old = sys.stdin
+        sys.stdin = io.StringIO("color white\ncolor #FFe000\ncolor klingon\npick\n")
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                _stdin_control(gate, stop, None, None, None, cc)
+        finally:
+            sys.stdin = old
+        self.assertEqual(cc.current(), "#ffe000")  # last valid colour wins
+        self.assertTrue(cc.pick_request.is_set())  # "pick" asks the pill for the eyedropper
+        self.assertTrue(gate.is_set())  # READ untouched
+        text = out.getvalue()
+        self.assertNotIn("klingon", text)
+        self.assertEqual(text.count("[color] subtitle colour white"), 1)
+        self.assertEqual(text.count("[color] subtitle colour #ffe000"), 1)
 
 
 class GraceWaitTests(unittest.TestCase):

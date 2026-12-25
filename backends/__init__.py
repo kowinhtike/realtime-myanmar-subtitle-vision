@@ -3,7 +3,7 @@
 The pipeline modules (capture, text_tank, spoken_style, translator, tts_nara synthesis,
 web_gui, panel_core) are already cross-platform. Only four things need the OS:
 
-    overlay         the floating watcher frame + 4-row container (AppKit on macOS)
+    overlay         the floating watcher frame + 6-row container (AppKit on macOS)
     ocr_english     English OCR (Apple Vision on macOS; RapidOCR planned for Windows)
     audio           WAV playback (AVAudioPlayer / afplay on macOS; winsound planned for Windows)
     permissions     Screen Recording permission (Quartz on macOS; not needed on Windows)

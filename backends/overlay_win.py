@@ -1,8 +1,8 @@
 """Floating watcher frame on Windows — NOT IMPLEMENTED YET (see docs/PLATFORMS.md).
 
 Planned: a Tkinter overlay (Tk() with overrideredirect(True), attributes("-topmost", True),
-attributes("-transparentcolor", ...)) that draws the same rectangle and the same 4-row
-container (OCR engine switch, READ, RECT, Latest Subtitle) and calls the same callbacks:
+attributes("-transparentcolor", ...)) that draws the same rectangle and the same 6-row
+container (COLOUR/GET, style, OCR engine switch, READ, RECT, Latest Subtitle) and calls the same callbacks:
 
     WatcherFrame(monitor, main_height, initial=None, on_change=None, toggle_pos=None,
                  on_toggle=None, read_state=None, on_toggle_move=None, rect_visible=None,

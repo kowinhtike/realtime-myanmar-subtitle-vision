@@ -35,6 +35,10 @@ def control():
             print("  [reset] old text cleared (queued 0, speaking 0)", flush=True)
         elif cmd.startswith("style "):
             print("  [style] subtitle style " + cmd[6:], flush=True)
+        elif cmd.startswith("color "):
+            print("  [color] subtitle colour " + cmd[6:], flush=True)
+        elif cmd == "pick":
+            print("  [color] subtitle colour #ffe600", flush=True)
 threading.Thread(target=control, daemon=True).start()
 print("watching: x=1 y=2 w=300 h=100  |  interval: 0.250s  |  engine: vision", flush=True)
 print("translate: English -> Burmese at TTS with VoxNexus-MT (fake)", flush=True)
@@ -364,6 +368,75 @@ class PanelControllerTests(_PanelCase):
         self.assertEqual(self.panel.snapshot()["style"], "stream")
         self.panel.stop()
 
+    # ---- subtitle colour (auto | white | yellow | #rrggbb): live switch, eyedropper -------
+    def test_colour_setting_saved_and_passed_to_watcher(self):
+        args = self.panel.build_args()
+        self.assertEqual(args[args.index("--subtitle-color") + 1], "auto")  # default
+        self.panel.update_settings({"subtitle_color": "yellow"})  # not running -> just saves
+        self.assertEqual(self.panel.settings["subtitle_color"], "yellow")
+        saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["subtitle_color"], "yellow")
+        args = self.panel.build_args()
+        self.assertEqual(args[args.index("--subtitle-color") + 1], "yellow")
+        self.panel.update_settings({"subtitle_color": "#FFe000"})  # picked colour, normalised
+        self.assertEqual(self.panel.settings["subtitle_color"], "#ffe000")
+        self.assertEqual(self.panel.snapshot()["colour"], "#ffe000")
+        for bad in ("klingon", "#12", "rgb(1,2,3)", ""):
+            with self.assertRaises(ValueError):
+                self.panel.update_settings({"subtitle_color": bad})
+        self.assertEqual(self.panel.settings["subtitle_color"], "#ffe000")  # bad patch changed nothing
+
+    def test_colour_switch_is_live_without_restart(self):
+        seen = []
+
+        def fake_args(start_paused=None):
+            seen.append(start_paused)
+            return [sys.executable, "-u", str(self.fake_watch)]
+
+        self.panel.build_args = fake_args
+        self.panel.start()
+        self.assertTrue(wait_for(lambda: self.panel.proc is not None))
+        self.assertTrue(wait_for(lambda: any("watching:" in l for l in self.panel.snapshot()["log"])))
+        self.panel.set_read(True)
+        self.assertTrue(wait_for(lambda: self.panel.snapshot()["read"]))
+        first = self.panel.proc
+        self.panel.update_settings({"subtitle_color": "yellow"})  # default Auto -> Yellow
+        # no restart: same watcher process, same start count, READ stays on
+        self.assertIs(self.panel.proc, first)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(self.panel.settings["subtitle_color"], "yellow")
+        saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["subtitle_color"], "yellow")
+        self.assertTrue(self.panel.snapshot()["read"])
+        self.assertTrue(wait_for(lambda: self.panel.snapshot()["colour"] == "yellow"))
+        self.assertTrue(wait_for(lambda: any("[color] subtitle colour yellow" in l
+                                             for l in self.panel.snapshot()["log"])))
+        self.assertIs(self.panel.proc, first)
+        self.panel.stop()
+
+    def test_pick_colour_opens_eyedropper_and_saves_the_picked_colour(self):
+        self.panel.build_args = lambda *a, **k: [sys.executable, "-u", str(self.fake_watch)]
+        self.panel.start()
+        self.assertTrue(wait_for(lambda: self.panel.proc is not None))
+        self.assertTrue(wait_for(lambda: any("watching:" in l for l in self.panel.snapshot()["log"])))
+        first = self.panel.proc
+        self.panel.pick_colour()  # stdin "pick": the pill opens the NSColorSampler loupe
+        # the watcher reports the picked pixel colour; the panel saves it live (no restart)
+        self.assertTrue(wait_for(lambda: self.panel.settings["subtitle_color"] == "#ffe600"))
+        self.assertTrue(wait_for(lambda: self.panel.snapshot()["colour"] == "#ffe600"))
+        saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["subtitle_color"], "#ffe600")
+        self.assertIs(self.panel.proc, first)
+        self.panel.stop()
+
+    def test_pick_colour_requires_a_running_watcher(self):
+        with self.assertRaises(RuntimeError):
+            self.panel.pick_colour()
+        with self.assertRaises(RuntimeError):
+            self.panel.set_colour("yellow")
+        with self.assertRaises(ValueError):
+            self.panel.set_colour("klingon")
+
 
 class HttpApiTests(_PanelCase):
     def setUp(self):
@@ -419,8 +492,13 @@ class HttpApiTests(_PanelCase):
                        '["stream", "Phrase"]'):
             self.assertIn(marker, html)
         self.assertIn('key: "style"', html)
-        self.assertNotIn('["auto", "Auto"]', html)
+        self.assertIn('{ id: "styleSeg", key: "style", options: [["line", "Line"], ["stream", "Phrase"]] }', html)
         self.assertNotIn("Full line", html)
+        # subtitle colour control: Auto | White | Yellow + Get colour eyedropper (live switch)
+        for marker in ("colourSeg", "Subtitle colour", "COLOUR_NOTES", '["auto", "Auto"]',
+                       '["white", "White"]', '["yellow", "Yellow"]', "colourSwatch", "colourNote",
+                       "pickColourBtn", "api/color/pick", 'key: "subtitle_color"', "Get colour"):
+            self.assertIn(marker, html)
         # OCR rate options include the slow 1 fps choice for word-by-word captions
         self.assertIn('[1, "1 fps"]', html)
         self.assertIn("Phrase mode for rolling captions", html)
@@ -576,6 +654,34 @@ class HttpApiTests(_PanelCase):
         self.assertIn("style", body["error"])
         self.assertEqual(body["settings"]["style"], "stream")
 
+        code, st = self._json("/api/settings", "POST", {"subtitle_color": "#FFe000"})
+        self.assertEqual(code, 200)
+        self.assertEqual(st["settings"]["subtitle_color"], "#ffe000")
+        self.assertEqual(st["colour"], "#ffe000")
+        saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["subtitle_color"], "#ffe000")
+        code, body = self._json("/api/settings", "POST", {"subtitle_color": "klingon"})
+        self.assertEqual(code, 400)
+        self.assertIn("subtitle_color", body["error"])
+        self.assertEqual(body["settings"]["subtitle_color"], "#ffe000")
+
+    def test_color_pick_endpoint(self):
+        # not running -> 409 (the eyedropper lives in the watcher's floating pill)
+        code, body = self._json("/api/color/pick", "POST", {})
+        self.assertEqual(code, 409)
+        self.assertIn("error", body)
+        # running: "pick" goes to the watcher, whose "[color] subtitle colour #ffe600" is saved
+        code, st = self._json("/api/start", "POST", {})
+        self.assertEqual(code, 200)
+        self.assertTrue(wait_for(lambda: self.panel.proc is not None))
+        self.assertTrue(wait_for(lambda: any("watching:" in l for l in self.panel.snapshot()["log"])))
+        code, st = self._json("/api/color/pick", "POST", {})
+        self.assertEqual(code, 200)
+        self.assertTrue(wait_for(lambda: self.panel.settings["subtitle_color"] == "#ffe600"))
+        self.assertTrue(wait_for(lambda: self.panel.snapshot()["colour"] == "#ffe600"))
+        saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["subtitle_color"], "#ffe600")
+
     def test_cross_origin_post_rejected(self):
         code, body = self._json("/api/start", "POST", {}, headers={"Origin": "http://evil.example"})
         self.assertEqual(code, 403)
@@ -729,6 +835,28 @@ class PanelStateResetTests(unittest.TestCase):
         self.assertIsNone(st.style)
         st.reset_for_stop()
         self.assertIsNone(st.style)
+
+    def test_color_line_reports_the_colour(self):
+        st = panel_core.PanelState()
+        self.assertIsNone(st.colour)
+        self.assertEqual(st.feed("  [color] subtitle colour auto"), {"colour"})
+        self.assertEqual(st.colour, "auto")
+        self.assertEqual(st.feed("  [color] subtitle colour yellow"), {"colour"})
+        self.assertEqual(st.colour, "yellow")
+        self.assertEqual(st.feed("  [color] subtitle colour #FFe000"), {"colour"})
+        self.assertEqual(st.colour, "#ffe000")
+        self.assertEqual(st.feed("  [color] subtitle colour #ffe000"), set())  # unchanged -> no event
+        self.assertEqual(st.feed("  [color] pick cancelled"), set())  # cancel: no colour line
+        self.assertEqual(st.colour, "#ffe000")
+        self.assertEqual(st.feed("  [color] something else"), set())
+        self.assertEqual(st.heard, "—")  # not mistaken for OCR text
+        self.assertEqual(st.status_text, "OFF AIR")
+        st.reset_for_start()
+        self.assertIsNone(st.colour)
+        st.feed("  [color] subtitle colour white")
+        self.assertEqual(st.colour, "white")
+        st.reset_for_stop()
+        self.assertIsNone(st.colour)
 
 
 if __name__ == "__main__":

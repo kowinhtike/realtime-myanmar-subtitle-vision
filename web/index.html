@@ -330,6 +330,18 @@
   .seg button.pending { opacity: 0.55; }
   .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
 
+  /* ---------- subtitle colour row ---------- */
+  .colour-tools { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+  .swatch {
+    width: 16px; height: 16px; border-radius: 50%; flex: none;
+    border: 1px solid rgba(255, 255, 255, 0.35); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25);
+    background: linear-gradient(135deg, #ffffff 0 50%, #ffe000 50% 100%);
+  }
+  .btn-pick { display: inline-flex; align-items: center; gap: 5px; height: 33px; padding: 0 10px; white-space: nowrap; }
+  .btn-pick svg { width: 14px; height: 14px; flex: none; }
+  .btn-pick:hover { color: #ffe08a; border-color: rgba(255, 209, 102, 0.45); background: rgba(255, 209, 102, 0.10); }
+  .btn-pick:disabled { opacity: 0.45; cursor: not-allowed; }
+
   .switch { position: relative; display: inline-flex; flex: none; cursor: pointer; }
   .switch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
   .switch .track {
@@ -511,6 +523,8 @@
     .ctrl-row.switch-row { flex-direction: row; align-items: center; justify-content: space-between; }
     .ctrl-row .seg { display: flex; }
     .ctrl-row .seg button { flex: 1 1 0; padding: 9px 8px; }
+    .colour-tools { width: 100%; }
+    .colour-tools .seg { flex: 1 1 auto; }
     .pipeline { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .pipe-arrow { display: none; }
     .brand-sub { display: none; }
@@ -586,7 +600,7 @@
       <span class="step-num">2</span>
       <div>
         <div class="step-title">Start, then switch READ on</div>
-        <div class="step-desc">Press <b>Start listening</b>: a rectangle appears on screen — drag it over the video subtitles. Then click <b>READ</b> on the floating pill (or press <b>R</b>) to start reading. Use <b>Line / Phrase</b> on the pill for the subtitle style and <b>မြန်မာ / English</b> for the OCR engine. အသေးစိတ် လမ်းညွှန်ကို ထိပ်က <b>Guide</b> ခလုတ်မှာ ကြည့်ပါ။</div>
+        <div class="step-desc">Press <b>Start listening</b>: a rectangle appears on screen — drag it over the video subtitles. Then click <b>READ</b> on the floating pill (or press <b>R</b>) to start reading. Use <b>Line / Phrase</b> on the pill for the subtitle style, <b>COLOUR</b> / <b>GET</b> for the subtitle colour and <b>မြန်မာ / English</b> for the OCR engine. အသေးစိတ် လမ်းညွှန်ကို ထိပ်က <b>Guide</b> ခလုတ်မှာ ကြည့်ပါ။</div>
       </div>
     </div>
   </div>
@@ -656,6 +670,20 @@
               <div class="ctrl-desc" id="styleNote">—</div>
             </div>
             <div class="seg" id="styleSeg" role="group" aria-label="Subtitle style"></div>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-info">
+              <div class="ctrl-name">Subtitle colour <span class="val" id="colourVal" hidden></span></div>
+              <div class="ctrl-desc" id="colourNote">—</div>
+            </div>
+            <div class="colour-tools">
+              <span class="swatch" id="colourSwatch" aria-hidden="true"></span>
+              <div class="seg" id="colourSeg" role="group" aria-label="Subtitle colour"></div>
+              <button class="btn-ghost btn-pick" id="pickColourBtn" type="button" title="Pick the subtitle colour from the screen with the eyedropper">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10.6 2.4a1.9 1.9 0 0 1 2.7 2.7l-1.5 1.5 1.1 1.1-1.3 1.3-1.1-1.1-4.7 4.7-2.9.8.8-2.9 4.7-4.7-1.1-1.1 1.3-1.3 1.1 1.1 1.4-1.4Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+                <span>Get colour</span>
+              </button>
+            </div>
           </div>
           <div class="ctrl-row switch-row">
             <div class="ctrl-info">
@@ -780,7 +808,7 @@
       <li>
         <div>
           <div class="g-t">Start listening နှိပ်ပါ</div>
-          <div class="g-d">မျက်နှာပြင်ပေါ်မှာ <b>rectangle (ဘောင်)</b> တစ်ခုနဲ့ အတန်း ၅ တန်းပါတဲ့ <b>floating pill</b> ပေါ်လာမယ်။ ဒီအချိန် <b>READ က OFF (PAUSED)</b> ဖြစ်နေပြီး ဘာမှ မဖတ်သေးပါ — ဗီဒီယိုဆီ ပြန်ကူးဖို့ အချိန် ၁၀ စက္ကန့်လောက် ရပါတယ်။</div>
+          <div class="g-d">မျက်နှာပြင်ပေါ်မှာ <b>rectangle (ဘောင်)</b> တစ်ခုနဲ့ အတန်း ၆ တန်းပါတဲ့ <b>floating pill</b> ပေါ်လာမယ်။ ဒီအချိန် <b>READ က OFF (PAUSED)</b> ဖြစ်နေပြီး ဘာမှ မဖတ်သေးပါ — ဗီဒီယိုဆီ ပြန်ကူးဖို့ အချိန် ၁၀ စက္ကန့်လောက် ရပါတယ်။</div>
         </div>
       </li>
       <li>
@@ -798,13 +826,19 @@
       <li>
         <div>
           <div class="g-t">OCR engine ရွေးပါ — မြန်မာ / English</div>
-          <div class="g-d">Pill ရဲ့ ဒုတိယတန်းက <b>မြန်မာ | English</b> ခလုတ် (ဒါမှမဟုတ် panel က <b>OCR engine</b>) နဲ့ ရွေးပါ။ Subtitle က မြန်မာစာဆို <b>မြန်မာ</b> (BurVision)၊ English ဆို <b>English</b> (Apple Vision) — English ကို ဖတ်ပြီး မြန်မာလို ဘာသာပြန် (VoxNexus-MT) ပြီးမှ အသံထွက်ဖတ်တယ်။ ပြောင်းပြန် ရွေးထားရင် စာသား မဖတ်နိုင်ပါ။</div>
+          <div class="g-d">Pill ရဲ့ <b>မြန်မာ | English</b> တန်း (ဒါမှမဟုတ် panel က <b>OCR engine</b>) နဲ့ ရွေးပါ။ Subtitle က မြန်မာစာဆို <b>မြန်မာ</b> (BurVision)၊ English ဆို <b>English</b> (Apple Vision) — English ကို ဖတ်ပြီး မြန်မာလို ဘာသာပြန် (VoxNexus-MT) ပြီးမှ အသံထွက်ဖတ်တယ်။ ပြောင်းပြန် ရွေးထားရင် စာသား မဖတ်နိုင်ပါ။</div>
         </div>
       </li>
       <li>
         <div>
           <div class="g-t">Subtitle style ရွေးပါ — Line / Phrase</div>
-          <div class="g-d">Pill ရဲ့ ထိပ်ဆုံးတန်း <b>Line | Phrase</b> (ဒါမှမဟုတ် panel က <b>Subtitle style</b>) နဲ့ ရွေးပါ — ဖွင့်ထားစဉ်အတွင်း တိုက်ရိုက် ပြောင်းလို့ရတယ် (restart မလို၊ READ မပြောင်း)။ <b>Line</b> — ဗီဒီယိုမှာပါပြီးသား subtitle / Telegram / creator captions (စာကြောင်းတစ်ခုလုံးကို subtitle တစ်ခုတည်းအဖြစ် ဖတ်)။ <b>Phrase</b> — YouTube ရဲ့ စာတစ်လုံးချင်း/စကားစုတစ်ခုချင်း ပေါ်တဲ့ auto-captions — tank ထဲမှာ စာကြောင်းစုပြီး ပုဒ်ဖြတ် (။ ။ . ! ? …) တွေ့မှ ဝါကျတစ်ခုလုံး ဖတ်တယ်။</div>
+          <div class="g-d">Pill ရဲ့ <b>Line | Phrase</b> တန်း (ဒါမှမဟုတ် panel က <b>Subtitle style</b>) နဲ့ ရွေးပါ — ဖွင့်ထားစဉ်အတွင်း တိုက်ရိုက် ပြောင်းလို့ရတယ် (restart မလို၊ READ မပြောင်း)။ <b>Line</b> — ဗီဒီယိုမှာပါပြီးသား subtitle / Telegram / creator captions (စာကြောင်းတစ်ခုလုံးကို subtitle တစ်ခုတည်းအဖြစ် ဖတ်)။ <b>Phrase</b> — YouTube ရဲ့ စာတစ်လုံးချင်း/စကားစုတစ်ခုချင်း ပေါ်တဲ့ auto-captions — tank ထဲမှာ စာကြောင်းစုပြီး ပုဒ်ဖြတ် (။ ။ . ! ? …) တွေ့မှ ဝါကျတစ်ခုလုံး ဖတ်တယ်။</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <div class="g-t">Subtitle colour ရွေးပါ — Auto / White / Yellow / GET</div>
+          <div class="g-d">မြန်မာ OCR က ရှာမယ့် စာသားအရောင်။ Pill ရဲ့ ထိပ်ဆုံးတန်း <b>COLOUR</b> ရဲ့ ဘယ်ဘက်ကို နှိပ်ရင် <b>Auto → White → Yellow</b> လှည့်တယ် — <b>Auto</b> က အဖြူရော အဝါ/ရွှေရောင်ပါ ဖတ်တယ်။ ညာဘက်က <b>GET</b> (ဒါမှမဟုတ် panel က <b>Get colour</b>) ကို နှိပ်ပြီး screen ပေါ်က subtitle စာသားကို ခလုတ်နှိပ်ရွေးလိုက်ရင် အဲဒီအရောင်ကို ယူပြီး ဖတ်တယ် (restart မလို၊ READ မပြောင်း)။ Apple Vision (English) အတွက် ဒါ မလိုအပ်ပါ။</div>
         </div>
       </li>
       <li>
@@ -818,6 +852,7 @@
       <div class="about-h">သိထားသင့်တာလေးများ</div>
       <ul class="guide-tips">
         <li>အသံအမြန်နှုန်း (1.2×–1.6×) နဲ့ OCR rate (1–4 fps; Phrase အတွက် 2 fps / 1 fps က ပိုကောင်း) ကို panel ရဲ့ <b>Controls</b> မှာ တိုက်ရိုက် ချိန်လို့ရတယ်။ Subtitle style ကိုလည်း <b>Controls</b> ဒါမှမဟုတ် pill ကနေ တိုက်ရိုက် ပြောင်းလို့ရတယ် — queue နဲ့ ဖတ်ပြီးသား မှတ်ဉာဏ် မပျောက်ဘူး။</li>
+        <li>အဝါရောင်/ရွှေရောင် subtitle တွေကို မဖတ်ဘဲ ကျော်သွားရင် <b>Subtitle colour</b> ကို <b>Yellow</b> ဒါမှမဟုတ် <b>GET</b> နဲ့ စာသားကို ရွေးပါ (Auto က အဖြူ + အဝါ နှစ်မျိုးလုံးကို ရှာတယ်)။</li>
         <li>Subtitle မပြောင်းသေးရင် ထပ်မဖတ်ပါ — စာသားအသစ် ရောက်မှပဲ ဖတ်တယ်။ မှားဖတ်တာ/အဟောင်း ကျန်နေရင် <b>Latest Subtitle</b> (<code>C</code>) နှိပ်ပါ။</li>
         <li><b>READ</b> ကို ပိတ်ရင် အသံ ချက်ချင်းရပ်တယ် — မဖတ်ရသေးတဲ့ စာသားတွေကို ရှင်းပြီး အခုဖတ်နေတဲ့စာကြောင်းကိုပါ ဖြတ်တယ်။ ပြန်ဖွင့်ရင် screen ပေါ်က subtitle ကို အသစ်အတိုင်း ဖတ်တယ်။</li>
         <li>ရပ်ချင်ရင် <b>Stop listening</b> (ဒါမှမဟုတ် <code>Space</code>)။ ပြန်စရင် Start listening — READ ရဲ့ ON/OFF ကို မှတ်ထားတယ်။</li>
@@ -859,6 +894,7 @@
     { id: "fpsSeg", key: "fps", options: [[4, "4 fps"], [3, "3 fps"], [2, "2 fps"], [1, "1 fps"]] },
     { id: "ocrSeg", key: "ocr", options: [["burmese", "Burmese"], ["english", "English"]] },
     { id: "styleSeg", key: "style", options: [["line", "Line"], ["stream", "Phrase"]] },
+    { id: "colourSeg", key: "subtitle_color", options: [["auto", "Auto"], ["white", "White"], ["yellow", "Yellow"]] },
   ];
   const ENGINE_NOTES = {
     burmese: "BurVision-Lite (PP-OCRv6) reads Myanmar subtitles directly.",
@@ -868,6 +904,16 @@
   const STYLE_NOTES = {
     line: "Line mode for full-line subtitles (video, Telegram, creator captions): the whole frame is read as one subtitle after 2 frames.",
     stream: "Phrase mode for rolling captions: phrases are collected and a whole sentence is read when it ends (. ! ? … or ။ ၊); unpunctuated text is flushed when the caption vanishes or pauses. Best at 2 fps (or 1 fps).",
+  };
+  const COLOUR_NOTES = {
+    auto: "Reads white and yellow/gold subtitle text (Burmese OCR).",
+    white: "Reads white subtitle text only (Burmese OCR).",
+    yellow: "Reads yellow/gold subtitle text only (Burmese OCR).",
+  };
+  const COLOUR_SWATCH = {
+    auto: "linear-gradient(135deg, #ffffff 0 50%, #ffe000 50% 100%)",
+    white: "#ffffff",
+    yellow: "#ffe000",
   };
 
   let state = null;
@@ -1055,6 +1101,8 @@
     const s = st.settings || {};
     const ocr = s.ocr === "english" ? "english" : "burmese";
     const style = STYLE_NOTES[s.style] ? s.style : "line";
+    const colour = st.colour || s.subtitle_color || "auto";
+    const colourPreset = !!COLOUR_NOTES[colour];
 
     $("statusText").textContent = st.status || (st.running ? "On air" : "Off air");
     $("statusWrap").dataset.tone = st.tone || "muted";
@@ -1097,6 +1145,13 @@
     $("engineChip").textContent = ENGINE_CHIPS[ocr];
     $("engineNote").textContent = ENGINE_NOTES[ocr];
     $("styleNote").textContent = STYLE_NOTES[style];
+    $("colourNote").textContent = colourPreset
+      ? COLOUR_NOTES[colour]
+      : "Reads subtitle text near the picked colour " + colour + " (Burmese OCR).";
+    $("colourVal").hidden = colourPreset;
+    $("colourVal").textContent = colourPreset ? "" : colour;
+    $("colourSwatch").style.background = COLOUR_SWATCH[colour] || colour;
+    $("pickColourBtn").disabled = busy || offline || !st.running;
     $("speedVal").textContent = Number(s.speed).toFixed(2) + "×";
 
     for (const seg of SEGMENTS) {
@@ -1341,6 +1396,11 @@
   $("readPop").addEventListener("click", toggleRead);
   $("resetPop").addEventListener("click", resetOldText);
   $("idleChk").addEventListener("change", (e) => post("api/settings", { idle: e.target.checked }));
+  $("pickColourBtn").addEventListener("click", async () => {
+    if (busy || !state || offline || !state.running) return;
+    toast("Click the subtitle text on screen with the eyedropper (Esc cancels)");
+    await post("api/color/pick", {}, $("pickColourBtn"));
+  });
   $("hideTank").addEventListener("change", () => { if (state) renderLog(state.log || []); });
   $("copyLog").addEventListener("click", copyLog);
   $("log").addEventListener("scroll", updateJump);

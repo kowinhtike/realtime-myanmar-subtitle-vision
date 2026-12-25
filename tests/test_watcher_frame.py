@@ -339,19 +339,24 @@ class ReadToggleTests(unittest.TestCase):
         v.rect_on = True
         v.ocr = "burmese"
         v.style = "line"
+        v.colour = "auto"
         v.read_state = None
         v.style_state = None
+        v.colour_state = None
         v.on_toggle = None
         v.on_rect_toggle = None
         v.on_reset = None
         v.on_ocr = None
         v.on_style = None
+        v.on_colour = None
+        v.on_colour_pick = None
         v.on_change = None
         v.on_escape = None
         v.mode = None
         v._row = "read"
         v._ocr_pick = "burmese"
         v._style_pick = "line"
+        v._colour_pick = "cycle"
         v._dirty = False
         v.grab = (0.0, 0.0)
         v._press = (0.0, 0.0)
@@ -360,12 +365,16 @@ class ReadToggleTests(unittest.TestCase):
         self.resets = []
         self.ocrs = []
         self.styles = []
+        self.colours = []
+        self.picks = []
         self.changes = []
         v.on_toggle = lambda: self.toggles.append(True)
         v.on_rect_toggle = lambda: self.rect_toggles.append(True)
         v.on_reset = lambda: self.resets.append(True)
         v.on_ocr = lambda mode: self.ocrs.append(mode)
         v.on_style = lambda style: self.styles.append(style)
+        v.on_colour = lambda colour: self.colours.append(colour)
+        v.on_colour_pick = lambda: self.picks.append(True)
         v.on_change = lambda: self.changes.append(self.origin())
         CURSOR["now"] = "arrow"
 
@@ -396,8 +405,18 @@ class ReadToggleTests(unittest.TestCase):
         self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
 
     def click_style(self, vx=19.0, vy=122.0):
-        """Click on the STYLE row at the very top of the container (y 110..134).
+        """Click on the STYLE row of the container (y 110..134).
         halves: x < 58 = Line, else Phrase."""
+        self.view.mouseDown_(self.event(NSEventTypeLeftMouseDown, vx, vy))
+        self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
+
+    def click_colour(self, vx=30.0, vy=146.0):
+        """Click on the left part of the COLOUR row at the very top (y 134..158): cycle preset."""
+        self.view.mouseDown_(self.event(NSEventTypeLeftMouseDown, vx, vy))
+        self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
+
+    def click_colour_get(self, vx=92.0, vy=146.0):
+        """Click on GET (eyedropper) on the right of the COLOUR row (y 134..158)."""
         self.view.mouseDown_(self.event(NSEventTypeLeftMouseDown, vx, vy))
         self.view.mouseUp_(self.event(NSEventTypeLeftMouseUp, vx, vy))
 
@@ -494,16 +513,20 @@ class ReadToggleTests(unittest.TestCase):
         self.assertEqual(self.resets, [])
 
     # ---- Latest Subtitle row (bottom) --------------------------------------
-    def test_container_has_five_rows(self):
-        self.assertEqual(wf.TOGGLE_H, wf.TOGGLE_STYLE_H + wf.TOGGLE_OCR_H + wf.TOGGLE_ROW_H
-                         + wf.TOGGLE_RECT_H + wf.TOGGLE_RESET_H)
-        self.assertEqual((wf.TOGGLE_W, wf.TOGGLE_H), (116, 134))
+    def test_container_has_six_rows(self):
+        self.assertEqual(wf.TOGGLE_H, wf.TOGGLE_COLOUR_H + wf.TOGGLE_STYLE_H + wf.TOGGLE_OCR_H
+                         + wf.TOGGLE_ROW_H + wf.TOGGLE_RECT_H + wf.TOGGLE_RESET_H)
+        self.assertEqual((wf.TOGGLE_W, wf.TOGGLE_H), (116, 158))
         # OCR row sits above READ (48..86): y 86..110
         self.assertEqual(wf.TOGGLE_RESET_H + wf.TOGGLE_RECT_H + wf.TOGGLE_ROW_H, 86)
         self.assertEqual(wf.TOGGLE_OCR_H, 24)
-        # STYLE row is the very top: y 110..134
+        # STYLE row: y 110..134
         self.assertEqual(wf.TOGGLE_RESET_H + wf.TOGGLE_RECT_H + wf.TOGGLE_ROW_H + wf.TOGGLE_OCR_H, 110)
         self.assertEqual(wf.TOGGLE_STYLE_H, 24)
+        # COLOUR row is the very top: y 134..158
+        self.assertEqual(wf.TOGGLE_RESET_H + wf.TOGGLE_RECT_H + wf.TOGGLE_ROW_H + wf.TOGGLE_OCR_H
+                         + wf.TOGGLE_STYLE_H, 134)
+        self.assertEqual(wf.TOGGLE_COLOUR_H, 24)
 
     def test_latest_subtitle_click_calls_reset_only(self):
         self.click_reset()
@@ -637,6 +660,90 @@ class ReadToggleTests(unittest.TestCase):
         cur[0] = "stream"  # changed from the panel / stdin: the poll timer calls sync()
         v.sync()
         self.assertEqual(v.style, "stream")
+
+    # ---- COLOUR row (very top, above STYLE) ----------------------------------
+    def test_colour_left_click_cycles_presets(self):
+        self.click_colour(vx=30.0, vy=146.0)  # auto -> white
+        self.assertEqual(self.colours, ["white"])
+        self.click_colour(vx=30.0, vy=146.0)  # white -> yellow
+        self.assertEqual(self.colours, ["white", "yellow"])
+        self.click_colour(vx=30.0, vy=146.0)  # yellow -> auto
+        self.assertEqual(self.colours, ["white", "yellow", "auto"])
+        self.assertEqual(self.picks, [])  # GET not touched
+        self.assertEqual(self.styles, [])
+        self.assertEqual(self.ocrs, [])
+        self.assertEqual(self.toggles, [])
+        self.assertEqual(self.rect_toggles, [])
+        self.assertEqual(self.resets, [])
+        self.assertEqual(self.origin(), (100, 300))
+        self.assertEqual(self.changes, [])
+
+    def test_colour_get_click_calls_eyedropper_only(self):
+        self.click_colour_get(vx=92.0, vy=146.0)
+        self.assertEqual(self.picks, [True])
+        self.assertEqual(self.colours, [])  # preset not cycled
+        self.assertEqual(self.styles, [])
+        self.assertEqual(self.origin(), (100, 300))
+
+    def test_colour_click_without_callback_sets_own_colour(self):
+        v = self.view
+        v.on_colour = None
+        self.assertEqual(v.colour, "auto")
+        self.click_colour(vx=30.0, vy=146.0)
+        self.assertEqual(v.colour, "white")
+        self.click_colour(vx=30.0, vy=146.0)
+        self.assertEqual(v.colour, "yellow")
+        v.set_colour("#FFE000")  # picked from the screen -> next click goes back to Auto
+        self.assertEqual(v.colour, "#ffe000")
+        self.click_colour(vx=30.0, vy=146.0)
+        self.assertEqual(v.colour, "auto")
+        self.assertEqual(self.toggles, [])
+
+    def test_colour_row_drag_moves_without_switching(self):
+        v = self.view
+        self.drag_by(v, 30, 146, 40, 25, steps=1)  # press on the COLOUR row and drag
+        self.assertEqual(self.origin(), (140, 325))
+        self.assertEqual(self.colours, [])
+        self.assertEqual(self.picks, [])
+        self.assertEqual(self.styles, [])
+        self.assertEqual(self.toggles, [])
+        self.assertEqual(len(self.changes), 1)
+
+    def test_set_colour_normalises_and_rejects_unknown(self):
+        v = self.view
+        v.set_colour("yellow")
+        self.assertEqual(v.colour, "yellow")
+        v.set_colour("klingon")
+        self.assertEqual(v.colour, "auto")  # unknown -> default Auto
+        v.set_colour("#ABC")
+        self.assertEqual(v.colour, "#aabbcc")
+        v.set_colour("#FFe000")
+        self.assertEqual(v.colour, "#ffe000")
+        v.set_colour("")
+        self.assertEqual(v.colour, "auto")
+
+    def test_sync_follows_colour_state(self):
+        v = self.view
+        cur = ["auto"]
+        v.colour_state = lambda: cur[0]
+        v.sync()
+        self.assertEqual(v.colour, "auto")
+        cur[0] = "#ffe000"  # picked in the panel / changed from the pill: the poll timer calls sync()
+        v.sync()
+        self.assertEqual(v.colour, "#ffe000")
+
+    def test_next_colour_cycles_and_leaves_custom_to_auto(self):
+        self.assertEqual(wf.next_colour("auto"), "white")
+        self.assertEqual(wf.next_colour("white"), "yellow")
+        self.assertEqual(wf.next_colour("yellow"), "auto")
+        self.assertEqual(wf.next_colour("#ffe000"), "auto")
+
+    def test_nscolor_to_hex_converts_srgb(self):
+        color = NSColor.colorWithCalibratedRed_green_blue_alpha_(0.96, 0.95, 0.62, 1.0)
+        self.assertEqual(wf._nscolor_to_hex(color), "#f7f3ae")  # converted to sRGB, rounded
+        self.assertEqual(wf._nscolor_to_hex(NSColor.colorWithCalibratedRed_green_blue_alpha_(1.0, 1.0, 1.0, 1.0)),
+                         "#ffffff")
+        self.assertIsNone(wf._nscolor_to_hex(object()))  # unreadable colour -> None
 
     def test_sync_follows_gate_and_click_flips_it(self):
         import threading
@@ -784,27 +891,30 @@ class ReadToggleTests(unittest.TestCase):
             wf.NSColor, wf.NSBezierPath, wf.NSFont, wf.NSString = orig
         self.assertIn(((1.0, 0.7, 0.33), 0.85), off["colors"])  # amber border = paused
         self.assertIn(((0.0, 0.9, 0.6), 0.85), on["colors"])  # green border = reading
-        labels = ["READ", "RECT", "Latest Subtitle", "မြန်မာ", "English", "Line", "Phrase"]
+        labels = ["READ", "RECT", "Latest Subtitle", "မြန်မာ", "English", "Line", "Phrase", "Auto", "GET"]
         self.assertEqual(off["texts"], labels)
         self.assertEqual(on["texts"], labels)
         off_ovals = [p for p in off["paths"] if p[0] == "oval"]
         on_ovals = [p for p in on["paths"] if p[0] == "oval"]
-        self.assertEqual(len(off_ovals), 3)  # READ LED + READ knob + RECT knob
-        self.assertEqual(len(on_ovals), 3)
+        # READ LED + READ knob + RECT knob + two colour dots (auto = white + yellow)
+        self.assertEqual(len(off_ovals), 5)
+        self.assertEqual(len(on_ovals), 5)
         self.assertEqual(off_ovals[0][2], 63.0)  # READ LED sits in the READ row (y 48..86)
         self.assertEqual(off_ovals[1][1], 72.0)  # READ knob left when off
         self.assertEqual(on_ovals[1][1], 86.0)  # READ knob slid right when on
         self.assertEqual(off_ovals[2][1], 89.0)  # RECT knob right when shown
         self.assertEqual(off_ovals[2][2], 30.0)  # RECT row is below READ (y 24..48)
+        self.assertEqual(off_ovals[3][2], 142.0)  # colour dot in the COLOUR row (y 134..158)
+        self.assertEqual(off_ovals[4][2], 142.0)
         self.assertIn(((0.0, 1.0, 0.55), 1.0), on["colors"])  # RECT shown = frame green
         self.assertIn((("w", 0.62), 1.0), rect_off["colors"])  # RECT hidden = grey knob
         self.assertNotIn(((0.0, 1.0, 0.55), 1.0), rect_off["colors"])
         self.assertIn(((1.0, 0.45, 0.5), 1.0), off["colors"])  # Latest Subtitle label/icon colour
         rect_off_ovals = [p for p in rect_off["paths"] if p[0] == "oval"]
         self.assertEqual(rect_off_ovals[2][1], 79.0)
-        # hairline dividers between the five rows are drawn
+        # hairline dividers between the six rows are drawn
         dividers = [p for p in off["paths"] if p[0] == "rect" and p[2] == 1.0]
-        self.assertEqual(len(dividers), 4)
+        self.assertEqual(len(dividers), 5)
         # the bin icon (lid + body) is drawn in the Latest Subtitle row
         icon_rects = [p for p in off["paths"] if p[0] == "rect" and p[2] > 1.0]
         self.assertEqual(len(icon_rects), 2)
@@ -822,6 +932,11 @@ class ReadToggleTests(unittest.TestCase):
         self.assertIn(("Phrase", ("w", 0.62)), off["text_colors"])
         self.assertIn(("Phrase", (0.02, 0.08, 0.06)), style_stream["text_colors"])
         self.assertIn(("Line", ("w", 0.62)), style_stream["text_colors"])
+        # COLOUR row: value label + gold GET button (36 px wide) with dark text
+        self.assertIn(("rounded", 36.0, 15.0), off["paths"])
+        self.assertIn(((1.0, 0.82, 0.4), 0.92), off["colors"])  # GET button gold
+        self.assertIn(("Auto", ("w", 0.82)), off["text_colors"])
+        self.assertIn(("GET", (0.1, 0.07, 0.02)), off["text_colors"])
 
 
 class ToggleOriginTests(unittest.TestCase):
@@ -846,7 +961,7 @@ class ToggleOriginTests(unittest.TestCase):
         w = self.make(toggle_pos=(100, 50))  # global top-left px
         with unittest.mock.patch.object(wf, "_on_some_screen", return_value=True):
             tx, ty = w._toggle_origin(0.0, 0.0, 10.0, 10.0)
-        self.assertEqual((tx, ty), (100.0, 772.0))  # 956 - (50 + TOGGLE_H=134)
+        self.assertEqual((tx, ty), (100.0, 748.0))  # 956 - (50 + TOGGLE_H=158)
 
     def test_off_screen_saved_position_falls_back(self):
         import unittest.mock
@@ -879,9 +994,106 @@ class ToggleOriginTests(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             w._on_toggle_moved()
-        self.assertEqual(saved, [(1407, -158)])  # 956 - (980 + 134)
-        self.assertEqual(w._toggle_pos, (1407, -158))
-        self.assertIn("[toggle] READ button moved -> x=1407 y=-158", out.getvalue())
+        self.assertEqual(saved, [(1407, -182)])  # 956 - (980 + 158)
+        self.assertEqual(w._toggle_pos, (1407, -182))
+        self.assertIn("[toggle] READ button moved -> x=1407 y=-182", out.getvalue())
+
+    # ---- COLOUR row callbacks / eyedropper ---------------------------------
+    def test_colour_click_logs_and_reports_only_on_change(self):
+        import contextlib
+        import io
+        picked = []
+        w = self.make(colour="auto", on_colour=picked.append)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            w._on_colour_click("white")
+            w._on_colour_click("white")  # unchanged -> nothing
+            w._on_colour_click("yellow")
+        self.assertEqual(picked, ["white", "yellow"])
+        self.assertEqual(w._colour, "yellow")
+        self.assertIn("[color] subtitle colour white", out.getvalue())
+        self.assertIn("[color] subtitle colour yellow", out.getvalue())
+        self.assertEqual(out.getvalue().count("[color] subtitle colour white"), 1)
+
+    def test_eyedropper_result_becomes_the_colour(self):
+        import contextlib
+        import io
+        picked = []
+        w = self.make(colour="auto", on_colour=picked.append)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            w._set_colour_live("#FFe000")
+        self.assertEqual(w._colour, "#ffe000")
+        self.assertEqual(picked, ["#ffe000"])
+        self.assertIn("[color] subtitle colour #ffe000", out.getvalue())
+
+    def test_pick_request_opens_sampler_once_and_cancels_cleanly(self):
+        import contextlib
+        import io
+        import threading
+        import unittest.mock as mock
+        req = threading.Event()
+        w = self.make(pick_request=req)
+        opened = []
+        handlers = []
+
+        class _Sampler:
+            @classmethod
+            def alloc(cls):
+                return cls()
+
+            def init(self):
+                return self
+
+            def showSamplerWithSelectionHandler_(self, handler):
+                opened.append(True)
+                handlers.append(handler)
+
+        out = io.StringIO()
+        with mock.patch("AppKit.NSColorSampler", _Sampler), contextlib.redirect_stdout(out):
+            w._poll_pick()  # nothing requested
+            self.assertEqual(opened, [])
+            req.set()
+            w._poll_pick()
+            self.assertFalse(req.is_set())
+            self.assertEqual(opened, [True])
+            self.assertTrue(w._sampling)
+            w._poll_pick()  # already sampling -> no second loupe
+            self.assertEqual(len(opened), 1)
+            handlers[0](None)  # Esc / cancel
+            self.assertFalse(w._sampling)
+        self.assertIn("[color] pick cancelled", out.getvalue())
+        self.assertEqual(w._colour, "auto")
+
+    def test_pick_request_with_colour_sets_it(self):
+        import contextlib
+        import io
+        import threading
+        import unittest.mock as mock
+        req = threading.Event()
+        picked = []
+        w = self.make(pick_request=req, on_colour=picked.append)
+        handlers = []
+
+        class _Sampler:
+            @classmethod
+            def alloc(cls):
+                return cls()
+
+            def init(self):
+                return self
+
+            def showSamplerWithSelectionHandler_(self, handler):
+                handlers.append(handler)
+
+        out = io.StringIO()
+        with mock.patch("AppKit.NSColorSampler", _Sampler), contextlib.redirect_stdout(out):
+            req.set()
+            w._poll_pick()
+            handlers[0](NSColor.colorWithCalibratedRed_green_blue_alpha_(1.0, 0.9, 0.0, 1.0))
+        self.assertEqual(w._colour, "#ffe800")  # calibrated yellow -> sRGB #ffe800
+        self.assertEqual(picked, ["#ffe800"])
+        self.assertIn("[color] subtitle colour #ffe800", out.getvalue())
 
     # ---- RECT switch (rectangle overlay show/hide) -------------------------
     def test_rect_switch_defaults_to_shown(self):

@@ -34,7 +34,7 @@ Overrides for tests / portable installs: `RMSV_DATA_DIR`, `RMSV_RESOURCE_ROOT`,
 
 ```python
 import backends
-backends.overlay()      # floating frame + 4-row container   -> overlay_mac.py / overlay_win.py
+backends.overlay()      # floating frame + 6-row container   -> overlay_mac.py / overlay_win.py
 backends.ocr_english()  # English OCR                         -> ocr_english_mac.py / ocr_english_win.py
 backends.audio()        # WAV playback                        -> audio_mac.py / audio_win.py
 backends.permissions()  # Screen Recording permission         -> permissions_mac.py / permissions_win.py
@@ -43,7 +43,7 @@ backends.parent_gone()  # watcher orphan check (POSIX ppid==1, Windows OpenProce
 
 | Backend | API | macOS (done) | Windows (planned) |
 |---|---|---|---|
-| `overlay` | `prepare()`, `frame_class()`, `mouse_location()` | AppKit `watcher_frame.WatcherFrame` | Tk `overrideredirect` overlay, same 4 rows + callbacks |
+| `overlay` | `prepare()`, `frame_class()`, `mouse_location()` | AppKit `watcher_frame.WatcherFrame` | Tk `overrideredirect` overlay, same 6 rows + callbacks |
 | `ocr_english` | `recognize()`, `lines_to_text()`, `recognize_text()`, `supported_languages()` | Apple Vision (`ocr.py`) | RapidOCR (onnxruntime) or `Windows.Media.Ocr` |
 | `audio` | `play_audio(path, rate=1.0, stop_event=None)`, `afplay(path, stop_event)` | `AVAudioPlayer` + `afplay` | `winsound.PlaySound` / `sounddevice` with instant stop |
 | `permissions` | `permission_required()`, `screen_recording_status()`, `request_screen_recording()`, `open_screen_recording_settings()` | Quartz + System Settings deep link | not required (all return "allowed") |
@@ -60,8 +60,8 @@ An unimplemented platform raises `backends.BackendUnavailable` with a pointer to
    `watch.py` only calls `recognize()` + `lines_to_text()`.
 3. **Floating frame** — implement `backends/overlay_win.py` as a Tkinter overlay
    (`overrideredirect(True)`, `attributes("-topmost", True)`,
-   `attributes("-transparentcolor", ...)`), drawing the rectangle and the 4-row container
-   (OCR switch, READ, RECT, Latest Subtitle) and calling the same callbacks as
+   `attributes("-transparentcolor", ...)`), drawing the rectangle and the 6-row container
+   (COLOUR/GET, style, OCR switch, READ, RECT, Latest Subtitle) and calling the same callbacks as
    `watcher_frame.WatcherFrame`; `mouse_location()` returns top-left or `None`.
 4. **Audio** — implement `backends/audio_win.py`: plain playback via `winsound.PlaySound`,
    or `sounddevice` for rate control and stopping on `stop_event`.

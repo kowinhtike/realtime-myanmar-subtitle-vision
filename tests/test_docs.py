@@ -67,7 +67,8 @@ class LandingPageTests(unittest.TestCase):
     def test_guide_and_faq_content(self):
         self.assertGreaterEqual(self.html.count("<details"), 7)  # FAQ entries
         for marker in ("Screen Recording", "OCR engine", "Latest Subtitle", "removable volume",
-                       "Allow Screen Recording", "Re-check", "README", "PLATFORMS.md"):
+                       "Allow Screen Recording", "Re-check", "README", "PLATFORMS.md",
+                       "COLOUR", "GET", "Auto → White → Yellow", "6-row", "COLOUR/GET"):
             self.assertIn(marker, self.html)
 
     def test_local_images_exist(self):

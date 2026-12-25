@@ -7,8 +7,9 @@
     .venv/bin/python -u web_gui.py --no-open --port 8765   headless (no browser launch)
 
 Same controls and the same watcher process as radio_gui.py (they share panel_core.py and
-radio.json): START/STOP, speech speed, OCR rate, OCR engine (Burmese | English), idle
-slow-down, NOW READING (spoken text, HEARD BY OCR, TRANSLATED -> BURMESE), the TEXT TANK
+radio.json): START/STOP, speech speed, OCR rate, OCR engine (Burmese | English), subtitle
+style (Line | Phrase), subtitle colour (Auto | White | Yellow | Get colour eyedropper),
+idle slow-down, NOW READING (spoken text, HEARD BY OCR, TRANSLATED -> BURMESE), the TEXT TANK
 view and a live log of the watcher output. English OCR text is always translated to
 Burmese for the voice (READ AS is fixed to Burmese and not shown in the UI).
 
@@ -271,6 +272,45 @@ class WebPanel:
                     raise RuntimeError(f"cannot control the watcher: {exc}") from exc
                 self.state.style = style
 
+    def set_colour(self, colour: str) -> None:
+        """Switch the subtitle colour of the running watcher live (no restart, READ unchanged).
+
+        Sends "color auto|white|yellow|#rrggbb" over stdin; the watcher switches its Burmese OCR
+        glyph mask and echoes "[color] subtitle colour ...". Raises ValueError for an invalid
+        value and RuntimeError when the watcher is not running (the saved setting applies on start).
+        """
+        if not panel_core.is_colour(colour):
+            raise ValueError("subtitle_color must be auto, white, yellow or #rrggbb")
+        colour = panel_core.normalize_colour(colour)
+        with self._life:
+            with self._lock:
+                proc = self.proc
+                if proc is None or proc.stdin is None:
+                    raise RuntimeError("watcher is not running")
+                try:
+                    proc.stdin.write(f"color {colour}\n")
+                    proc.stdin.flush()
+                except Exception as exc:
+                    raise RuntimeError(f"cannot control the watcher: {exc}") from exc
+                self.state.colour = colour
+
+    def pick_colour(self) -> None:
+        """Ask the running watcher to open the screen eyedropper (NSColorSampler loupe).
+
+        Sends "pick" over stdin; the pill shows the loupe and the clicked colour comes back as
+        a "[color] subtitle colour #rrggbb" line (saved to radio.json like a preset change).
+        """
+        with self._life:
+            with self._lock:
+                proc = self.proc
+                if proc is None or proc.stdin is None:
+                    raise RuntimeError("watcher is not running")
+                try:
+                    proc.stdin.write("pick\n")
+                    proc.stdin.flush()
+                except Exception as exc:
+                    raise RuntimeError(f"cannot control the watcher: {exc}") from exc
+
     def _close_log(self) -> None:
         if self._log_file is not None:
             try:
@@ -327,12 +367,19 @@ class WebPanel:
                     if "style" in changed and self.state.style is not None:
                         if str(self.settings.get("style", "line")) != self.state.style:
                             style_mode = self.state.style
+                    colour_mode = None
+                    if "colour" in changed and self.state.colour is not None:
+                        if panel_core.normalize_colour(self.settings.get("subtitle_color")) != self.state.colour:
+                            colour_mode = self.state.colour
                 if ocr_mode is not None:
                     # OCR row on the floating container: save + restart with the new engine
                     threading.Thread(target=self._apply_ocr_mode, args=(ocr_mode,), daemon=True).start()
                 if style_mode is not None:
                     # STYLE row on the floating container: save + apply live (no restart)
                     threading.Thread(target=self._apply_style_mode, args=(style_mode,), daemon=True).start()
+                if colour_mode is not None:
+                    # COLOUR row / GET eyedropper on the floating container: save (already live)
+                    threading.Thread(target=self._apply_colour_mode, args=(colour_mode,), daemon=True).start()
         except Exception:
             pass
         finally:
@@ -363,6 +410,17 @@ class WebPanel:
         """
         try:
             self.update_settings({"style": style})
+        except Exception:
+            pass
+
+    def _apply_colour_mode(self, colour: str) -> None:
+        """COLOUR row / GET eyedropper on the floating container: persist the colour (already live).
+
+        The running watcher already switched; update_settings() saves radio.json and sends the
+        same "color X" once more (a no-op in ColourControl) — no restart, READ stays as it is.
+        """
+        try:
+            self.update_settings({"subtitle_color": colour})
         except Exception:
             pass
 
@@ -399,12 +457,14 @@ class WebPanel:
     def update_settings(self, patch: dict) -> None:
         """Validate + apply a settings patch (radio.json), restarting the watcher if needed.
 
-        The subtitle style is applied LIVE over stdin ("style X") — no restart, READ unchanged;
-        every other setting still restarts the watcher (keeping the READ state).
+        The subtitle style and the subtitle colour are applied LIVE over stdin ("style X" /
+        "color X") — no restart, READ unchanged; every other setting still restarts the watcher
+        (keeping the READ state).
         """
         if not isinstance(patch, dict):
             raise ValueError("settings must be a JSON object")
         style_live = None
+        colour_live = None
         restart = False
         with self._lock:
             s = self.settings
@@ -453,6 +513,14 @@ class WebPanel:
                     s["style"] = v
                     changed = True
                     style_live = v
+            if "subtitle_color" in patch:
+                if not panel_core.is_colour(patch["subtitle_color"]):
+                    raise ValueError("subtitle_color must be auto, white, yellow or #rrggbb")
+                v = panel_core.normalize_colour(patch["subtitle_color"])
+                if panel_core.normalize_colour(s.get("subtitle_color")) != v:
+                    s["subtitle_color"] = v
+                    changed = True
+                    colour_live = v
             if "translate" in patch:
                 # READ AS is fixed to Burmese and hidden from the UI: reject attempts to switch it off
                 if not bool(patch["translate"]):
@@ -464,6 +532,11 @@ class WebPanel:
                 self.set_style(style_live)  # live: stdin "style X", no restart
             except RuntimeError:
                 pass  # not running: the saved style is passed as --style on the next start
+        if colour_live is not None:
+            try:
+                self.set_colour(colour_live)  # live: stdin "color X", no restart
+            except RuntimeError:
+                pass  # not running: the saved colour is passed as --subtitle-color on the next start
         if restart:
             self._restart_if_running()
 
@@ -475,6 +548,7 @@ class WebPanel:
                 "running": self.proc is not None,
                 "read": bool(self._read_on),
                 "style": st.style or str(self.settings.get("style", "line")),
+                "colour": st.colour or panel_core.normalize_colour(self.settings.get("subtitle_color")),
                 "status": st.status_text,
                 "tone": st.status_tone,
                 "heard": st.heard,
@@ -604,6 +678,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.panel.update_settings(data)
             except ValueError as exc:
                 self._json({"error": str(exc), **self.panel.snapshot()}, 400)
+                return
+            self._json(self.panel.snapshot())
+        elif path == "/api/color/pick":
+            # Get colour: the watcher's floating pill opens the screen eyedropper loupe
+            try:
+                self.panel.pick_colour()
+            except RuntimeError as exc:
+                self._json({"error": str(exc), **self.panel.snapshot()}, 409)
                 return
             self._json(self.panel.snapshot())
         elif path == "/api/permission":

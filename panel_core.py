@@ -22,8 +22,34 @@ import paths
 ROOT = paths.code_root()
 WATCH = ROOT / "watch.py"
 
-DEFAULTS = {"speed": 1.4, "fps": 3, "idle": True, "ocr": "burmese", "translate": True, "style": "line"}
+DEFAULTS = {"speed": 1.4, "fps": 3, "idle": True, "ocr": "burmese", "translate": True, "style": "line",
+            "subtitle_color": "auto"}
 STYLES = ("line", "stream")  # subtitle styles: completion policies of the text tank
+COLOURS = ("auto", "white", "yellow")  # subtitle colour presets (Burmese OCR glyph mask)
+_HEX_COLOUR = re.compile(r"^#(?:[0-9a-f]{3}|[0-9a-f]{6})$")
+
+
+def is_colour(value) -> bool:
+    """True when value is a valid subtitle colour: auto | white | yellow | #rgb | #rrggbb."""
+    v = str(value or "").strip().lower()
+    return v in COLOURS or bool(_HEX_COLOUR.match(v))
+
+
+def normalize_colour(value) -> str:
+    """Subtitle colour setting: "auto" | "white" | "yellow" | "#rrggbb" (anything else -> "auto").
+
+    "auto" accepts white AND yellow/gold subtitle glyphs (the two common subtitle colours);
+    "white" / "yellow" restrict the mask to one class; "#rrggbb" is a colour picked from the
+    screen with the eyedropper (the OCR matches glyphs of a similar hue).
+    """
+    v = str(value or "").strip().lower()
+    if v in COLOURS:
+        return v
+    if _HEX_COLOUR.match(v):
+        if len(v) == 4:  # #rgb -> #rrggbb
+            v = "#" + "".join(ch * 2 for ch in v[1:])
+        return v
+    return "auto"
 
 # START press: the watcher shows the frame at once but starts PAUSED (--start-paused); OCR only
 # begins when the user switches the READ toggle on (stdin "read on" -> watcher), so there is no
@@ -55,6 +81,7 @@ def load_settings(settings_path: Path | str) -> dict:
     data["translate"] = True
     if data.get("style") not in STYLES:
         data["style"] = "line"  # unknown / stale subtitle style (incl. the old "auto") -> Line
+    data["subtitle_color"] = normalize_colour(data.get("subtitle_color"))
     return data
 
 
@@ -90,6 +117,7 @@ def build_args(settings: dict, python: str | None = None, watch: Path | str | No
         "--interval", f"{interval:.3f}",
         "--speed", f"{float(s['speed']):.2f}",
         "--style", style,
+        "--subtitle-color", normalize_colour(s.get("subtitle_color")),
     ]
     if english:
         args += ["--lang", "en-US"]  # Apple Vision, accurate level (default)
@@ -120,6 +148,7 @@ class PanelState:
         self.reading = False  # READ toggle state reported by the watcher ([gate] lines)
         self.ocr: str | None = None  # OCR engine reported by the watcher ([ocr] lines)
         self.style: str | None = None  # subtitle style reported by the watcher ([style] lines)
+        self.colour: str | None = None  # subtitle colour reported by the watcher ([color] lines)
         self._heard_parts: list[str] = []
         self._heard_open = False
 
@@ -139,6 +168,7 @@ class PanelState:
         self.reading = False
         self.ocr = None
         self.style = None
+        self.colour = None
         self.set_status("STARTING…", "warn")
 
     def reset_for_stop(self) -> None:
@@ -153,12 +183,13 @@ class PanelState:
         self.reading = False
         self.ocr = None
         self.style = None
+        self.colour = None
         self.set_status("OFF AIR", "muted")
 
     def feed(self, line: str) -> set[str]:
         """Consume one watcher stdout line; return the names of the fields that changed.
 
-        Fields: "status", "heard", "translated", "speak", "hint", "tank", "ocr", "style".
+        Fields: "status", "heard", "translated", "speak", "hint", "tank", "ocr", "style", "colour".
         """
         changed: set[str] = set()
         s = (line or "").strip()
@@ -243,6 +274,14 @@ class PanelState:
             if m and m.group(1) in STYLES:
                 self.style = m.group(1)
                 changed.add("style")
+        elif s.startswith("[color]"):
+            # GET COLOUR row (eyedropper) / stdin "color X": "  [color] subtitle colour #ffe000"
+            m = re.search(r"\[color\]\s*subtitle colou?r\s+(\S+)", s)
+            if m:
+                colour = normalize_colour(m.group(1))
+                if colour != self.colour:
+                    self.colour = colour
+                    changed.add("colour")
         elif s.startswith("["):
             m = re.match(r"\[(\d\d:\d\d:\d\d)\] (.*)", s)
             if m:

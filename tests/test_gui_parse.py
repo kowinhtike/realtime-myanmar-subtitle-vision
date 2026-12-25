@@ -255,6 +255,94 @@ class GuiParseTests(unittest.TestCase):
         self.assertEqual(writes, ["style stream\n"])
         self.assertEqual(restarts, [])
 
+    # ---- subtitle colour (auto | white | yellow | #rrggbb): live switch + eyedropper ---------
+    def test_build_args_passes_the_subtitle_colour(self):
+        app = make_app()
+        app.settings = {"speed": 1.4, "fps": 4, "idle": True, "ocr": "burmese"}
+        args = app.build_args()
+        self.assertEqual(args[args.index("--subtitle-color") + 1], "auto")  # default
+        app.settings["subtitle_color"] = "yellow"
+        args = app.build_args()
+        self.assertEqual(args[args.index("--subtitle-color") + 1], "yellow")
+        app.settings["subtitle_color"] = "#FFe000"
+        args = app.build_args()
+        self.assertEqual(args[args.index("--subtitle-color") + 1], "#ffe000")
+        app.settings["subtitle_color"] = "klingon"  # stale / unknown value falls back to Auto
+        args = app.build_args()
+        self.assertEqual(args[args.index("--subtitle-color") + 1], "auto")
+
+    def test_colour_line_calls_set_colour_with_the_new_colour(self):
+        app = make_app()
+        calls = []
+        app._set_colour = calls.append
+        app._handle_line("  [color] subtitle colour auto")
+        self.assertEqual(app.state.colour, "auto")
+        self.assertEqual(calls, ["auto"])
+        app._handle_line("  [color] subtitle colour #FFe000")
+        self.assertEqual(app.state.colour, "#ffe000")
+        self.assertEqual(calls, ["auto", "#ffe000"])
+        app._handle_line("  [color] pick cancelled")  # cancel: no colour reported
+        app._handle_line("  [color] something else")
+        self.assertEqual(calls, ["auto", "#ffe000"])
+        self.assertEqual(app.heard_var.value, "")  # not mistaken for OCR text
+        self.assertEqual(app.status, [])
+
+    def test_set_colour_switches_live_and_never_restarts(self):
+        app = make_app()
+        app.settings = {"subtitle_color": "auto"}
+        saved = []
+        app._save = lambda: saved.append(dict(app.settings))
+        app._refresh_buttons = lambda: None
+        writes = []
+
+        class _In:
+            def write(self, s):
+                writes.append(s)
+
+            def flush(self):
+                pass
+
+        app.proc = type("_P", (), {"stdin": _In()})()
+        restarts = []
+        app._restart_if_running = lambda: restarts.append(True)
+        app._set_colour("yellow")
+        self.assertEqual(writes, ["color yellow\n"])  # live stdin command
+        self.assertEqual(app.settings["subtitle_color"], "yellow")
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(restarts, [])  # no restart
+        app._set_colour("yellow")  # unchanged -> nothing sent
+        self.assertEqual(writes, ["color yellow\n"])
+        app._set_colour("klingon")  # unknown -> ignored
+        app._set_colour("#12")
+        self.assertEqual(app.settings["subtitle_color"], "yellow")
+        self.assertEqual(len(saved), 1)
+        app._set_colour("#FFe000")  # picked colour is normalised
+        self.assertEqual(app.settings["subtitle_color"], "#ffe000")
+        self.assertEqual(writes, ["color yellow\n", "color #ffe000\n"])
+        app.proc = None  # not running: saves the setting for the next start
+        app._set_colour("auto")
+        self.assertEqual(app.settings["subtitle_color"], "auto")
+        self.assertEqual(len(writes), 2)
+        self.assertEqual(restarts, [])
+
+    def test_pick_colour_sends_pick_to_the_watcher(self):
+        app = make_app()
+        writes = []
+
+        class _In:
+            def write(self, s):
+                writes.append(s)
+
+            def flush(self):
+                pass
+
+        app.proc = type("_P", (), {"stdin": _In()})()
+        app._pick_colour()
+        self.assertEqual(writes, ["pick\n"])  # the watcher's pill opens the NSColorSampler loupe
+        app.proc = None
+        app._pick_colour()  # not running -> harmless no-op
+        self.assertEqual(writes, ["pick\n"])
+
 
 if __name__ == "__main__":
     unittest.main()

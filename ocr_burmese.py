@@ -25,6 +25,7 @@ import numpy as np
 from PIL import Image
 
 import paths
+from panel_core import normalize_colour
 
 ROOT = paths.code_root()
 MODEL_DIR = paths.models_dir() / "burvision"
@@ -48,13 +49,18 @@ def pil_to_bgr(img: Image.Image) -> np.ndarray:
     return cv2.cvtColor(np.asarray(img.convert("RGB")), cv2.COLOR_RGB2BGR)
 
 
-def _ink_mask(gray: np.ndarray) -> np.ndarray:
-    """Text-pixel mask: bright text on dark/video backgrounds, dark text on light pages."""
+def _ink_mask(gray: np.ndarray, bright: np.ndarray | None = None, fallback: bool = True) -> np.ndarray:
+    """Text-pixel mask: bright text on dark/video backgrounds, dark text on light pages.
+
+    `bright` is the colour-class glyph mask (white / yellow / picked colour); when it is
+    nearly empty and `fallback` is on, Otsu picks dark-on-light text (e.g. a white page).
+    """
     import cv2
 
-    bright = gray >= 225
+    if bright is None:
+        bright = gray >= 225
     ink = bright if bright.mean() < 0.5 else gray <= 60
-    if ink.mean() < 0.002:  # nothing convincing -> Otsu fallback
+    if fallback and ink.mean() < 0.002:  # nothing convincing -> Otsu fallback
         _, bw = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
         if gray.mean() >= 127:
             bw = 255 - bw
@@ -76,12 +82,12 @@ def _is_text_band(band: np.ndarray) -> bool:
     return int(glyphs.sum()) >= 3
 
 
-def _split_lines_fallback(bgr: np.ndarray, min_height: int = 10) -> list[tuple[int, int, int, int]]:
+def _split_lines_fallback(bgr: np.ndarray, min_height: int = 10, colour: str = "auto") -> list[tuple[int, int, int, int]]:
     """Generic projection profile (bright-on-dark or dark-on-light) when no subtitle box is found."""
     import cv2
 
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-    ink = _ink_mask(gray)
+    ink = _ink_mask(gray, _text_mask(bgr, None, colour), fallback=(normalize_colour(colour) == "auto"))
     height, width = ink.shape
     row_ink = ink.sum(axis=1)
     active = row_ink >= max(2, int(0.002 * width))
@@ -141,19 +147,74 @@ def _subtitle_region(gray: np.ndarray) -> np.ndarray | None:
     return cv2.dilate(region, cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9))).astype(bool)
 
 
-def _text_mask(bgr: np.ndarray, region: np.ndarray | None) -> np.ndarray:
-    """White, colourless, locally bright pixels: subtitle glyphs on busy video backgrounds.
+def _white_mask(bgr: np.ndarray, gray: np.ndarray, tophat: np.ndarray) -> np.ndarray:
+    """White / neutral bright glyph pixels (the classic subtitle colour)."""
+    b, g, r = (c.astype(np.int16) for c in (bgr[:, :, 0], bgr[:, :, 1], bgr[:, :, 2]))
+    chroma = np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b)
+    return (gray >= 180) & (chroma <= 40) & (tophat > 30)
 
-    Video scenery is bright and warm and changes slowly, so it fails at least one of the
-    three tests; white subtitle text inside the dark box passes all of them.
+
+def _yellow_mask(bgr: np.ndarray, tophat_v: np.ndarray) -> np.ndarray:
+    """Yellow / gold subtitle glyph pixels (pale yellow and deep gold both pass)."""
+    b, g, r = (c.astype(np.int16) for c in (bgr[:, :, 0], bgr[:, :, 1], bgr[:, :, 2]))
+    v = np.maximum(np.maximum(r, g), b)
+    return (
+        (v >= 170) & (r >= 180) & (g >= 140)
+        & (r - b >= 60) & (g - b >= 50) & (np.abs(r - g) <= 70)
+        & (tophat_v > 30)
+    )
+
+
+def _hex_mask(bgr: np.ndarray, colour: str, tophat_v: np.ndarray) -> np.ndarray:
+    """Glyph pixels matching a #rrggbb colour picked from the screen (hue + saturation + value).
+
+    A picked white / grey colour (low saturation) uses the white class instead: subtitles are
+    anti-aliased, so an exact RGB match would only catch the glyph cores.
+    """
+    import colorsys
+
+    import cv2
+
+    r8, g8, b8 = (int(colour[i : i + 2], 16) for i in (1, 3, 5))
+    th, ts, _tv = colorsys.rgb_to_hsv(r8 / 255.0, g8 / 255.0, b8 / 255.0)
+    if ts < 0.25:
+        gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+        tophat = cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_RECT, (21, 21)))
+        return _white_mask(bgr, gray, tophat)
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)  # H: 0..179 (= degrees / 2), S, V: 0..255
+    h, s, v = cv2.split(hsv)
+    dh = np.abs(h.astype(np.int16) - int(round(th * 180.0)))
+    dh = np.minimum(dh, 180 - dh)  # hue wraps around
+    sat_min = max(40, int(round(ts * 255.0 * 0.45)))
+    return (dh <= 13) & (s >= sat_min) & (v >= 150) & (tophat_v > 30)
+
+
+def _text_mask(bgr: np.ndarray, region: np.ndarray | None, colour: str = "auto") -> np.ndarray:
+    """Subtitle glyph pixels of the chosen colour class, restricted to the dark subtitle box.
+
+    Video scenery is bright and warm and changes slowly, so it fails the colour tests;
+    subtitle text inside the dark box passes them.
+      - "auto"   : white OR yellow/gold glyphs (the two common subtitle colours)
+      - "white"  : white / neutral glyphs only
+      - "yellow" : yellow / gold glyphs only
+      - "#rrggbb": glyphs near a colour picked from the screen with the eyedropper
     """
     import cv2
 
+    colour = normalize_colour(colour)
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-    tophat = cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_RECT, (21, 21)))
-    b, g, r = cv2.split(bgr.astype(np.int16))
-    chroma = np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b)
-    mask = (gray >= 180) & (chroma <= 40) & (tophat > 30)
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (21, 21))
+    tophat = cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel)
+    v8 = np.max(bgr, axis=2).astype(np.uint8)
+    tophat_v = cv2.morphologyEx(v8, cv2.MORPH_TOPHAT, kernel)
+    if colour == "white":
+        mask = _white_mask(bgr, gray, tophat)
+    elif colour == "yellow":
+        mask = _yellow_mask(bgr, tophat_v)
+    elif colour == "auto":
+        mask = _white_mask(bgr, gray, tophat) | _yellow_mask(bgr, tophat_v)
+    else:
+        mask = _hex_mask(bgr, colour, tophat_v)
     if region is not None:
         mask &= region
     return mask
@@ -224,13 +285,13 @@ def _boxes_from_mask(mask: np.ndarray, min_height: int) -> list[tuple[int, int, 
     return boxes
 
 
-def split_lines(bgr: np.ndarray, min_height: int | None = None) -> list[tuple[int, int, int, int]]:
+def split_lines(bgr: np.ndarray, min_height: int | None = None, colour: str = "auto") -> list[tuple[int, int, int, int]]:
     """Find subtitle line boxes (y0, y1, x0, x1) in reading order (top to bottom).
 
-    Video subtitles are white text inside a translucent dark box, often over bright
-    scenery. We isolate white/neutral/high-contrast glyph pixels, restrict them to the
-    dark subtitle box, and drop specks and far-away scene highlights. Falls back to a
-    generic projection profile for other layouts (e.g. light pages).
+    Video subtitles are white or yellow/gold text inside a translucent dark box, often over
+    bright scenery. We isolate glyph pixels of the chosen colour class ("auto" = white +
+    yellow), restrict them to the dark subtitle box, and drop specks and far-away scene
+    highlights. Falls back to a generic projection profile for other layouts (e.g. light pages).
     """
     import cv2
 
@@ -240,7 +301,7 @@ def split_lines(bgr: np.ndarray, min_height: int | None = None) -> list[tuple[in
 
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
     region = _subtitle_region(gray)
-    mask = _text_mask(bgr, region).astype(np.uint8)
+    mask = _text_mask(bgr, region, colour).astype(np.uint8)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
     clean = np.zeros_like(mask)
     for k in range(1, count):
@@ -249,7 +310,7 @@ def split_lines(bgr: np.ndarray, min_height: int | None = None) -> list[tuple[in
 
     boxes = _boxes_from_mask(clean, min_height) if clean.sum() >= 40 else []
     if not boxes:
-        boxes = _split_lines_fallback(bgr, min_height)
+        boxes = _split_lines_fallback(bgr, min_height, colour)
     return boxes
 
 
@@ -304,12 +365,12 @@ class BurVisionOCR:
         text, score = self.postprocess(preds)[0]
         return str(text), float(score)
 
-    def recognize_lines(self, img: Image.Image, split: bool = True) -> list[Line]:
+    def recognize_lines(self, img: Image.Image, split: bool = True, colour: str = "auto") -> list[Line]:
         bgr = pil_to_bgr(img)
         height, width = bgr.shape[:2]
         import cv2
 
-        boxes = split_lines(bgr) if split else []
+        boxes = split_lines(bgr, colour=colour) if split else []
         if not boxes:  # no clean line found -> try the whole crop as one line
             boxes = [(0, height - 1, 0, width - 1)]
 
@@ -331,8 +392,9 @@ class BurVisionOCR:
                 lines.append(Line(text=text, score=round(score, 3), left=x0, top=y0, width=x1 - x0 + 1, height=y1 - y0 + 1))
         return lines
 
-    def recognize_text(self, img: Image.Image, split: bool = True, min_score: float = 0.0) -> str:
-        lines = self.recognize_lines(img, split=split)
+    def recognize_text(self, img: Image.Image, split: bool = True, min_score: float = 0.0,
+                       colour: str = "auto") -> str:
+        lines = self.recognize_lines(img, split=split, colour=colour)
         return "\n".join(l.text for l in lines if l.score >= min_score)
 
 
@@ -341,12 +403,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--image", required=True, help="path to an image file")
     parser.add_argument("--no-split", action="store_true", help="treat the whole image as one line")
     parser.add_argument("--min-score", type=float, default=0.0, help="drop lines below this confidence")
+    parser.add_argument("--subtitle-color", default="auto",
+                        help="subtitle colour the line splitter looks for: auto (white + yellow/gold, "
+                             "default), white, yellow, or #rrggbb picked from the screen")
     parser.add_argument("--json", action="store_true", help="print lines as JSON with boxes")
     args = parser.parse_args(argv)
 
     engine = BurVisionOCR()
     img = Image.open(args.image)
-    lines = engine.recognize_lines(img, split=not args.no_split)
+    lines = engine.recognize_lines(img, split=not args.no_split, colour=args.subtitle_color)
     if args.json:
         print(json.dumps([asdict(l) for l in lines if l.score >= args.min_score], ensure_ascii=False, indent=2))
     else:
