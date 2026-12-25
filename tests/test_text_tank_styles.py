@@ -130,6 +130,91 @@ class LineStyleTests(unittest.TestCase):
         self.assertIsNone(t.feed("", []))
         self.assertEqual(t.queue_size(), 0)
 
+
+class LineScreenMemoryTests(unittest.TestCase):
+    """Line style: a block still on screen is never queued again, however long it stays."""
+
+    def _run(self, t, clock, frames):
+        """Feed (time, text) frames with a mocked monotonic clock; return queued lines."""
+        queued = []
+        with mock.patch.object(text_tank.time, "monotonic", side_effect=lambda: clock[0]):
+            for at, text in frames:
+                clock[0] = at
+                out = t.feed(text, [0.95])
+                if out:
+                    queued.append(out)
+        return queued
+
+    def test_static_caption_read_once_over_thirty_seconds(self):
+        t = TextTank(style="line", duplicate=0.85, memory_ttl=10.0)
+        line = "Stay right where you are."
+        frames = [(float(sec), line) for sec in range(0, 31)]
+        queued = self._run(t, [0.0], frames)
+        self.assertEqual(queued, [line])  # read at t=0 only, not at t=11 / t=22
+
+    def test_static_unpunctuated_caption_read_once_over_thirty_seconds(self):
+        t = TextTank(style="line", duplicate=0.85, memory_ttl=10.0)
+        line = "ငါ ဒီမှာ ရှိတယ်"  # no closing punctuation -> queued after stable_frames (t=1)
+        frames = [(float(sec), line) for sec in range(0, 31)]
+        self.assertEqual(self._run(t, [0.0], frames), [line])
+
+    def test_static_burmese_sentence_read_once_over_thirty_seconds(self):
+        t = TextTank(style="line", duplicate=0.85, memory_ttl=10.0)
+        line = "ငါ ဒီမှာ ရှိတယ်။"  # sentence-ending -> queued on the first frame
+        frames = [(float(sec), line) for sec in range(0, 31)]
+        self.assertEqual(self._run(t, [0.0], frames), [line])
+
+    def test_ocr_jitter_variant_of_visible_block_is_not_reread(self):
+        t = TextTank(style="line", duplicate=0.85, memory_ttl=10.0)
+        clean = "Stay right where you are."
+        jitter = "Stay right where you arc."  # one OCR character off
+        frames = [(0.0, clean), (15.0, jitter), (20.0, clean), (25.0, jitter)]
+        self.assertEqual(self._run(t, [0.0], frames), [clean])
+
+    def test_single_blank_glitch_keeps_the_block(self):
+        t = TextTank(style="line", duplicate=0.85, memory_ttl=10.0)
+        line = "Stay right where you are."
+        frames = [(0.0, line), (15.0, ""), (16.0, line)]
+        self.assertEqual(self._run(t, [0.0], frames), [line])
+
+    def test_two_blank_frames_then_the_same_caption_is_read_again(self):
+        t = TextTank(style="line", duplicate=0.85, memory_ttl=10.0)
+        line = "Stay right where you are."
+        frames = [(0.0, line), (15.0, ""), (16.0, ""), (17.0, line), (18.0, line)]
+        self.assertEqual(self._run(t, [0.0], frames), [line, line])
+
+    def test_flushed_block_is_remembered_while_it_flickers(self):
+        t = TextTank(style="line", stable_frames=3, duplicate=0.85, memory_ttl=10.0)
+        line = "ဒီညမှာ မိုးရွာမယ်လို့ သတင်းရတယ်"  # unpunctuated: flushed when it vanishes
+        frames = [(0.0, line), (1.0, line), (2.0, ""), (15.0, line)]
+        self.assertEqual(self._run(t, [0.0], frames), [line])  # flush on blank, glitch re-show ignored
+
+    def test_clear_allows_the_same_visible_block_to_be_read_again(self):
+        t = TextTank(style="line", duplicate=0.85, memory_ttl=10.0)
+        line = "Stay right where you are."
+        with mock.patch.object(text_tank.time, "monotonic", return_value=0.0):
+            self.assertEqual(t.feed(line, [0.95]), line)
+            t.clear()
+            self.assertEqual(t.feed(line, [0.95]), line)  # READ off -> READ on: read again
+
+    def test_style_switch_forgets_the_visible_block(self):
+        t = TextTank(style="line", duplicate=0.85, memory_ttl=10.0)
+        line = "Stay right where you are."
+        clock = [0.0]
+        with mock.patch.object(text_tank.time, "monotonic", side_effect=lambda: clock[0]):
+            self.assertEqual(t.feed(line, [0.95]), line)
+            clock[0] = 5.0
+            t.set_style("stream")
+            t.set_style("line")
+            clock[0] = 15.0
+            self.assertEqual(t.feed(line, [0.95]), line)
+
+    def test_a_new_block_replaces_the_remembered_one(self):
+        t = TextTank(style="line", duplicate=0.85, memory_ttl=10.0)
+        a, b = "Stay right where you are.", "Open the door now."
+        frames = [(0.0, a), (1.0, a), (2.0, b), (3.0, b), (15.0, b)]
+        self.assertEqual(self._run(t, [0.0], frames), [a, b])
+
 class PhraseSplitTests(unittest.TestCase):
     """Sentence boundaries of Phrase mode (English . ! ? … and Burmese ။ ၊)."""
 

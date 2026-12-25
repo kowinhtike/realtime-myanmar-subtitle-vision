@@ -2,7 +2,7 @@
 
 **Realtime screen subtitles read aloud in Burmese — on macOS**
 
-![Tests: 328 passed](https://img.shields.io/badge/tests-328%20passed-brightgreen.svg)
+![Tests: 338 passed](https://img.shields.io/badge/tests-338%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -80,7 +80,7 @@ Python, all models and the translator engine are bundled inside the app — no i
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | how to run the 328 tests |
+| [Tests](#-tests) | how to run the 338 tests |
 | [Troubleshooting](#-troubleshooting) | symptom → fix table |
 | [Privacy & security](#-privacy--security) | local-only, LAN caveat |
 | [Limitations & roadmap](#-limitations--roadmap) | what is not done yet |
@@ -189,7 +189,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (this also stops the watcher child).
 - Tk panel instead: `.venv/bin/python -u radio_gui.py --autostart` (do not autostart both at the same time —
   you would get two watchers).
-- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 328 tests OK.
+- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 338 tests OK.
 
 ---
 
@@ -268,9 +268,15 @@ removed; an old `"style": "auto"` in `radio.json` falls back to Line.)
 
 | Style | Best for | How a subtitle is completed |
 |---|---|---|
-| **Line** (default) | Video-embedded subtitles · SRT · Telegram · creator captions | The whole frame is **one** subtitle block: queued after 2 identical frames, or on the first frame when it ends a sentence with confident OCR; a block without punctuation is flushed when it vanishes |
+| **Line** (default) | Video-embedded subtitles · SRT · Telegram · creator captions | The whole frame is **one** subtitle block: queued after 2 identical frames, or on the first frame when it ends a sentence with confident OCR; a block without punctuation is flushed when it vanishes. **A queued block is remembered while it stays on screen and is never queued again** (a static caption is read once, not every 10 s) |
 | **Phrase** (Phrase mode) | Rolling YouTube auto-captions — phrases arriving one by one, a line completing, a lower line filling up and scrolling to the top | The tank **accumulates the whole sentence** and queues it for TTS when it ends — English OCR: `. ! ? …` (3.5, Mr., U.S., e.g. are not cuts) · Burmese OCR: `။` and `။`. A window with several sentences is split and queued in order. Text without punctuation is flushed when the caption vanishes / the screen goes blank / a new caption starts / it is unchanged for ~1.2 s / it exceeds 25 words (cut at the last comma) — only after 2 frames or one confident frame |
 
+- **Line mode — a visible caption is read once** — once a block is queued the tank remembers it as the block
+  still on screen (`_line_committed`): while the same block (or an OCR-jitter variant, similarity ≥ 0.85) stays
+  visible it is **never queued again**, however long it stays — a static caption is read once, not again after
+  `memory_ttl` (10 s). The memory is dropped when the screen is **blank for 2 consecutive frames** (the caption
+  really vanished — the same caption appearing again is read again), when a different block replaces it, on
+  **Latest Subtitle** (`clear()`), and on a style switch; a single blank frame (OCR glitch) keeps it.
 - **Switch live** while running: **Line | Phrase** on the pill's top row, **Subtitle style** in the panel,
   `POST /api/settings {"style": "stream"}` or stdin `style line`. The watcher is **not restarted**, READ stays as it
   is, and the queue + repeat memory are kept (a line already spoken is not spoken again). The log shows
@@ -504,7 +510,7 @@ vendor/
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
 | `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
-| `tests/` | 328 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
+| `tests/` | 338 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
 | `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
 | `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | How to contribute · Contributor Covenant 2.1 · how to report a vulnerability privately |
@@ -650,12 +656,12 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 328 tests ... OK   (no models needed, ~5 s)
+# → Ran 338 tests ... OK   (no models needed, ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
 - `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines, `clear()` drops queue + held tail + repeat memory and bumps the epoch
-- `test_text_tank_styles.py` — subtitle styles: `line`/`stream` switch (default Line, `auto` falls back to Line, queue + memory kept, pending dropped, `clear()` resets stream), **line** (whole frame = one block, 2 frames or sentence end, replaced/blank flush, low-score flash dropped), **stream** (sentence collected until punctuation, several sentences in one window, scrolling accumulation, paused caption not repeated, blank flush, unrelated caption flushes pending first, stall timeout, growing phrase resets stall, max-wait cap, long-phrase cut, OCR misread corrected, switching to stream mid-sentence does not repeat)
+- `test_text_tank_styles.py` — subtitle styles: `line`/`stream` switch (default Line, `auto` falls back to Line, queue + memory kept, pending dropped, `clear()` resets stream), **line** (whole frame = one block, 2 frames or sentence end, replaced/blank flush, low-score flash dropped, **screen memory**: static caption read once over 30 s, OCR-jitter variant not re-read, single blank glitch keeps it, 2 blank frames re-read, flushed block remembered, `clear()` / style switch forget it, new block replaces it), **stream** (sentence collected until punctuation, several sentences in one window, scrolling accumulation, paused caption not repeated, blank flush, unrelated caption flushes pending first, stall timeout, growing phrase resets stall, max-wait cap, long-phrase cut, OCR misread corrected, switching to stream mid-sentence does not repeat)
 - `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic, RECT switch hiding forces alpha 0 + ignores hover/clicks, showing brings it back bright; floating READ container (5 rows, 116×134): top STYLE row (Line / Phrase — halves click, callback, drag does not trigger, active segment green), OCR row (left မြန်မာ / right English click picks the engine, callback, drag does not trigger, active segment green + label colours), READ click toggles (never on drag), RECT click toggles only the rectangle, Latest Subtitle click calls its callback only, drag from any row moves without triggering, small jitter stays a click, gate + style sync, Esc stops, ON/OFF + RECT + Latest Subtitle colours, knob/LED positions, bin icon, four dividers, saved/default position, RECT state restored and persisted alongside the position, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
 - `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`), `[gate]` lines → READ state, `[ocr]` line → `_set_ocr`, `[style]` line → `_set_style` (live stdin, no restart), `[my]` translated line, `[reset]` clears the transcript
 - `test_tts_english.py` — English number verbalization

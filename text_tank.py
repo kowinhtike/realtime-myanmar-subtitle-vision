@@ -10,7 +10,12 @@ Two subtitle styles, chosen with `style` (one tank, one completion policy per st
   A block without closing punctuation that leaves the screen (or is replaced by an
   unrelated one) is queued on the way out when it was stable for `stable_frames` frames,
   or when a single confident OCR frame already read like a finished sentence
-  (`looks_complete`).
+  (`looks_complete`). Once a block is queued it is remembered as the block still on
+  screen (`_line_committed`): as long as the same / similar block stays visible it is
+  never queued again — no matter how long it stays (a static caption is read once, not
+  every `memory_ttl` seconds). The memory is dropped when the screen stays blank for 2
+  consecutive frames (the caption vanished), when a different block replaces it, on
+  `clear()` and on a style switch.
 * ``stream`` — Phrase mode for rolling captions (YouTube auto-captions, phrases that
   arrive one after another, a line that completes, a filled lower line that scrolls up):
   each frame's window (1–2 lines) is merged into an unfinished phrase buffer using
@@ -369,6 +374,9 @@ class TextTank:
         self._pending_score = 0.0  # best OCR score seen for the pending tail
         self._stable = 0
         self._tail_done_key = ""  # tail already committed, so a paused frame is not read again
+        # line style: the block last queued and still on screen (never re-queued while visible)
+        self._line_committed = ""
+        self._line_blank = 0  # consecutive blank frames in line style (2 = the caption vanished)
         self._recent: deque[tuple[str, float]] = deque(maxlen=max(1, memory))  # (key, monotonic time)
         self._prev_units: list[str] = []  # normalized units seen in the previous frame
         self.transcript: deque[str] = deque(maxlen=max(1, transcript_size))
@@ -406,9 +414,15 @@ class TextTank:
                 return False
             self._style = style
             self._reset_pending()
+            self._reset_line()
             self._reset_stream()
             self._prev_units = []
         return True
+
+    def _reset_line(self) -> None:
+        """Forget the line still on screen (clear / style switch): next sighting is new."""
+        self._line_committed = ""
+        self._line_blank = 0
 
     def _reset_pending(self) -> None:
         self._pending = ""
@@ -528,6 +542,7 @@ class TextTank:
         queued = self._commit(tail)
         if queued:
             queued_now.append(queued)
+            self._line_committed = self._pending_key
 
     def _confirmed(self, text: str) -> bool:
         """True when this text was already on screen in the previous frame.
@@ -584,13 +599,19 @@ class TextTank:
             self._flush_pending(queued_now, blank=True)
             self._reset_pending()
             self._prev_units = []
+            self._line_blank += 1
+            if self._line_blank >= 2:
+                self._line_committed = ""  # the caption really vanished: it may be read again
             return queued_now
+        self._line_blank = 0
 
         block = " ".join(line for line, _ in items)
         score = min(sc for _, sc in items)
         key = normalize(block)
         confirmed = self._confirmed(block)
         self._prev_units = [key]
+        if self._still_on_screen(key):
+            return queued_now  # same block still visible: already read, never queue it again
         if self._is_repeat(key):
             return queued_now
 
@@ -601,6 +622,7 @@ class TextTank:
                 queued = self._commit(block)
                 if queued:
                     queued_now.append(queued)
+                    self._line_committed = key
                 self._reset_pending()
             # else: low confidence first sighting -> wait one frame for confirmation
             return queued_now
@@ -627,8 +649,20 @@ class TextTank:
             queued = self._commit(block)
             if queued:
                 queued_now.append(queued)
-            self._reset_pending()  # queued: nothing held any more (paused frames hit _is_repeat)
+                self._line_committed = key
+            self._reset_pending()  # queued: nothing held any more (paused frames hit _still_on_screen)
         return queued_now
+
+    def _still_on_screen(self, key: str) -> bool:
+        """True when `key` is the block already queued and still visible (same or OCR jitter)."""
+        committed = self._line_committed
+        if not committed:
+            return False
+        return (
+            key == committed
+            or compact(key) == compact(committed)
+            or similarity(key, committed) >= self.duplicate
+        )
 
     # ---- stream style helpers ------------------------------------------------
     def _fast_confirm(self, score: float) -> bool:
@@ -936,6 +970,7 @@ class TextTank:
             self._epoch += 1
             self._queue.clear()
             self._reset_pending()
+            self._reset_line()
             self._reset_stream()
             self._recent.clear()
             self._prev_units = []

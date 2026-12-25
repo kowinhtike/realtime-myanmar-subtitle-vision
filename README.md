@@ -2,7 +2,7 @@
 
 **မျက်နှာပြင်ပေါ်က စာတန်း (subtitle) တွေကို မြန်မာအသံနဲ့ အချိန်နဲ့တပြေးညီ ဖတ်ပေးတဲ့ macOS app**
 
-![Tests: 328 passed](https://img.shields.io/badge/tests-328%20passed-brightgreen.svg)
+![Tests: 338 passed](https://img.shields.io/badge/tests-338%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -80,7 +80,7 @@ Python, model များ၊ translator engine အားလုံး app ထဲ
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI Reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | 328 tests ဘယ်လိုမောင်းမလဲ |
+| [Tests](#-tests) | 338 tests ဘယ်လိုမောင်းမလဲ |
 | [Troubleshooting](#-troubleshooting) | ပြဿနာဖြစ်ရင် ဘာစစ်မလဲ |
 | [Privacy](#-privacy--security) | local-only, LAN သတိထားရမယ့်အချက် |
 | [ကန့်သတ်ချက်များ / Roadmap](#-ကန့်သတ်ချက်များနဲ့-roadmap) | လက်ရှိ မလုပ်ရသေးတာ |
@@ -188,7 +188,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (watcher child ပါ ပိတ်သွားတယ်)။
 - Tk panel သုံးချင်ရင်: `.venv/bin/python -u radio_gui.py --autostart` (web panel နဲ့ တစ်ချိန်တည်း autostart
   မလုပ်ပါနဲ့ — watcher နှစ်ခု ဖြစ်သွားမယ်)။
-- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 328 tests OK။
+- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 338 tests OK။
 
 ---
 
@@ -270,9 +270,15 @@ Status pill မှာ မြင်ရနိုင်တဲ့ စကားလု
 
 | Style | ဘယ်အတွက် | ဘယ်လိုဖတ်လဲ |
 |---|---|---|
-| **Line** (မူလ) | ဗီဒီယိုမှာပါပြီးသား subtitle · SRT · Telegram · creator captions | Frame တစ်ခုလုံးကို **subtitle တစ်ခုတည်း** အဖြစ် ဖတ် — ၂ frame ဆက်တူတာနဲ့ ဖတ်ပြီး၊ ပုဒ်ဖြတ်နဲ့ ဆုံးရင် ပထမ frame မှာပဲ ဖတ်။ ပုဒ်ဖြတ်မပါဘဲ ပျောက်သွားရင် flush လုပ်ဖတ် |
+| **Line** (မူလ) | ဗီဒီယိုမှာပါပြီးသား subtitle · SRT · Telegram · creator captions | Frame တစ်ခုလုံးကို **subtitle တစ်ခုတည်း** အဖြစ် ဖတ် — ၂ frame ဆက်တူတာနဲ့ ဖတ်ပြီး၊ ပုဒ်ဖြတ်နဲ့ ဆုံးရင် ပထမ frame မှာပဲ ဖတ်။ ပုဒ်ဖြတ်မပါဘဲ ပျောက်သွားရင် flush လုပ်ဖတ်။ **ဖတ်ပြီးသား block က screen ပေါ်မှာ ရှိနေသရွေ့ ဘယ်တော့မှ ထပ်မဖတ်** (static caption ကို ၁၀ စက္ကန့်တိုင်း ထပ်မဖတ်တော့) |
 | **Phrase** (Phrase mode) | YouTube ရဲ့ rolling auto-captions — စကားစုတစ်ခုချင်းလာတာ · စာတစ်ကြောင်းဆုံးတာ · အောက်ကနေပြည့်ပြီး အပေါ်ကို scroll တက်တာ | Tank ထဲမှာ **စာကြောင်းတစ်ကြောင်းလုံး စုဆောင်း**ပြီး ပုဒ်ဖြတ်နဲ့ ဆုံးမှ TTS ကို ပို့တယ် — English OCR: `. ! ? …` (3.5, Mr., U.S., e.g. လိုဟာ မဖြတ်) · မြန်မာ OCR: `။` နဲ့ `၊`။ Window တစ်ခုမှာ စာကြောင်းနှစ်ကြောင်းပါရင် နှစ်ကြောင်းခွဲပို့တယ်။ ပုဒ်ဖြတ်မပါဘဲ ပျောက်သွား / screen blank / caption အသစ်စ / ~1.2 s ငြိမ် / ၂၅ လုံးကျော် (last comma မှာဖြတ်) ရင် flush — ၂ frame သို့မဟုတ် ယုံကြည်မှုရှိတဲ့ frame တစ်ခုနဲ့ confirm ဖြစ်မှသာ |
 
+- **Line mode — screen ပေါ်ရှိနေတဲ့ စာတန်းကို တစ်ခါပဲဖတ်** — block တစ်ခုကို queue ထဲထည့်ပြီးတာနဲ့ tank က အဲ့ဒါကို
+  "screen ပေါ်မှာ ရှိနေတဲ့ block" (`_line_committed`) အဖြစ် မှတ်ထားတယ်။ တူတဲ့ block (သို့) OCR မှားဖတ်ထားတဲ့
+  နီးစပ်တဲ့ block (similarity ≥ 0.85) screen ပေါ်မှာ ရှိနေသရွေ့ **ဘယ်လောက်ကြာကြာ ထပ်မဖတ်ဘူး** — static caption ကို
+  `memory_ttl` (၁၀ စက္ကန့်) တိုင်း ထပ်မဖတ်တော့ဘူး။ မှတ်ဉာဏ်ကို ရှင်းတဲ့အခါ — screen က **frame ၂ ခုဆက်တိုက် blank** ဖြစ်လို့
+  စာတန်း တကယ်ပျောက်သွားရင် (ပြန်ပေါ်လာရင် အသစ်အတိုင်း ပြန်ဖတ်) · block အသစ်တစ်ခုက အစားထိုးရင် · **Latest Subtitle**
+  (`clear()`) နှိပ်ရင် · style ပြောင်းရင်။ Blank တစ် frame ပဲ (OCR glitch) ဆိုရင် မှတ်ဉာဏ် မရှင်းဘူး။
 - **Live ပြောင်းလို့ရ** — run နေစဉ်အတွင်း pill ရဲ့ ထိပ်ဆုံးတန်း **Line | Phrase** (သို့) panel ရဲ့ **Subtitle style**
   (သို့) `POST /api/settings {"style": "stream"}` (သို့) stdin `style line`။ Watcher ကို **restart မလုပ်ဘူး**၊ READ state
   မပြောင်းဘူး၊ queue ထဲက စာတွေနဲ့ ဖတ်ပြီးသား repeat memory ဆက်ရှိတယ် (ဖတ်ပြီးသားကို ပြန်မဖတ်)။ Log ထဲမှာ
@@ -503,7 +509,7 @@ vendor/
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
 | `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
-| `tests/` | 328 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent/setup သုံးတယ်) |
+| `tests/` | 338 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent/setup သုံးတယ်) |
 | `requirements.txt` | Python dependencies (macOS Apple Silicon ပေါ် Python 3.13) |
 | `LICENSE` | MIT license — project code အတွက်ပဲ (model တွေက သီးခြား license) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | ပါဝင်နည်း · Contributor Covenant 2.1 · security ပြဿနာကို လျှို့ဝှက်စွာ တင်ပြနည်း |
@@ -647,12 +653,12 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 328 tests ... OK   (model မလို၊ ~5 s)
+# → Ran 338 tests ... OK   (model မလို၊ ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
 - `test_text_tank.py` — tank flushing, duplicates, queue cap, English punctuation rules, trusted lines, `clear()` က queue + pending tail + repeat memory ရှင်းပြီး epoch တိုး
-- `test_text_tank_styles.py` — subtitle styles: `line`/`stream` switch (default Line, `auto` က Line ကို ပြန်ကျ, queue + memory kept, pending dropped, `clear()` resets stream), **line** (whole frame = one block, 2 frames or sentence end, replaced/blank flush, low-score flash dropped), **stream** (sentence collected until punctuation, several sentences in one window, scrolling accumulation, paused caption not repeated, blank flush, unrelated caption flushes pending first, stall timeout, growing phrase resets stall, max-wait cap, long-phrase cut, OCR misread corrected, switching to stream mid-sentence does not repeat)
+- `test_text_tank_styles.py` — subtitle styles: `line`/`stream` switch (default Line, `auto` က Line ကို ပြန်ကျ, queue + memory kept, pending dropped, `clear()` resets stream), **line** (whole frame = one block, 2 frames or sentence end, replaced/blank flush, low-score flash dropped, **screen memory**: static caption ကို ၃၀ စက္ကန့်အတွင်း တစ်ခါပဲဖတ်, OCR jitter variant ထပ်မဖတ်, blank တစ် frame glitch မရှင်း, blank ၂ frame ဆိုရင် ပြန်ဖတ်, flushed block ကို မှတ်ထား, `clear()` / style switch က မေ့, block အသစ်က အစားထိုး), **stream** (sentence collected until punctuation, several sentences in one window, scrolling accumulation, paused caption not repeated, blank flush, unrelated caption flushes pending first, stall timeout, growing phrase resets stall, max-wait cap, long-phrase cut, OCR misread corrected, switching to stream mid-sentence does not repeat)
 - `test_watcher_frame.py` — frame drag-inside / handle resize / hover fade logic, RECT switch ပိတ်ရင် alpha 0 + hover/click မတုံ့ပြန်၊ ပြန်ဖွင့်ရင် bright ပြန်ဖြစ်ပြီး fade; floating READ container (အတန်း ၅ တန်း၊ 116×134): ထိပ်ဆုံး STYLE row (Line / Phrase — halves click, callback, drag မှ trigger မဖြစ်, active segment စိမ်း), OCR row (ဘယ်ဘက် မြန်မာ / ညာဘက် English click က engine ကို ရွေး၊ callback + drag မှ trigger မဖြစ်၊ active segment စိမ်း + စာလုံးအရောင်), READ click က READ ကိုပဲ toggle (drag မှ toggle မလုပ်), RECT click က rectangle ကိုပဲ toggle, Latest Subtitle click က callback ကိုပဲ ခေါ်, ဘယ်အတန်းကနေ drag လုပ်လုပ် ရွေ့ပြီး trigger မဖြစ်, jitter သေးသေးဆို click, gate + style sync, Esc ရပ်, ON/OFF + RECT + Latest Subtitle အရောင်, knob/LED နေရာ, bin icon, divider ၄ ခု, saved/default position, RECT state သိမ်း/ပြန်သုံး, `toggle.json` round-trip (fake NSEvent/NSCursor/NSColor/NSBezierPath)
 - `test_gui_parse.py` — panel stdout parsing, `build_args` (`--start-paused`, `--style`), `[gate]` lines → READ state, `[ocr]` line → `_set_ocr`, `[style]` line → `_set_style` (live stdin, no restart), `[my]` translated line, `[reset]` က transcript ရှင်း
 - `test_tts_english.py` — English number verbalization
