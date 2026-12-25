@@ -303,7 +303,7 @@ class RadioApp:
         row2.pack(fill="x", padx=12, pady=(4, 4))
         tk.Label(row2, text="OCR RATE", bg=PANEL, fg=MUTED, font=(FONT, 9, "bold")).pack(side="left")
         self.fps_buttons: dict[int, FlatButton] = {}
-        for fps in (4, 3, 2):
+        for fps in (4, 3, 2, 1):
             b = FlatButton(row2, f"{fps} fps", lambda f=fps: self._set_fps(f), padx=10, pady=3)
             b.pack(side="right", padx=(4, 0))
             self.fps_buttons[fps] = b

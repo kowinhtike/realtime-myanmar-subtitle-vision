@@ -2,7 +2,7 @@
 
 **မျက်နှာပြင်ပေါ်က စာတန်း (subtitle) တွေကို မြန်မာအသံနဲ့ အချိန်နဲ့တပြေးညီ ဖတ်ပေးတဲ့ macOS app**
 
-![Tests: 311 passed](https://img.shields.io/badge/tests-311%20passed-brightgreen.svg)
+![Tests: 327 passed](https://img.shields.io/badge/tests-327%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -80,7 +80,7 @@ Python, model များ၊ translator engine အားလုံး app ထဲ
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI Reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | 311 tests ဘယ်လိုမောင်းမလဲ |
+| [Tests](#-tests) | 327 tests ဘယ်လိုမောင်းမလဲ |
 | [Troubleshooting](#-troubleshooting) | ပြဿနာဖြစ်ရင် ဘာစစ်မလဲ |
 | [Privacy](#-privacy--security) | local-only, LAN သတိထားရမယ့်အချက် |
 | [ကန့်သတ်ချက်များ / Roadmap](#-ကန့်သတ်ချက်များနဲ့-roadmap) | လက်ရှိ မလုပ်ရသေးတာ |
@@ -131,7 +131,7 @@ Python, model များ၊ translator engine အားလုံး app ထဲ
 - **One-click setup** — `.venv/bin/python scripts/setup.py` (သို့) `mysub setup` က model folder ၄ ခုကို Hugging Face ကနေ
   download (gated VoxNexus-MT အတွက် token မေး)၊ translator engine build၊ Screen Recording permission စစ်၊ ပြီးရင်
   self-test (`demo.py`, translator, Apple Vision, GGUF checksum) ကို run တယ်။ `mysub check` က status ကို ပဲ ပြတယ်။
-- **311 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
+- **327 automated tests** — model မလိုဘဲ run လို့ရတဲ့ stdlib unittest suite။
 
 ---
 
@@ -185,7 +185,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (watcher child ပါ ပိတ်သွားတယ်)။
 - Tk panel သုံးချင်ရင်: `.venv/bin/python -u radio_gui.py --autostart` (web panel နဲ့ တစ်ချိန်တည်း autostart
   မလုပ်ပါနဲ့ — watcher နှစ်ခု ဖြစ်သွားမယ်)။
-- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 311 tests OK။
+- စမ်းသပ်ချက် run: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 327 tests OK။
 
 ---
 
@@ -276,6 +276,14 @@ Status pill မှာ မြင်ရနိုင်တဲ့ စကားလု
   `[style] subtitle style line` ပေါ်တယ်။
 - Setting ကို `radio.json` (`"style"`) မှာ သိမ်းတယ်၊ နောက် Start မှာ `--style X` နဲ့ ပြန်သုံးတယ်။
 - Tk panel မှာ **SUBTITLE STYLE** (Auto / Line / Word) ခလုတ်တွေရှိတယ် — web panel နဲ့ တူတူ live ပြောင်းတယ်။
+- **Used-text tank (ဖတ်ပြီးသား စာမှတ်ဉာဏ်)** — Speaker က TTS မလုပ်ခင် စာကြောင်းတိုင်းကို နောက်ဆုံးဖတ်ပြီးသား စာသား ၁၀ ကြောင်းနဲ့
+  (၈ စက္ကန့်အတွင်း) နှိုင်းယှဉ်တယ် — တူတာကို ကျော်၊ အရှေ့ပိုင်း ထပ်နေရင် အသစ်အဆုံးပိုင်းကိုပဲ ဖတ် (`[dup] skipped:` /
+  `[dup] trimmed:` log)။ Word mode မှာ OCR မှားဖတ်လို့ စကားလုံးတစ်လုံး နှစ်ခါဖတ်မိတာကို ဒါနဲ့ ကာကွယ်တယ်။
+  "we", "no" လို စကားလုံးတိုတွေက ချက်ချင်း ထပ်မှသာ ကျော်တယ် — နောက်ပိုင်း တကယ်ပြန်ပါလာရင် ပြန်ဖတ်တယ်။ Latest Subtitle က ဒါကိုပါ ရှင်းတယ်။
+- **Word mode အတွက် OCR rate** — **2 fps** (သို့) **1 fps** က ပိုသင့်တော်တယ် (panel ရဲ့ OCR rate မှာ 1 fps ပါ ရွေးလို့ရပြီ)။
+  OCR မှားတဲ့ frame တစ်ခုကို စကားလုံးအဖြစ် မဖတ်အောင် စကားလုံးတစ်လုံးစီကို အတည်ပြုပြီးမှ ဖတ်တယ် — 1 fps မှာ
+  စောင့်ချိန် မရှည်အောင် ယုံကြည်မှုရှိတဲ့ frame တစ်ခုတည်းနဲ့ လက်ခံတယ်။ OCR မှားချက်ကို frame အချင်းချင်း fuzzy
+  overlap နဲ့ ကိုင်တွယ်ပြီး ဖတ်ပြီးသား စကားလုံးတွေကို မှတ်ထားတာကြောင့် စာသားတစ်ခုလုံး ပြန်ဖတ်မိတာ မရှိတော့ဘူး။
 
 ### 4. READ button (OCR ကို ဘယ်ချိန်စဖတ်မလဲ)
 
@@ -488,7 +496,7 @@ vendor/
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
 | `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
-| `tests/` | 311 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent/setup သုံးတယ်) |
+| `tests/` | 327 stdlib unittest cases (models မလို — fake watcher/CLI/NSEvent/setup သုံးတယ်) |
 | `requirements.txt` | Python dependencies (macOS Apple Silicon ပေါ် Python 3.13) |
 | `LICENSE` | MIT license — project code အတွက်ပဲ (model တွေက သီးခြား license) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | ပါဝင်နည်း · Contributor Covenant 2.1 · security ပြဿနာကို လျှို့ဝှက်စွာ တင်ပြနည်း |
@@ -633,7 +641,7 @@ curl -s -X POST http://127.0.0.1:8765/api/stop
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 311 tests ... OK   (model မလို၊ ~5 s)
+# → Ran 327 tests ... OK   (model မလို၊ ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing

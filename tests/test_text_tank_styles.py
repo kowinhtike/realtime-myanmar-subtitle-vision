@@ -276,5 +276,78 @@ class StreamStyleTests(unittest.TestCase):
         self.assertEqual(t.queue_size(), 1)
 
 
+class StreamRobustnessTests(unittest.TestCase):
+    """OCR misreads / repeated frames in word-by-word mode: no repeats, no garbled words."""
+
+    def test_misread_pending_word_keeps_the_first_reading(self):
+        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
+        self.assertEqual(t.feed("Ugh, not"), "Ugh,")  # pending "not"
+        self.assertIsNone(t.feed("Ugh, nat"))  # OCR misread the pending word: nothing new
+        self.assertEqual(t.snapshot()["pending"], "not")  # first reading kept
+        # the space after the word appears: speak "not" (not "nat"), then the next word
+        self.assertEqual(t.feed("Ugh, nat again."), "not\nagain.")
+        self.assertEqual(t.snapshot()["queue"], ["Ugh,", "not", "again."])
+        self.assertEqual(t.snapshot()["pending"], "")
+
+    def test_misread_word_in_overlap_does_not_repeat_committed_words(self):
+        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
+        self.assertEqual(t.feed("I think so."), "I think so.")
+        # OCR misreads "think" -> "thlnk" while the sentence is still on screen: only the new word
+        self.assertEqual(t.feed("I thlnk so. today we"), "today")
+        self.assertEqual(t.feed("I thlnk so. today we go."), "we go.")
+        self.assertEqual(t.snapshot()["queue"], ["I think so.", "today", "we go."])
+
+    def test_fuzzy_overlap_without_spaces_keeps_myanmar_stream(self):
+        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
+        self.assertEqual(t.feed("ငါ ဒီမှာ ရှိတယ်။"), "ငါ ဒီမှာ ရှိတယ်။")
+        # a misread character in the still-visible text must not queue the whole window again
+        self.assertIsNone(t.feed("ငါ ဒီမာ ရှိတယ်။"))
+        self.assertEqual(t.queue_size(), 1)
+
+    def test_repeated_window_makes_a_low_score_pending_word_stable(self):
+        t = TextTank(style="stream", stream_stall_ms=800, stream_max_wait_ms=60000)
+        with mock.patch.object(text_tank.time, "monotonic", return_value=300.0):
+            self.assertIsNone(t.feed("Ugh,", [0.5]))  # low score, 1 frame -> pending
+        with mock.patch.object(text_tank.time, "monotonic", return_value=300.5):
+            self.assertIsNone(t.feed("Ugh,", [0.5]))  # same window again -> stable (2), still < stall
+        self.assertEqual(t.snapshot()["stable"], 2)
+        with mock.patch.object(text_tank.time, "monotonic", return_value=300.9):
+            self.assertEqual(t.feed("Ugh,", [0.5]), "Ugh,")  # stalled + stable -> queued
+
+    def test_low_confidence_one_frame_word_replaced_by_new_caption_is_dropped(self):
+        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
+        self.assertIsNone(t.feed("Ugh,", [0.4]))  # one low-confidence frame: never confirmed
+        self.assertEqual(t.feed("Something else", [0.95]), "Something")
+        self.assertEqual(t.snapshot()["queue"], ["Something"])  # "Ugh," was not spoken
+        self.assertEqual(t.snapshot()["pending"], "else")
+
+    def test_slow_ocr_accepts_one_confident_frame(self):
+        # at 1 fps waiting for a second frame costs a whole second: a good single frame counts
+        slow = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000, frame_interval=1.0)
+        self.assertEqual(slow.feed("We don't", [0.8]), "We")
+        self.assertEqual(slow.snapshot()["pending"], "don't")
+        normal = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000, frame_interval=0.5)
+        self.assertIsNone(normal.feed("We don't", [0.8]))  # fast OCR: wait for the next frame
+        self.assertEqual(normal.snapshot()["pending"], "We don't")
+
+    def test_flushed_word_joins_the_stream_memory(self):
+        t = TextTank(style="stream", stream_stall_ms=5000, stream_max_wait_ms=60000)
+        self.assertEqual(t.feed("Ugh, not"), "Ugh,")  # pending "not"
+        # the caption jumps to a new line: "not" is flushed, then the new words are read
+        self.assertEqual(t.feed("Something else entirely"), "not\nSomething else")
+        self.assertEqual(t.snapshot()["queue"], ["Ugh,", "not", "Something else"])
+
+    def test_short_word_repeated_later_in_the_stream_is_queued(self):
+        t = TextTank(style="stream", duplicate=0.85, memory_ttl=60,
+                     stream_stall_ms=5000, stream_max_wait_ms=60000)
+        clock = [100.0]
+        with mock.patch.object(text_tank.time, "monotonic", side_effect=lambda: clock[0]):
+            self.assertEqual(t.feed("We don't", [0.95]), "We")
+            clock[0] = 103.0  # 3 s later the same short word is a new word
+            self.assertEqual(t.feed("We don't have we go", [0.95]), "don't have we")
+        self.assertEqual(t.snapshot()["queue"], ["We", "don't have we"])
+        self.assertEqual(t.snapshot()["pending"], "go")
+
+
 if __name__ == "__main__":
     unittest.main()

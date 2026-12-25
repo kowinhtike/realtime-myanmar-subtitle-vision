@@ -783,7 +783,7 @@
     <div class="guide-sec">
       <div class="about-h">သိထားသင့်တာလေးများ</div>
       <ul class="guide-tips">
-        <li>အသံအမြန်နှုန်း (1.2×–1.6×) နဲ့ OCR rate (2–4 fps) ကို panel ရဲ့ <b>Controls</b> မှာ တိုက်ရိုက် ချိန်လို့ရတယ်။ Subtitle style ကိုလည်း <b>Controls</b> ဒါမှမဟုတ် pill ကနေ တိုက်ရိုက် ပြောင်းလို့ရတယ် — queue နဲ့ ဖတ်ပြီးသား မှတ်ဉာဏ် မပျောက်ဘူး။</li>
+        <li>အသံအမြန်နှုန်း (1.2×–1.6×) နဲ့ OCR rate (1–4 fps; Word-by-word အတွက် 2 fps / 1 fps က ပိုကောင်း) ကို panel ရဲ့ <b>Controls</b> မှာ တိုက်ရိုက် ချိန်လို့ရတယ်။ Subtitle style ကိုလည်း <b>Controls</b> ဒါမှမဟုတ် pill ကနေ တိုက်ရိုက် ပြောင်းလို့ရတယ် — queue နဲ့ ဖတ်ပြီးသား မှတ်ဉာဏ် မပျောက်ဘူး။</li>
         <li>Subtitle မပြောင်းသေးရင် ထပ်မဖတ်ပါ — စာသားအသစ် ရောက်မှပဲ ဖတ်တယ်။ မှားဖတ်တာ/အဟောင်း ကျန်နေရင် <b>Latest Subtitle</b> (<code>C</code>) နှိပ်ပါ။</li>
         <li>ရပ်ချင်ရင် <b>Stop listening</b> (ဒါမှမဟုတ် <code>Space</code>)။ ပြန်စရင် Start listening — READ ရဲ့ ON/OFF ကို မှတ်ထားတယ်။</li>
         <li>App ကို ပိတ်ချင်ရင် <b>Quit app</b> (ဒါမှမဟုတ် <code>⌘Q</code>) — watcher နဲ့ translator အားလုံး သေချာပိတ်သွားတယ်။</li>
@@ -821,7 +821,7 @@
 
   const SEGMENTS = [
     { id: "speedSeg", key: "speed", options: [[1.2, "1.2×"], [1.3, "1.3×"], [1.4, "1.4×"], [1.5, "1.5×"], [1.6, "1.6×"]] },
-    { id: "fpsSeg", key: "fps", options: [[4, "4 fps"], [3, "3 fps"], [2, "2 fps"]] },
+    { id: "fpsSeg", key: "fps", options: [[4, "4 fps"], [3, "3 fps"], [2, "2 fps"], [1, "1 fps"]] },
     { id: "ocrSeg", key: "ocr", options: [["burmese", "Burmese"], ["english", "English"]] },
     { id: "styleSeg", key: "style", options: [["auto", "Auto"], ["line", "Full line"], ["stream", "Word-by-word"]] },
   ];
@@ -833,7 +833,7 @@
   const STYLE_NOTES = {
     auto: "Mixed content: a line is read when punctuation or a stable tail says it is finished.",
     line: "Full-line subtitles (video, Telegram, creator captions): the whole frame is read as one subtitle after 2 frames.",
-    stream: "Word-by-word YouTube captions: each word is read as soon as its space appears — fast, nothing skipped.",
+    stream: "Word-by-word YouTube captions: each word is read as soon as its space appears — fast, nothing skipped. Best at 2 fps (or 1 fps for slower, cleaner OCR).",
   };
 
   let state = null;

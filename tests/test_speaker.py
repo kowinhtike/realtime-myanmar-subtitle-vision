@@ -13,7 +13,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from text_tank import TextTank  # noqa: E402
-from watch import ResetControl, Speaker, StyleControl, _grace_wait, _set_read, _stdin_control  # noqa: E402
+from watch import (ResetControl, Speaker, StyleControl, UsedTextLedger, _grace_wait,  # noqa: E402
+                   _set_read, _stdin_control)
 
 
 class FakeTTS:
@@ -197,6 +198,167 @@ class SpeakerClearTests(unittest.TestCase):
             time.sleep(0.01)
         self.assertEqual(tts.spoken, ["Old line.", "New line."])
         self.assertEqual(played, ["/tmp/realtime-vision-fake.wav"])
+
+
+class UsedTextLedgerTests(unittest.TestCase):
+    """Used-text tank: the secondary pre-TTS check that stops repeated / overlapped words."""
+
+    def test_skip_and_trim_rules(self):
+        clock = [100.0]
+        ledger = UsedTextLedger(maxlen=10, ttl=8.0, clock=lambda: clock[0])
+        self.assertEqual(ledger.check("I think"), ("ok", "I think"))
+        ledger.add("I think")
+        self.assertEqual(ledger.check("I think"), ("skip", ""))  # same line again
+        self.assertEqual(ledger.check("think"), ("skip", ""))  # piece of a just-spoken line
+        self.assertEqual(ledger.check("think so."), ("trim", "so."))  # overlap trimmed
+        self.assertEqual(ledger.check("I think so."), ("trim", "so."))
+        self.assertEqual(ledger.check("No!"), ("ok", "No!"))
+        self.assertEqual(ledger.check("Something else entirely"), ("ok", "Something else entirely"))
+
+    def test_trimmed_tail_that_was_already_spoken_is_skipped(self):
+        ledger = UsedTextLedger(clock=lambda: 100.0)
+        ledger.add("I think")
+        ledger.add("so.")
+        self.assertEqual(ledger.check("I think so."), ("skip", ""))
+
+    def test_short_common_word_repeated_later_is_spoken_again(self):
+        clock = [100.0]
+        ledger = UsedTextLedger(ttl=8.0, short_ttl=2.0, clock=lambda: clock[0])
+        ledger.add("We")
+        ledger.add("don't")
+        clock[0] = 103.0  # 3 s later, other words in between: "we" is a new word now
+        self.assertEqual(ledger.check("we go now."), ("ok", "we go now."))
+        ledger.add("No!")
+        clock[0] = 103.5
+        self.assertEqual(ledger.check("No!"), ("skip", ""))  # immediate duplicate is skipped
+        clock[0] = 106.0
+        self.assertEqual(ledger.check("No!"), ("ok", "No!"))  # deliberate repeat later is spoken
+
+    def test_entries_expire_after_ttl_and_keep_only_maxlen(self):
+        clock = [100.0]
+        ledger = UsedTextLedger(maxlen=3, ttl=8.0, clock=lambda: clock[0])
+        for line in ("one two", "three four", "five six", "seven eight"):
+            ledger.add(line)
+        self.assertEqual(len(ledger), 3)
+        self.assertEqual(ledger.texts(), ["three four", "five six", "seven eight"])
+        self.assertEqual(ledger.check("one two"), ("ok", "one two"))  # evicted (maxlen)
+        clock[0] = 109.0
+        self.assertEqual(ledger.check("three four"), ("ok", "three four"))  # older than ttl
+        ledger.clear()
+        self.assertEqual(len(ledger), 0)
+
+    def test_discard_undoes_an_added_entry(self):
+        ledger = UsedTextLedger(clock=lambda: 100.0)
+        entry = ledger.add("I think")
+        self.assertEqual(ledger.check("I think"), ("skip", ""))
+        ledger.discard(entry)
+        self.assertEqual(ledger.check("I think"), ("ok", "I think"))
+
+
+class _ListTank:
+    """Minimal tank stand-in that hands out the given lines once each."""
+
+    def __init__(self, items):
+        self._items = list(items)
+        self._cond = threading.Condition()
+        self._epoch = 0
+        self.taken_epoch = 0
+
+    def take(self):
+        with self._cond:
+            while not self._items:
+                self._cond.wait()
+            self.taken_epoch = self._epoch
+            return self._items.pop(0)
+
+    def push(self, item):
+        with self._cond:
+            self._items.append(item)
+            self._cond.notify_all()
+
+    def epoch(self):
+        return self._epoch
+
+    def queue_size(self):
+        return len(self._items)
+
+    def clear(self):
+        with self._cond:
+            self._epoch += 1
+            self._items.clear()
+
+
+class SpeakerLedgerTests(unittest.TestCase):
+    """The speaker checks the used-text ledger before translation / TTS."""
+
+    def test_repeated_and_overlapping_lines_are_not_spoken_twice(self):
+        tank = _ListTank(["I think", "think so.", "think", "I think so.", "No!", "No!"])
+        tts = FakeTTS()
+        played = []
+        done = threading.Event()
+
+        def play(_path):
+            played.append(True)
+            if len(played) >= 3:
+                done.set()
+
+        speaker = Speaker(tts, tank, speed=1.3, play_audio=play)
+        speaker.start()
+        self.assertTrue(done.wait(5), "expected three spoken lines")
+        time.sleep(0.3)
+        self.assertEqual(tts.spoken, ["I think", "so.", "No!"])
+        self.assertEqual(played, [True, True, True])
+
+    def test_clear_wipes_the_ledger(self):
+        tank = _ListTank(["No!", "No!"])
+        tts = FakeTTS()
+        played = []
+        first = threading.Event()
+        second = threading.Event()
+
+        def play(_path):
+            played.append(True)
+            if len(played) == 1:
+                first.set()
+            elif len(played) == 2:
+                second.set()
+
+        speaker = Speaker(tts, tank, speed=1.3, play_audio=play)
+        speaker.start()
+        self.assertTrue(first.wait(5))
+        time.sleep(0.2)
+        self.assertEqual(tts.spoken, ["No!"])  # the second "No!" was skipped by the ledger
+        speaker.clear()  # Latest Subtitle: fresh start
+        tank.push("No!")
+        self.assertTrue(second.wait(5), "the line should be speakable again after clear")
+        self.assertEqual(tts.spoken, ["No!", "No!"])
+        self.assertEqual(len(played), 2)
+
+    def test_failed_tts_does_not_mark_the_line_as_spoken(self):
+        class FlakyTTS:
+            def __init__(self):
+                self.calls = []
+
+            def speak(self, text, play=False, speed=1.0):
+                self.calls.append(text)
+                if len(self.calls) == 1:
+                    raise RuntimeError("tts busy")
+                return "/tmp/realtime-vision-fake.wav"
+
+        tank = _ListTank(["Run!", "Run!"])
+        tts = FlakyTTS()
+        played = []
+        done = threading.Event()
+
+        def play(_path):
+            played.append(True)
+            done.set()
+
+        speaker = Speaker(tts, tank, speed=1.3, play_audio=play)
+        speaker.start()
+        self.assertTrue(done.wait(5))
+        self.assertEqual(tts.calls, ["Run!", "Run!"])  # retry is not treated as a duplicate
+        self.assertEqual(played, [True])
 
 
 class ResetControlTests(unittest.TestCase):

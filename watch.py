@@ -96,6 +96,132 @@ def _afplay(path, stop: threading.Event) -> None:
     backends.audio().afplay(path, stop)
 
 
+_LEDGER_WORD = re.compile(r"[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?|[\u1000-\u1049\u104c-\u109f]+")
+
+
+def _ledger_compact(text: str) -> str:
+    return re.sub(r"\s+", "", text).lower()
+
+
+class UsedTextLedger:
+    """Used-text ledger (the "used text tank"): the last few lines already handed to TTS.
+
+    The text tank decides what to queue from OCR frames; word-by-word captions can still
+    hand the same word to the speaker twice when one OCR frame misreads a character in the
+    overlap, or when a word is flushed while the next frame repeats it. Before a line is
+    translated and synthesized the speaker checks it here (secondary step):
+      - already spoken (same text, or only a piece of a line just spoken) -> skip
+      - starts with words that were just spoken (overlap) -> speak only the new tail
+    Only the last `maxlen` lines and `ttl` seconds count, so a deliberate repeat later in
+    the video is still spoken. "Latest Subtitle" (Speaker.clear) wipes the ledger.
+    """
+
+    def __init__(self, maxlen: int = 10, ttl: float = 8.0, short_ttl: float = 2.0, clock=time.monotonic):
+        self.maxlen = max(1, int(maxlen))
+        self.ttl = max(0.0, float(ttl))
+        # short single words ("we", "no", "so") are only treated as repeats when they come
+        # right after being spoken; later on they are usually a new, legitimate word
+        self.short_ttl = max(0.0, float(short_ttl))
+        self._clock = clock
+        self._entries: list[dict] = []
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def texts(self) -> list[str]:
+        return [entry["text"] for entry in self._entries]
+
+    def clear(self) -> None:
+        self._entries.clear()
+
+    def _expire(self, now: float) -> None:
+        if self.ttl <= 0:
+            return
+        cutoff = now - self.ttl
+        self._entries = [entry for entry in self._entries if entry["time"] >= cutoff]
+
+    @staticmethod
+    def _tokens(text: str) -> list[str]:
+        return [m.group(0).lower() for m in _LEDGER_WORD.finditer(text)]
+
+    def check(self, text: str) -> tuple[str, str]:
+        """Secondary pre-TTS check. Returns ("ok", text) / ("skip", "") / ("trim", tail)."""
+        now = self._clock()
+        self._expire(now)
+        current = text.strip()
+        trimmed = False
+        for _ in range(3):  # a trimmed tail can itself be a repeat -> check it again
+            action, result = self._check_once(current, now)
+            if action == "trim":
+                trimmed = True
+                current = result
+                continue
+            if action == "skip":
+                return "skip", ""
+            return ("trim" if trimmed else "ok"), current
+        return ("trim" if trimmed else "ok"), current
+
+    def _check_once(self, text: str, now: float) -> tuple[str, str]:
+        key = normalize(text)
+        if not key:
+            return "skip", ""
+        compact_text = _ledger_compact(text)
+        spans = list(_LEDGER_WORD.finditer(text))
+        tokens = [m.group(0).lower() for m in spans]
+        # a short single word ("we", "no", "so") is only a duplicate when it was just spoken
+        short_new = len(tokens) <= 1 and len(compact_text) <= 3
+        for entry in reversed(self._entries):
+            fresh = now - entry["time"] <= self.short_ttl
+            if key == entry["key"] or (compact_text and compact_text == entry["compact"]):
+                if not short_new or fresh:
+                    return "skip", ""
+            etoks = entry["tokens"]
+            if tokens and len(tokens) <= len(etoks) and tokens == etoks[-len(tokens):]:
+                if not short_new or fresh:
+                    return "skip", ""  # only a piece of a line just spoken
+            if len(compact_text) >= 4 and compact_text in entry["compact"]:
+                return "skip", ""
+        # not a duplicate: drop the leading words that were just spoken (OCR overlap)
+        if len(tokens) >= 2:
+            for entry in reversed(self._entries):
+                fresh = now - entry["time"] <= self.short_ttl
+                etoks = entry["tokens"]
+                if not etoks:
+                    continue
+                for k in range(min(len(tokens), len(etoks)), 0, -1):
+                    if k < len(tokens) and tokens[:k] == etoks[-k:]:
+                        if k == 1 and len(tokens[0]) <= 3 and not fresh:
+                            continue  # common short word from an older line: speak it
+                        rest = text[spans[k].start():].strip()
+                        if _LEDGER_WORD.search(rest):
+                            return "trim", rest
+                        return "skip", ""
+        return "ok", text.strip()
+
+    def add(self, text: str) -> dict:
+        """Remember a line as spoken (call when it is accepted, before TTS). Returns the entry."""
+        now = self._clock()
+        self._expire(now)
+        entry = {
+            "text": text.strip(),
+            "key": normalize(text),
+            "compact": _ledger_compact(text),
+            "tokens": self._tokens(text),
+            "time": now,
+        }
+        self._entries.append(entry)
+        if len(self._entries) > self.maxlen:
+            del self._entries[: len(self._entries) - self.maxlen]
+        return entry
+
+    def discard(self, entry: dict | None) -> None:
+        """Forget an entry again (translation / TTS failed, or the line was cleared)."""
+        for index in range(len(self._entries) - 1, -1, -1):
+            if self._entries[index] is entry:
+                del self._entries[index]
+                return
+
+
 class Speaker:
     """Two-stage consumer for the text tank (runs in its own threads).
 
@@ -117,13 +243,15 @@ class Speaker:
     or synthesized (the tank epoch is bumped so they are thrown away, not spoken).
     """
 
-    def __init__(self, tts, tank, speed: float = 1.0, play_audio=None, translate=None):
+    def __init__(self, tts, tank, speed: float = 1.0, play_audio=None, translate=None,
+                 ledger_size: int = 10, ledger_ttl: float = 8.0):
         self.tts = tts
         self.tank = tank
         self.speed = speed
         self._play_audio = play_audio
         self._translate = translate  # callable(text) -> text for TTS; None = speak the tank text as is
         self._translate_fails = 0
+        self.ledger = UsedTextLedger(maxlen=ledger_size, ttl=ledger_ttl)  # used-text tank (spoken lines)
         self._ready: queue.Queue = queue.Queue()
         self.synth_text = ""  # last line taken from the tank (being synthesized / about to play)
         self.play_text = ""  # last line started on the speakers
@@ -157,6 +285,7 @@ class Speaker:
             playing = 1 if self._playing else 0
             if self._play_stop is not None:
                 self._play_stop.set()
+            self.ledger.clear()  # fresh start: a line spoken before Latest Subtitle may be spoken again
             self.synth_text = ""
             self.play_text = ""
             stale = []
@@ -195,23 +324,45 @@ class Speaker:
         while True:
             text = self.tank.take()
             gen = self.tank.taken_epoch  # epoch of the line that was popped (set under the tank lock)
+            skipped = False
+            trimmed_from = ""
+            entry = None
             with self._lock:
                 if gen != self.tank.epoch():
                     continue  # cleared while this line was waiting: drop the old text
-                self.synth_text = text
+                action, say = self.ledger.check(text)  # used-text tank: secondary pre-TTS check
+                if action == "skip":
+                    skipped = True
+                else:
+                    if action == "trim":
+                        trimmed_from = text
+                        text = say
+                    entry = self.ledger.add(text)  # mark as spoken at accept (before translation/TTS)
+                    self.synth_text = text
+            if skipped:
+                print(f"  [dup] skipped: {text}", flush=True)
+                continue
+            if trimmed_from:
+                print(f"  [dup] trimmed: {trimmed_from} -> {text}", flush=True)
             spoken = self._speech_text(text)
             if gen != self.tank.epoch():
+                with self._lock:
+                    self.ledger.discard(entry)
                 continue  # cleared while translating: drop the old text
             print(f"  .. synth: {spoken}  (tank {self.tank.queue_size()})", flush=True)
             try:
                 path = self.tts.speak(spoken, play=False, speed=self.speed)
             except Exception as exc:  # keep the loop alive on TTS errors
                 print(f"tts error: {exc}", file=sys.stderr, flush=True)
+                with self._lock:
+                    self.ledger.discard(entry)  # not spoken: do not count it as used text
                 continue
             with self._lock:
                 stale = gen != self.tank.epoch()
                 if not stale:
                     self._ready.put((text, spoken, path, gen))
+                else:
+                    self.ledger.discard(entry)
             if stale:  # cleared while synthesizing: never speak the old line
                 self._unlink(path)
 
@@ -451,7 +602,7 @@ def run_loop(args, get_region, stop_event: threading.Event, read_gate: threading
             from text_tank import TextTank
 
             tank = TextTank(stable_frames=args.stable, duplicate=args.similar, tail_frames=args.tail_frames,
-                            style=style_control.current())
+                            style=style_control.current(), frame_interval=args.interval)
             speaker = Speaker(
                 tts_nara.NaraTTS(threads=args.tts_threads),
                 tank,

@@ -63,6 +63,23 @@ def similarity(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, normalize(a), normalize(b)).ratio()
 
 
+# word tokens for fuzzy overlap checks (English words / contractions, Myanmar runs)
+_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?|[\u1000-\u1049\u104c-\u109f]+")
+
+
+def _token_match(a: str, b: str) -> bool:
+    """True when two words are the same or one OCR character apart (e.g. 'think'/'thlnk')."""
+    if a == b:
+        return True
+    if min(len(a), len(b)) < 3:
+        return False
+    if len(a) == len(b) and sum(x != y for x, y in zip(a, b)) <= 1:
+        return True  # one substituted character: "not" / "nat", "think" / "thlnk"
+    if min(len(a), len(b)) >= 4 and abs(len(a) - len(b)) <= 2 and (a in b or b in a):
+        return True
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.75
+
+
 SENTENCE_END = ("။", ".", "!", "?", "…")
 CLAUSE_END = ("၊",)
 STYLES = ("auto", "line", "stream")  # subtitle styles (completion policies), see module docstring
@@ -270,7 +287,8 @@ class TextTank:
                  tail_similar: float = 0.9, tail_frames: int = 10, memory: int = 30,
                  confirm_similar: float = 0.9, memory_ttl: float = 10.0, max_queue: int = 30,
                  transcript_size: int = 30, fast_confirm_score: float = 0.9,
-                 style: str = "auto", stream_stall_ms: int = 900, stream_max_wait_ms: int = 4500):
+                 style: str = "auto", stream_stall_ms: int = 900, stream_max_wait_ms: int = 4500,
+                 frame_interval: float = 0.0):
         self.stable_frames = max(1, stable_frames)
         self.refine = refine  # similarity above which a change is a refinement of the same subtitle
         self.duplicate = duplicate  # similarity above which a committed line counts as a repeat
@@ -282,6 +300,9 @@ class TextTank:
         # OCR score at which a plausible line is trusted on its first sighting (fast subtitles
         # that are on screen for a single frame); lower scores still need 2-frame confirmation
         self.fast_confirm_score = fast_confirm_score
+        # seconds between OCR frames (0 = unknown): when frames are slow (1 fps) a single
+        # sighting must not cost a whole extra second, so the single-frame score bar is lower
+        self.frame_interval = max(0.0, float(frame_interval))
         # subtitle style (completion policy): "auto" | "line" | "stream" — see module docstring
         self._style = style if style in STYLES else "auto"
         self.stream_stall_ms = max(50, int(stream_stall_ms))  # stream: word unchanged this long = done
@@ -367,7 +388,14 @@ class TextTank:
 
     def _is_repeat(self, key: str) -> bool:
         compact_key = compact(key)
-        for prev in self._recent_keys():
+        # in word-by-word captions a short single word ("we", "I", "no") coming back later in
+        # the stream is a new word, not a repeat; only an immediate duplicate counts
+        short_word = self._style == "stream" and len(compact_key) <= 3 and len(_TOKEN_RE.findall(key)) <= 1
+        self._expire_recent()
+        now = time.monotonic()
+        for prev, at in self._recent:
+            if short_word and now - at > 2.0:
+                continue
             if key == prev:
                 return True
             if similarity(key, prev) >= self.duplicate:
@@ -683,9 +711,52 @@ class TextTank:
         return queued_now
 
     # ---- stream style helpers ------------------------------------------------
+    def _fast_confirm(self, score: float) -> bool:
+        """True when a single OCR sighting is trusted without a second frame.
+
+        At slow OCR rates (1 fps) a second sighting costs a full second, so the score bar is
+        slightly lower; at normal rates it is `fast_confirm_score`.
+        """
+        limit = self.fast_confirm_score
+        if self.frame_interval >= 0.8:
+            limit = min(limit, 0.75)
+        return score >= limit
+
+    def _append_stream_committed(self, text: str) -> None:
+        """Add queued stream text to the stream memory (only the recent tail is kept)."""
+        text = text.strip()
+        if not text:
+            return
+        combined = f"{self._stream_committed} {text}".strip() if self._stream_committed else text
+        tokens = combined.split()
+        if len(tokens) > 60:
+            combined = " ".join(tokens[-60:])
+        self._stream_committed = combined
+
+    @staticmethod
+    def _token_spans(text: str) -> list[re.Match]:
+        return list(_TOKEN_RE.finditer(text))
+
+    def _pending_matches(self, token: str) -> bool:
+        """True when the first new word is the pending word, only misread by OCR."""
+        if not self._stream_pending_key:
+            return False
+        pending = _TOKEN_RE.findall(self._stream_pending_key.lower())
+        new = _TOKEN_RE.findall(token.lower())
+        if not pending or not new:
+            return False
+        return _token_match(new[0], pending[0])
+
     def _stream_new_part(self, window: str) -> tuple[str, bool]:
         """Part of the stream `window` that was not queued yet, plus whether it continues
-        the text already spoken. An unrelated window starts a brand-new stream."""
+        the text already spoken.
+
+        Exact overlap is checked first (ignoring spaces). When OCR misread a character in the
+        overlapping words, the exact match fails; a word-level fuzzy overlap then keeps the
+        stream and returns only the genuinely new words, so one bad character never makes
+        the whole window be queued again. Only a window with nothing in common starts a
+        brand-new stream.
+        """
         committed = self._stream_committed
         if not committed:
             return window, True
@@ -698,24 +769,55 @@ class TextTank:
             if c.endswith(w[:kk]):
                 k = kk
                 break
-        if k == 0:
-            self._stream_committed = ""  # nothing in common: a brand-new caption stream
-            return window, False
-        seen = 0
-        for i, ch in enumerate(window):
-            if not ch.isspace():
-                seen += 1
-                if seen == k:
-                    return window[i + 1:].strip(), True
-        return "", True
+        if k:
+            seen = 0
+            for i, ch in enumerate(window):
+                if not ch.isspace():
+                    seen += 1
+                    if seen == k:
+                        return window[i + 1:].strip(), True
+            return "", True
+        # fuzzy word overlap: OCR misread a character in the words that are still on screen
+        w_spans = self._token_spans(window)
+        c_tokens = [m.group(0).lower() for m in _TOKEN_RE.finditer(committed)]
+        limit = min(len(w_spans), len(c_tokens))
+        for kk in range(limit, 0, -1):
+            if all(
+                _token_match(w_spans[j].group(0).lower(), c_tokens[len(c_tokens) - kk + j])
+                for j in range(kk)
+            ):
+                if kk == len(w_spans):
+                    return "", True
+                return window[w_spans[kk].start():].strip(), True
+        # no word overlap (e.g. Myanmar without spaces): fuzzy character overlap
+        limit = min(len(c), len(w))
+        for kk in range(limit, 2, -1):
+            if difflib.SequenceMatcher(None, c[-kk:], w[:kk]).ratio() >= 0.8:
+                seen = 0
+                for i, ch in enumerate(window):
+                    if not ch.isspace():
+                        seen += 1
+                        if seen == kk:
+                            return window[i + 1:].strip(), True
+                return "", True
+        self._stream_committed = ""  # nothing in common: a brand-new caption stream
+        return window, False
 
     def _flush_stream_pending(self, queued_now: list[str]) -> None:
-        """A pending word that vanished from the window was a finished caption: queue it."""
+        """A pending word that vanished from the window was a finished caption: queue it.
+
+        Only a confirmed word is spoken (seen on 2 frames or a confident single frame); a
+        low-confidence one-frame misread is dropped. Either way it joins the stream memory
+        so the next frame does not queue it again.
+        """
         pending = self._stream_pending
         if pending and has_content(pending):
-            queued = self._commit(pending)
-            if queued:
-                queued_now.append(queued)
+            confident = self._stream_stable >= 2 or self._fast_confirm(self._stream_pending_score)
+            if confident:
+                queued = self._commit(pending)
+                if queued:
+                    queued_now.append(queued)
+                self._append_stream_committed(pending)
         self._clear_stream_pending()
 
     def _stream_check_stall(self, queued_now: list[str], now: float) -> None:
@@ -731,10 +833,13 @@ class TextTank:
         if not has_content(pending):
             self._clear_stream_pending()
             return
+        # a single low-confidence sighting waits for another frame (up to stream_max_wait_ms)
+        if not (too_long or self._stream_stable >= 2 or self._fast_confirm(self._stream_pending_score)):
+            return
         queued = self._commit(pending)
         if queued:
             queued_now.append(queued)
-        self._stream_committed = f"{self._stream_committed} {pending}".strip() if self._stream_committed else pending
+        self._append_stream_committed(pending)
         self._clear_stream_pending()
 
     def _feed_stream(self, items: list[tuple[str, float]]) -> list[str]:
@@ -748,7 +853,7 @@ class TextTank:
             # the caption left the screen: the pending word was a finished line
             pending = self._stream_pending
             if pending and has_content(pending) and (
-                    self._stream_stable >= 2 or self._stream_pending_score >= self.fast_confirm_score):
+                    self._stream_stable >= 2 or self._fast_confirm(self._stream_pending_score)):
                 queued = self._commit(pending)
                 if queued:
                     queued_now.append(queued)
@@ -760,10 +865,14 @@ class TextTank:
         score = min(sc for _, sc in items)
         key = normalize(window)
         now = time.monotonic()
-        confirmed = self._confirmed(window) or score >= self.fast_confirm_score
+        confirmed = self._confirmed(window) or self._fast_confirm(score)
         new_part, _related = self._stream_new_part(window)
         self._prev_units = [key]
         if not new_part:
+            # same window again (or nothing new): the pending word is still on screen -> stable
+            if self._stream_pending_key:
+                self._stream_stable += 1
+                self._stream_pending_score = max(self._stream_pending_score, score)
             self._stream_check_stall(queued_now, now)
             return queued_now
 
@@ -771,11 +880,34 @@ class TextTank:
         if not tokens:
             return queued_now
         # a pending word that is no longer in the window was complete (the caption jumped on)
-        if self._stream_pending_key and not (
+        exact_cont = bool(self._stream_pending_key) and (
             compact(new_part).startswith(compact(self._stream_pending_key))
             or similarity(tokens[0], self._stream_pending_key) >= self.tail_similar
-        ):
+        )
+        # ... unless the first new word is the pending word itself, only misread by OCR
+        fuzzy_cont = bool(self._stream_pending_key) and not exact_cont and self._pending_matches(tokens[0])
+        if self._stream_pending_key and not exact_cont and not fuzzy_cont:
             self._flush_stream_pending(queued_now)
+        if fuzzy_cont:
+            if len(tokens) == 1:
+                # still the same word (not finished): keep the first reading as pending
+                self._stream_stable += 1
+                self._stream_pending_score = max(self._stream_pending_score, score)
+                self._stream_check_stall(queued_now, now)
+                return queued_now
+            # the pending word is finished (its space appeared): speak the first reading,
+            # not the misread one, then continue with the words after it
+            pending = self._stream_pending
+            if has_content(pending) and (
+                    self._stream_stable >= 2 or self._fast_confirm(self._stream_pending_score)):
+                queued = self._commit(pending)
+                if queued:
+                    queued_now.append(queued)
+            self._append_stream_committed(pending)
+            self._clear_stream_pending()
+            tokens = tokens[1:]
+            if not tokens:
+                return queued_now
 
         complete = tokens[:-1]  # words whose following space already appeared -> finished
         tail = tokens[-1]  # the word still being typed
@@ -787,9 +919,7 @@ class TextTank:
                 queued = self._commit(chunk)
                 if queued:
                     queued_now.append(queued)
-                self._stream_committed = (
-                    f"{self._stream_committed} {chunk}".strip() if self._stream_committed else chunk
-                )
+                self._append_stream_committed(chunk)
             self._clear_stream_pending()
         pending = tail if committed_now else new_part
         if not pending:

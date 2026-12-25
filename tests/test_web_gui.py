@@ -168,6 +168,10 @@ class PanelControllerTests(_PanelCase):
         with self.assertRaises(ValueError):
             self.panel.update_settings({"fps": "fast"})
         self.assertEqual(self.panel.settings["ocr"], "burmese")  # bad patch changed nothing
+        self.panel.update_settings({"fps": 1})  # slow OCR rate for word-by-word captions
+        self.assertEqual(self.panel.settings["fps"], 1)
+        self.assertIn("--interval", self.panel.build_args())
+        self.assertIn("1.000", self.panel.build_args())
 
     def test_read_as_is_fixed_to_burmese(self):
         # READ AS is hidden from the UI and fixed to Burmese: a stale "translate": false is ignored
@@ -412,6 +416,9 @@ class HttpApiTests(_PanelCase):
                        '["line", "Full line"]', '["stream", "Word-by-word"]'):
             self.assertIn(marker, html)
         self.assertIn('key: "style"', html)
+        # OCR rate options include the slow 1 fps choice for word-by-word captions
+        self.assertIn('[1, "1 fps"]', html)
+        self.assertIn("2 fps (or 1 fps", html)
         # desktop-app additions: onboarding, About/Licences modal, Quit app, version
         for marker in ("setupBanner", "permBtn", "permCheckBtn", "aboutBtn", "aboutModal",
                        "quitBtn", "api/quit", "api/permission", "aboutVersion", "/icon.png"):

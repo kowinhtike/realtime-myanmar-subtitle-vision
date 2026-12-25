@@ -44,7 +44,7 @@ INDEX = paths.web_dir() / "index.html"
 LOG_PATH = paths.frame_log_path()  # copy of the watcher output for debugging
 
 SPEEDS = (1.2, 1.3, 1.4, 1.5, 1.6)
-FPS_CHOICES = (2, 3, 4)
+FPS_CHOICES = (1, 2, 3, 4)
 LOG_KEEP = 300
 
 

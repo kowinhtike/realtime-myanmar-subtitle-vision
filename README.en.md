@@ -2,7 +2,7 @@
 
 **Realtime screen subtitles read aloud in Burmese — on macOS**
 
-![Tests: 311 passed](https://img.shields.io/badge/tests-311%20passed-brightgreen.svg)
+![Tests: 327 passed](https://img.shields.io/badge/tests-327%20passed-brightgreen.svg)
 ![Platform: macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black.svg)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Local only](https://img.shields.io/badge/100%25-local%20%C2%B7%20no%20cloud-success.svg)
@@ -80,7 +80,7 @@ Python, all models and the translator engine are bundled inside the app — no i
 | [Configuration](#-configuration) | `radio.json`, `region.json`, `toggle.json` |
 | [Web API](#-web-api) | `/api/state`, `/api/start`, `/api/read`, `/api/settings` … |
 | [CLI reference](#-cli-reference) | `web_gui.py`, `radio_gui.py`, `watch.py` flags |
-| [Tests](#-tests) | how to run the 311 tests |
+| [Tests](#-tests) | how to run the 327 tests |
 | [Troubleshooting](#-troubleshooting) | symptom → fix table |
 | [Privacy & security](#-privacy--security) | local-only, LAN caveat |
 | [Limitations & roadmap](#-limitations--roadmap) | what is not done yet |
@@ -132,7 +132,7 @@ Python, all models and the translator engine are bundled inside the app — no i
   from Hugging Face (asking for a token for the gated VoxNexus-MT), builds the translator engine, checks Screen
   Recording and runs a self-test (`demo.py`, translator, Apple Vision, GGUF checksum). `mysub check` prints a
   read-only status report at any time.
-- **311 automated tests** — stdlib unittest suite that runs without models.
+- **327 automated tests** — stdlib unittest suite that runs without models.
 
 ---
 
@@ -186,7 +186,7 @@ python3.13 -m venv .venv
   `pkill -f "^\.venv/bin/python -u web_gui.py"` (this also stops the watcher child).
 - Tk panel instead: `.venv/bin/python -u radio_gui.py --autostart` (do not autostart both at the same time —
   you would get two watchers).
-- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 311 tests OK.
+- Run the tests: `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests` → 327 tests OK.
 
 ---
 
@@ -274,6 +274,15 @@ the style only changes the completion policy (no separate tank per style).
   `[style] subtitle style line`.
 - The choice is saved in `radio.json` (`"style"`) and passed as `--style X` on the next Start.
 - The Tk panel has **SUBTITLE STYLE** buttons (Auto / Line / Word) with the same live switch.
+- **Used-text tank (spoken-text ledger)** — before translating/synthesizing, the speaker checks each line against
+  the last 10 spoken lines (within 8 s): an exact repeat is skipped, and a line that starts with words already
+  spoken keeps only its new tail (log `[dup] skipped:` / `[dup] trimmed:`). This stops word-by-word mode from
+  saying a word twice when OCR misreads it. Short words ("we", "no") are only skipped when they come right after
+  being spoken, so a genuine repeat later is still read. Latest Subtitle clears the ledger too.
+- **OCR rate for Word mode** — **2 fps** (or **1 fps**, now selectable) works best: OCR is slower and cleaner, and
+  each word is confirmed before it is spoken (at 1 fps a single confident frame is accepted so a word never waits a
+  whole extra second). A fuzzy word/character overlap between frames plus stream memory mean one misread character
+  never queues the whole window again.
 
 ### 4. READ button (when OCR starts)
 
@@ -488,7 +497,7 @@ vendor/
 | `assets/` | App icon (`icon_1024.png`, `icon_256.png`, `icon_128.png`) — used by the `.icns`, web favicon, About dialog |
 | `LICENSES/` | Third-party licences shipped in the bundle/dmg: models (`models/`), Python, espeak-ng, and all bundled Python packages |
 | `docs/` | `index.html` landing page (bilingual, GitHub Pages → https://kowinhtike.github.io/realtime-myanmar-subtitle-vision/), `shot-real*.jpg` real-usage screenshots (YouTube English, Telegram မြန်မာ, word-by-word auto-captions, creator captions) + `shot-panel/guide/about.jpg` app screenshots, `PLATFORMS.md` (cross-platform design + Windows porting checklist), `icon.png` |
-| `tests/` | 311 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
+| `tests/` | 327 stdlib unittest cases (no models — fake watcher/CLI/NSEvent/setup) |
 | `requirements.txt` | Python dependencies (Python 3.13 on macOS Apple Silicon) |
 | `LICENSE` | MIT license — covers the project code only (models keep their own licenses) |
 | `CONTRIBUTING.md` · `CODE_OF_CONDUCT.md` · `SECURITY.md` | How to contribute · Contributor Covenant 2.1 · how to report a vulnerability privately |
@@ -635,7 +644,7 @@ Others: `capture.py --select` / `capture.py --region X,Y,W,H` (choose/set the re
 
 ```bash
 .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
-# → Ran 311 tests ... OK   (no models needed, ~5 s)
+# → Ran 327 tests ... OK   (no models needed, ~5 s)
 ```
 
 - `test_setup.py` — first-run status detection (models, engine, build tools, Screen Recording allowed/denied/unknown), `--check` exit codes, Hugging Face download calls + gated error message + token sources, cmake configure command, engine output copy (symlinks + executable bit), rpath idempotence, cmake/ninja wheel fallback, GGUF checksum, full setup downloads only what is missing
