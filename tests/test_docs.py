@@ -31,7 +31,7 @@ class LandingPageTests(unittest.TestCase):
             self.assertIn(marker, self.html)
 
     def test_download_and_support_links(self):
-        for marker in (RELEASE_URL, "RMSV-1.0.0.dmg", "e6316a3c", "Open Anyway",
+        for marker in (RELEASE_URL, "RMSV-1.0.0.dmg", "ab1091dd", "Open Anyway",
                        "https://donate-win.netlify.app/", "Ko Win Htike",
                        "https://github.com/kowinhtike", "tiktok.com/@itbywinhtikeofficial",
                        "youtube.com/@itbywinhtikeofficial", "facebook.com/share/19mqnRka3D",
